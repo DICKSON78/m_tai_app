@@ -28,6 +28,7 @@ export interface Order {
   id: number;
   order_number: string;
   status: string;
+  stock_status?: 'pending' | 'available' | 'partially_available' | 'out_of_stock';
   total: number;
   items_count?: number;
   created_at: string;

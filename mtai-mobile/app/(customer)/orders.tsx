@@ -40,6 +40,12 @@ const STATUS_COLORS: Record<string, string> = {
   failed: COLORS.error,
 };
 
+const STOCK_STATUS_META: Record<string, { label: string; color: string }> = {
+  available: { label: 'Available', color: COLORS.success },
+  partially_available: { label: 'Partial', color: '#8B5CF6' },
+  out_of_stock: { label: 'Out of stock', color: COLORS.error },
+};
+
 interface StatusMeta {
   label: string;
   color: string;
@@ -165,6 +171,9 @@ export default function OrdersScreen() {
   const renderOrderCard = useCallback(
     ({ item }: { item: Order }) => {
       const status = getStatusMeta(item.status);
+      const stockStatus = item.stock_status && item.stock_status !== 'pending'
+        ? STOCK_STATUS_META[item.stock_status]
+        : undefined;
       const itemCount =
         item.items_count ?? (Array.isArray((item as any).items) ? (item as any).items.length : undefined);
 
@@ -172,7 +181,10 @@ export default function OrdersScreen() {
         <Card style={styles.orderCard} onPress={() => openOrder(item)}>
           <View style={styles.orderTopRow}>
             <Text style={styles.orderNumber}>#{item.order_number}</Text>
-            <Badge label={status.label} color={status.color} size="sm" />
+            <View style={styles.orderBadges}>
+              <Badge label={status.label} color={status.color} size="sm" />
+              {stockStatus ? <Badge label={stockStatus.label} color={stockStatus.color} size="sm" /> : null}
+            </View>
           </View>
 
           <View style={styles.orderMetaRow}>
@@ -281,6 +293,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
+  },
+  orderBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
   },
   orderNumber: {
     flexShrink: 1,

@@ -29,6 +29,13 @@ const PAYMENT_METHOD_LABELS = {
     cash: 'M-Pesa',
 };
 
+const STOCK_STATUS_MAP = {
+    pending: { label: 'Awaiting store confirmation', badge: 'badge badge-yellow' },
+    available: { label: 'Available', badge: 'badge badge-green' },
+    partially_available: { label: 'Partially available', badge: 'badge badge-purple' },
+    out_of_stock: { label: 'Out of stock', badge: 'badge badge-red' },
+};
+
 const TRACK_STEPS = [
     { key: 'placed', label: 'Order Placed', desc: 'We received your order', Icon: ClipboardList },
     { key: 'confirmed', label: 'Confirmed', desc: 'Shop accepted your order', Icon: Check },
@@ -211,6 +218,7 @@ export default function OrderDetailPage() {
 
     const status = getStatusConfig(order.status);
     const payStatus = getPaymentStatusConfig(order.payment_status);
+    const stockStatus = STOCK_STATUS_MAP[order.stock_status] || STOCK_STATUS_MAP.pending;
     const items = order.items || order.order_items || [];
     const subtotal = order.subtotal || order.sub_total || items.reduce((sum, item) => {
         return sum + (parseFloat(item.selling_price || item.price || 0) * parseInt(item.quantity || 1, 10));
@@ -249,6 +257,9 @@ export default function OrderDetailPage() {
                     </span>
                     <span className={payStatus.badge}>
                         {payStatus.label}
+                    </span>
+                    <span className={stockStatus.badge}>
+                        {stockStatus.label}
                     </span>
                     {['pending', 'confirmed'].includes(order.status) && (
                         <button
@@ -324,7 +335,8 @@ export default function OrderDetailPage() {
                                     <thead>
                                         <tr className="border-b border-gray-200">
                                             <th className="text-left py-3 px-6 font-medium text-gray-500">Product</th>
-                                            <th className="text-center py-3 px-4 font-medium text-gray-500">Quantity</th>
+                                            <th className="text-center py-3 px-4 font-medium text-gray-500">Requested</th>
+                                            <th className="text-center py-3 px-4 font-medium text-gray-500">Store Feedback</th>
                                             <th className="text-right py-3 px-4 font-medium text-gray-500">Unit Price</th>
                                             <th className="text-right py-3 px-6 font-medium text-gray-500">Total</th>
                                         </tr>
@@ -334,6 +346,8 @@ export default function OrderDetailPage() {
                                             const price = parseFloat(item.selling_price || item.price || 0);
                                             const qty = parseInt(item.quantity || 1, 10);
                                             const lineTotal = price * qty;
+                                            const itemStock = STOCK_STATUS_MAP[item.availability_status] || STOCK_STATUS_MAP.pending;
+                                            const confirmedQty = item.confirmed_quantity;
                                             return (
                                                 <tr key={item.id || index} className="border-b border-gray-100 last:border-0">
                                                     <td className="py-4 px-6">
@@ -359,6 +373,12 @@ export default function OrderDetailPage() {
                                                         </div>
                                                     </td>
                                                     <td className="py-4 px-4 text-center text-gray-700">{qty}</td>
+                                                    <td className="py-4 px-4 text-center">
+                                                        <span className={itemStock.badge}>{itemStock.label}</span>
+                                                        {confirmedQty !== null && confirmedQty !== undefined && Number(confirmedQty) !== qty ? (
+                                                            <p className="text-[11px] text-gray-500 mt-1">Confirmed: {confirmedQty}</p>
+                                                        ) : null}
+                                                    </td>
                                                     <td className="py-4 px-4 text-right text-gray-700">{formatPrice(price)}</td>
                                                     <td className="py-4 px-6 text-right font-semibold text-gray-800">{formatPrice(lineTotal)}</td>
                                                 </tr>

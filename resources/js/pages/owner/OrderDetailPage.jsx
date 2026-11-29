@@ -31,6 +31,38 @@ const PAYMENT_METHOD_MAP = {
     other: 'Other',
 };
 
+const STOCK_STATUS_MAP = {
+    pending: { label: 'Awaiting stock confirmation', badge: 'badge badge-yellow' },
+    available: { label: 'Available', badge: 'badge badge-green' },
+    partially_available: { label: 'Partially available', badge: 'badge badge-purple' },
+    out_of_stock: { label: 'Out of stock', badge: 'badge badge-red' },
+};
+
+const AVAILABILITY_OPTIONS = [
+    { value: 'available', label: 'Available' },
+    { value: 'partially_available', label: 'Partially available' },
+    { value: 'out_of_stock', label: 'Out of stock' },
+];
+
+function buildStockRows(order) {
+    return (order?.items || order?.order_items || []).map((item) => {
+        const requested = Number(item.quantity || 0);
+        const availability = ['available', 'partially_available', 'out_of_stock'].includes(item.availability_status)
+            ? item.availability_status
+            : 'available';
+        const confirmed = item.confirmed_quantity !== null && item.confirmed_quantity !== undefined
+            ? String(item.confirmed_quantity)
+            : String(availability === 'out_of_stock' ? 0 : requested);
+
+        return {
+            order_item_id: item.id,
+            requested_quantity: requested,
+            availability,
+            confirmed_quantity: confirmed,
+        };
+    });
+}
+
 export default function OrderDetailPage() {
     const navigate = useNavigate();
     const { id } = useParams();
@@ -48,10 +80,17 @@ export default function OrderDetailPage() {
     const [cancelModalOpen, setCancelModalOpen] = useState(false);
     const [cancelling, setCancelling] = useState(false);
 
+    const [stockRows, setStockRows] = useState([]);
+    const [editingStock, setEditingStock] = useState(false);
+    const [confirmingStock, setConfirmingStock] = useState(false);
+
     const fetchOrder = async () => {
         try {
             const res = await api.get(`/orders/${id}`);
-            setOrder(res.data?.data || res.data);
+            const payload = res.data?.data || res.data;
+            setOrder(payload);
+            setStockRows(buildStockRows(payload));
+            setEditingStock(false);
         } catch (error) {
             console.error('Failed to fetch order:', error);
         } finally {
@@ -109,6 +148,53 @@ export default function OrderDetailPage() {
             alert(error?.response?.data?.message || 'Failed to cancel order. Please try again.');
         } finally {
             setCancelling(false);
+        }
+    };
+
+    const updateStockRow = (orderItemId, field, value) => {
+        setStockRows((rows) => rows.map((row) => {
+            if (row.order_item_id !== orderItemId) return row;
+
+            if (field === 'availability') {
+                return {
+                    ...row,
+                    availability: value,
+                    confirmed_quantity: value === 'out_of_stock'
+                        ? '0'
+                        : value === 'available'
+                            ? String(row.requested_quantity)
+                            : row.confirmed_quantity === '0' ? '1' : row.confirmed_quantity,
+                };
+            }
+
+            return { ...row, [field]: value };
+        }));
+    };
+
+    const handleStockConfirmation = async () => {
+        if (stockRows.length === 0) return;
+        setConfirmingStock(true);
+        try {
+            const payload = {
+                items: stockRows.map((row) => {
+                    const item = {
+                        order_item_id: Number(row.order_item_id),
+                        availability: row.availability,
+                    };
+                    if (row.availability !== 'out_of_stock') {
+                        item.confirmed_quantity = Number(row.confirmed_quantity || 0);
+                    }
+                    return item;
+                }),
+            };
+
+            await api.post(`/owner/orders/${id}/stock-confirmation`, payload);
+            await fetchOrder();
+        } catch (error) {
+            console.error('Failed to confirm stock:', error);
+            alert(error?.response?.data?.message || 'Failed to confirm stock. Please try again.');
+        } finally {
+            setConfirmingStock(false);
         }
     };
 
@@ -171,6 +257,15 @@ export default function OrderDetailPage() {
                 backTo="/owner/orders"
                 actions={
                     <>
+                        {items.length > 0 && order.status !== 'completed' && order.status !== 'cancelled' && (
+                            <button
+                                onClick={() => setEditingStock((editing) => !editing)}
+                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#d0f9f1] text-[#006b53] font-medium rounded-lg hover:bg-[#b0f2e3] transition-all duration-200 text-sm"
+                            >
+                                <Package size={16} />
+                                {editingStock ? 'Close Availability Form' : 'Confirm Availability'}
+                            </button>
+                        )}
                         {order.status === 'pending' && (
                             <button
                                 onClick={() => setVerifyModalOpen(true)}
@@ -209,6 +304,13 @@ export default function OrderDetailPage() {
                 status={statusCfg.label}
                 statusColor={statusColor}
             />
+
+            <div className="flex items-center gap-2 px-2 text-xs text-gray-500">
+                <span>Stock feedback:</span>
+                <span className={(STOCK_STATUS_MAP[order.stock_status] || STOCK_STATUS_MAP.pending).badge}>
+                    {(STOCK_STATUS_MAP[order.stock_status] || STOCK_STATUS_MAP.pending).label}
+                </span>
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
@@ -256,45 +358,103 @@ export default function OrderDetailPage() {
                                 </div>
                             </div>
                         </div>
-                        <div className="p-6">
+                        <div className="p-6 space-y-4">
                             {items.length === 0 ? (
                                 <p className="text-gray-400 text-sm text-center py-4">No items listed.</p>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="re-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Product</th>
-                                                <th className="text-center">Quantity</th>
-                                                <th className="text-right">Unit Price</th>
-                                                <th className="text-right">Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {items.map((item, index) => {
-                                                const qty = Number(item.quantity || 0);
-                                                const unitPrice = Number(item.unit_price || item.price || 0);
-                                                const itemTotal = Number(item.total || item.subtotal || qty * unitPrice);
-                                                return (
-                                                    <tr key={item.id || index}>
-                                                        <td>
-                                                            <span className="font-medium text-gray-800">
-                                                                {item.product?.name || item.product_name || item.name || '-'}
-                                                            </span>
-                                                        </td>
-                                                        <td className="text-center text-gray-700">{qty}</td>
-                                                        <td className="text-right text-gray-700">
-                                                            TZS {unitPrice.toLocaleString()}
-                                                        </td>
-                                                        <td className="text-right font-semibold text-gray-800">
-                                                            TZS {itemTotal.toLocaleString()}
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <>
+                                    <div className="overflow-x-auto">
+                                        <table className="re-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Product</th>
+                                                    <th className="text-center">Requested</th>
+                                                    <th>Availability</th>
+                                                    <th className="text-center">Confirmed Qty</th>
+                                                    <th className="text-right">Unit Price</th>
+                                                    <th className="text-right">Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {items.map((item, index) => {
+                                                    const qty = Number(item.quantity || 0);
+                                                    const unitPrice = Number(item.unit_price || item.price || 0);
+                                                    const itemTotal = Number(item.total || item.subtotal || qty * unitPrice);
+                                                    const row = stockRows[index];
+                                                    const availability = STOCK_STATUS_MAP[item.availability_status] || STOCK_STATUS_MAP.pending;
+                                                    return (
+                                                        <tr key={item.id || index}>
+                                                            <td>
+                                                                <span className="font-medium text-gray-800">
+                                                                    {item.product?.name || item.product_name || item.name || '-'}
+                                                                </span>
+                                                            </td>
+                                                            <td className="text-center text-gray-700">{qty}</td>
+                                                            <td>
+                                                                {editingStock && row ? (
+                                                                    <select
+                                                                        value={row.availability}
+                                                                        onChange={(e) => updateStockRow(row.order_item_id, 'availability', e.target.value)}
+                                                                        className="w-full min-w-[150px] px-2 py-1.5 border border-gray-200 rounded-lg text-xs bg-white text-gray-800"
+                                                                    >
+                                                                        {AVAILABILITY_OPTIONS.map((option) => (
+                                                                            <option key={option.value} value={option.value}>{option.label}</option>
+                                                                        ))}
+                                                                    </select>
+                                                                ) : (
+                                                                    <span className={availability.badge}>{availability.label}</span>
+                                                                )}
+                                                            </td>
+                                                            <td className="text-center">
+                                                                {editingStock && row ? (
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        max={row.availability === 'partially_available' ? Math.max(0, row.requested_quantity - 1) : undefined}
+                                                                        disabled={row.availability !== 'partially_available'}
+                                                                        value={row.confirmed_quantity}
+                                                                        onChange={(e) => updateStockRow(row.order_item_id, 'confirmed_quantity', e.target.value)}
+                                                                        className="w-20 px-2 py-1.5 border border-gray-200 rounded-lg text-center text-xs text-gray-800 disabled:bg-gray-100 disabled:text-gray-500"
+                                                                    />
+                                                                ) : (
+                                                                    <span className="text-gray-700">
+                                                                        {item.confirmed_quantity !== null && item.confirmed_quantity !== undefined
+                                                                            ? item.confirmed_quantity
+                                                                            : '—'}
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td className="text-right text-gray-700">TZS {unitPrice.toLocaleString()}</td>
+                                                            <td className="text-right font-semibold text-gray-800">TZS {itemTotal.toLocaleString()}</td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    {editingStock && (
+                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-gray-100">
+                                            <p className="text-xs text-gray-500">
+                                                Confirm every item. Only confirmed quantities are deducted from recorded stock.
+                                            </p>
+                                            <div className="flex justify-end gap-2">
+                                                <button
+                                                    onClick={() => setEditingStock(false)}
+                                                    className="px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-all text-sm"
+                                                >
+                                                    Cancel
+                                                </button>
+                                                <button
+                                                    onClick={handleStockConfirmation}
+                                                    disabled={confirmingStock}
+                                                    className="px-5 py-2 bg-[#00D4AA] text-white font-medium rounded-lg hover:bg-[#00B894] transition-all text-sm disabled:opacity-50"
+                                                >
+                                                    {confirmingStock ? 'Saving...' : 'Save Availability'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>

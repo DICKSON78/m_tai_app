@@ -25,6 +25,8 @@ interface OrderItem {
   total?: number;
   name?: string;
   product_name?: string;
+  availability_status?: string;
+  confirmed_quantity?: number | null;
   product?: { id: number; name: string };
 }
 
@@ -103,6 +105,13 @@ const STEP_STATUS_ALIASES: Record<string, string> = {
 };
 
 const CANCELLED_STATUSES = ['cancelled', 'canceled', 'rejected', 'failed', 'refunded'];
+
+const STOCK_STATUS_META: Record<string, { label: string; color: string }> = {
+  pending: { label: 'Awaiting store confirmation', color: COLORS.warning },
+  available: { label: 'Available', color: COLORS.success },
+  partially_available: { label: 'Partially available', color: '#8B5CF6' },
+  out_of_stock: { label: 'Out of stock', color: COLORS.error },
+};
 
 const DELIVERY_STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: 'Pending Pickup', color: COLORS.warning },
@@ -270,6 +279,8 @@ export default function OrderDetailScreen() {
     return { label: label || 'Unknown', color, cancelled };
   }, [order?.status]);
 
+  const stockMeta = STOCK_STATUS_META[order?.stock_status || 'pending'] || STOCK_STATUS_META.pending;
+
   const currentStep = useMemo(() => getStepIndex(order?.status || ''), [order?.status]);
 
   const canCancel = !statusMeta.cancelled && currentStep <= 0;
@@ -343,6 +354,11 @@ export default function OrderDetailScreen() {
                 textColor={statusMeta.cancelled ? COLORS.red[700] : COLORS.primaryDark}
                 size="md"
               />
+            </View>
+
+            <View style={styles.stockSummaryRow}>
+              <Text style={styles.stockSummaryLabel}>Store feedback</Text>
+              <Badge label={stockMeta.label} color={stockMeta.color} size="sm" />
             </View>
 
             {statusMeta.cancelled ? (
@@ -464,24 +480,39 @@ export default function OrderDetailScreen() {
             {items.length === 0 ? (
               <Text style={styles.noItems}>Item details are unavailable.</Text>
             ) : (
-              items.map((item) => (
-                <View key={String(item.id)} style={styles.itemRow}>
-                  <View style={styles.itemThumbPlaceholder}>
-                    <Text style={styles.itemThumbInitial}>
-                      {getItemName(item).charAt(0).toUpperCase()}
-                    </Text>
+              items.map((item) => {
+                const itemStock = STOCK_STATUS_META[item.availability_status || 'pending'] || STOCK_STATUS_META.pending;
+                return (
+                  <View key={String(item.id)}>
+                    <View style={styles.itemRow}>
+                      <View style={styles.itemThumbPlaceholder}>
+                        <Text style={styles.itemThumbInitial}>
+                          {getItemName(item).charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={styles.itemInfo}>
+                        <Text style={styles.itemName} numberOfLines={1}>
+                          {getItemName(item)}
+                        </Text>
+                        <Text style={styles.itemQty}>
+                          {formatTZS(item.price)} × {item.quantity}
+                        </Text>
+                      </View>
+                      <PriceTag price={item.total ?? item.price * item.quantity} size="sm" />
+                    </View>
+                    {item.availability_status && item.availability_status !== 'pending' ? (
+                      <View style={styles.itemFeedbackRow}>
+                        <Badge label={itemStock.label} color={itemStock.color} size="sm" />
+                        {item.confirmed_quantity !== null && item.confirmed_quantity !== undefined && item.confirmed_quantity !== item.quantity ? (
+                          <Text style={styles.itemFeedbackText}>
+                            Confirmed {item.confirmed_quantity} / {item.quantity}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
                   </View>
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.itemName} numberOfLines={1}>
-                      {getItemName(item)}
-                    </Text>
-                    <Text style={styles.itemQty}>
-                      {formatTZS(item.price)} × {item.quantity}
-                    </Text>
-                  </View>
-                  <PriceTag price={item.total ?? item.price * item.quantity} size="sm" />
-                </View>
-              ))
+                );
+              })
             )}
 
             <View style={styles.totalsDivider} />
@@ -716,6 +747,16 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     marginTop: 2,
   },
+  stockSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  stockSummaryLabel: {
+    fontSize: FONTS.size.sm,
+    color: COLORS.textLight,
+  },
   cancelledBanner: {
     backgroundColor: COLORS.red[100],
     borderRadius: 8,
@@ -842,6 +883,18 @@ const styles = StyleSheet.create({
   },
   itemQty: {
     fontSize: FONTS.size.sm,
+    color: COLORS.textLight,
+  },
+  itemFeedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    marginTop: 6,
+    paddingLeft: 52,
+  },
+  itemFeedbackText: {
+    fontSize: FONTS.size.xs,
     color: COLORS.textLight,
   },
   totalsDivider: {

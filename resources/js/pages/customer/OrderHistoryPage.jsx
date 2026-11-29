@@ -22,6 +22,12 @@ const PAYMENT_STATUS_CONFIG = {
     refunded: { label: 'Refunded', badge: 'badge badge-indigo' },
 };
 
+const STOCK_STATUS_CONFIG = {
+    available: { label: 'Available', badge: 'badge badge-green' },
+    partially_available: { label: 'Partially available', badge: 'badge badge-purple' },
+    out_of_stock: { label: 'Out of stock', badge: 'badge badge-red' },
+};
+
 export default function OrderHistoryPage() {
     const navigate = useNavigate();
 
@@ -139,6 +145,7 @@ export default function OrderHistoryPage() {
                             {orders.map((order) => {
                                 const status = getStatusConfig(order.status);
                                 const payStatus = getPaymentStatusConfig(order.payment_status);
+                                const stockStatus = STOCK_STATUS_CONFIG[order.stock_status];
                                 return (
                                     <div
                                         key={order.id}
@@ -157,6 +164,11 @@ export default function OrderHistoryPage() {
                                                     <span className={payStatus.badge}>
                                                         {payStatus.label}
                                                     </span>
+                                                    {stockStatus && (
+                                                        <span className={stockStatus.badge}>
+                                                            {stockStatus.label}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="flex items-center space-x-4 text-sm text-gray-500">
                                                     <span className="flex items-center space-x-1">

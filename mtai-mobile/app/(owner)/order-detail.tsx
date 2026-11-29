@@ -4,6 +4,8 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +31,18 @@ interface OrderItem {
   total?: number;
   name?: string;
   product_name?: string;
+  availability_status?: string;
+  confirmed_quantity?: number | null;
   product?: { id: number; name: string };
+}
+
+type Availability = 'available' | 'partially_available' | 'out_of_stock';
+
+interface StockRow {
+  order_item_id: number;
+  requested_quantity: number;
+  availability: Availability;
+  confirmed_quantity: string;
 }
 
 interface OrderDetail extends Omit<Order, 'delivery'> {
@@ -66,6 +79,39 @@ function getStatusMeta(status: string): { label: string; color: string } {
   return { label: label || 'Unknown', color };
 }
 
+const STOCK_STATUS_META: Record<string, { label: string; color: string }> = {
+  pending: { label: 'Awaiting stock confirmation', color: COLORS.warning },
+  available: { label: 'Available', color: COLORS.success },
+  partially_available: { label: 'Partially available', color: '#8B5CF6' },
+  out_of_stock: { label: 'Out of stock', color: COLORS.error },
+};
+
+const AVAILABILITY_OPTIONS: { value: Availability; label: string }[] = [
+  { value: 'available', label: 'Available' },
+  { value: 'partially_available', label: 'Partial' },
+  { value: 'out_of_stock', label: 'Out of stock' },
+];
+
+function buildStockRows(items: OrderItem[]): StockRow[] {
+  return items.map((item) => {
+    const availability: Availability = ['available', 'partially_available', 'out_of_stock'].includes(
+      item.availability_status || ''
+    )
+      ? (item.availability_status as Availability)
+      : 'available';
+    const confirmed = item.confirmed_quantity !== null && item.confirmed_quantity !== undefined
+      ? String(item.confirmed_quantity)
+      : String(availability === 'out_of_stock' ? 0 : item.quantity);
+
+    return {
+      order_item_id: item.id,
+      requested_quantity: item.quantity,
+      availability,
+      confirmed_quantity: confirmed,
+    };
+  });
+}
+
 function unwrap<T>(payload: unknown): T {
   const body = payload as Record<string, any> | null;
   if (body && typeof body === 'object' && !Array.isArray(body.data) && 'data' in body) {
@@ -97,6 +143,8 @@ export default function OwnerOrderDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [stockRows, setStockRows] = useState<StockRow[]>([]);
+  const [confirmingStock, setConfirmingStock] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) {
@@ -108,7 +156,9 @@ export default function OwnerOrderDetailScreen() {
     setError(null);
     try {
       const res = await api.get(`/orders/${orderId}`);
-      setOrder(unwrap<OrderDetail>(res.data));
+      const payload = unwrap<OrderDetail>(res.data);
+      setOrder(payload);
+      setStockRows(buildStockRows(payload.items || []));
     } catch (err: any) {
       setError(
         err?.response?.status === 404
@@ -128,9 +178,13 @@ export default function OwnerOrderDetailScreen() {
   }, [fetchOrder]);
 
   const statusMeta = useMemo(() => getStatusMeta(order?.status || ''), [order?.status]);
+  const stockMeta = STOCK_STATUS_META[order?.stock_status || 'pending'] || STOCK_STATUS_META.pending;
   const isPending = order?.status?.toLowerCase() === 'pending';
   const isProcessing = order?.status?.toLowerCase() === 'processing';
   const items = useMemo(() => order?.items ?? [], [order]);
+  const canConfirmStock = Boolean(order)
+    && !['completed', 'cancelled'].includes(order?.status?.toLowerCase() || '')
+    && items.length > 0;
 
   const computedSubtotal = useMemo(() => {
     if (typeof order?.subtotal === 'number') return order.subtotal;
@@ -159,6 +213,59 @@ export default function OwnerOrderDetailScreen() {
     },
     [order, updating]
   );
+
+  const updateStockRow = useCallback((orderItemId: number, field: string, value: string) => {
+    setStockRows((rows) => rows.map((row) => {
+      if (row.order_item_id !== orderItemId) return row;
+
+      if (field === 'availability') {
+        const availability = value as Availability;
+        return {
+          ...row,
+          availability,
+          confirmed_quantity: availability === 'out_of_stock'
+            ? '0'
+            : availability === 'available'
+              ? String(row.requested_quantity)
+              : row.confirmed_quantity === '0' ? '1' : row.confirmed_quantity,
+        };
+      }
+
+      return { ...row, [field]: value };
+    }));
+  }, []);
+
+  const confirmStock = useCallback(async () => {
+    if (!order || stockRows.length === 0 || confirmingStock) return;
+    setConfirmingStock(true);
+    try {
+      const payload = {
+        items: stockRows.map((row) => {
+          const entry: { order_item_id: number; availability: Availability; confirmed_quantity?: number } = {
+            order_item_id: row.order_item_id,
+            availability: row.availability,
+          };
+          if (row.availability !== 'out_of_stock') {
+            entry.confirmed_quantity = Number(row.confirmed_quantity || 0);
+          }
+          return entry;
+        }),
+      };
+      const res = await api.post(`/owner/orders/${order.id}/stock-confirmation`, payload);
+      const body = res.data as { order?: OrderDetail } | OrderDetail;
+      const updated = (body as { order?: OrderDetail }).order || unwrap<OrderDetail>(body);
+      setOrder((prev) => (prev ? { ...prev, ...updated } : updated));
+      setStockRows(buildStockRows(updated.items || []));
+      Alert.alert('Availability Saved', 'Store feedback has been recorded for this order.');
+    } catch (err: any) {
+      Alert.alert(
+        'Save Failed',
+        err?.response?.data?.message || err?.message || 'Could not confirm stock availability.'
+      );
+    } finally {
+      setConfirmingStock(false);
+    }
+  }, [order, stockRows, confirmingStock]);
 
   if (loading) return <LoadingScreen />;
 
@@ -197,6 +304,10 @@ export default function OwnerOrderDetailScreen() {
               </View>
               <Badge label={statusMeta.label} color={statusMeta.color} size="md" />
             </View>
+            <View style={styles.stockSummaryRow}>
+              <Text style={styles.stockSummaryLabel}>Stock feedback</Text>
+              <Badge label={stockMeta.label} color={stockMeta.color} size="sm" />
+            </View>
           </Card>
 
           <Card style={styles.card}>
@@ -221,20 +332,33 @@ export default function OwnerOrderDetailScreen() {
               <Text style={styles.itemsCount}>{items.length} {items.length === 1 ? 'item' : 'items'}</Text>
             </View>
 
-            {items.map((item) => (
-              <View key={String(item.id)} style={styles.itemRow}>
-                <View style={styles.itemThumb}>
-                  <Text style={styles.itemThumbText}>{getItemName(item).charAt(0).toUpperCase()}</Text>
+            {items.map((item) => {
+              const itemStock = STOCK_STATUS_META[item.availability_status || 'pending'] || STOCK_STATUS_META.pending;
+              return (
+                <View key={String(item.id)}>
+                  <View style={styles.itemRow}>
+                    <View style={styles.itemThumb}>
+                      <Text style={styles.itemThumbText}>{getItemName(item).charAt(0).toUpperCase()}</Text>
+                    </View>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemName} numberOfLines={1}>{getItemName(item)}</Text>
+                      <Text style={styles.itemQty}>TZS {Math.round(item.price).toLocaleString('en-US')} x {item.quantity}</Text>
+                    </View>
+                    <Text style={styles.itemTotal}>
+                      TZS {Math.round(item.total ?? item.price * item.quantity).toLocaleString('en-US')}
+                    </Text>
+                  </View>
+                  <View style={styles.itemFeedbackRow}>
+                    <Badge label={itemStock.label} color={itemStock.color} size="sm" />
+                    {item.confirmed_quantity !== null && item.confirmed_quantity !== undefined ? (
+                      <Text style={styles.itemFeedbackText}>
+                        Confirmed {item.confirmed_quantity} / {item.quantity}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-                <View style={styles.itemInfo}>
-                  <Text style={styles.itemName} numberOfLines={1}>{getItemName(item)}</Text>
-                  <Text style={styles.itemQty}>TZS {Math.round(item.price).toLocaleString('en-US')} x {item.quantity}</Text>
-                </View>
-                <Text style={styles.itemTotal}>
-                  TZS {Math.round(item.total ?? item.price * item.quantity).toLocaleString('en-US')}
-                </Text>
-              </View>
-            ))}
+              );
+            })}
 
             <View style={styles.divider} />
             <View style={styles.totalRow}>
@@ -252,6 +376,63 @@ export default function OwnerOrderDetailScreen() {
               <PriceTag price={order.total} size="md" />
             </View>
           </Card>
+
+          {canConfirmStock ? (
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>Confirm Availability</Text>
+              <Text style={styles.stockHelpText}>
+                Select store feedback for every item. Partial quantities must be less than the requested amount.
+              </Text>
+              {stockRows.map((row, index) => {
+                const item = items[index];
+                return (
+                  <View key={String(row.order_item_id)} style={styles.stockRow}>
+                    <Text style={styles.stockItemName} numberOfLines={1}>
+                      {item ? getItemName(item) : `Item #${row.order_item_id}`}
+                    </Text>
+                    <View style={styles.availabilityOptions}>
+                      {AVAILABILITY_OPTIONS.map((option) => (
+                        <TouchableOpacity
+                          key={option.value}
+                          style={[
+                            styles.availabilityChip,
+                            row.availability === option.value && styles.availabilityChipActive,
+                          ]}
+                          onPress={() => updateStockRow(row.order_item_id, 'availability', option.value)}
+                        >
+                          <Text
+                            style={[
+                              styles.availabilityChipText,
+                              row.availability === option.value && styles.availabilityChipTextActive,
+                            ]}
+                          >
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <View style={styles.confirmedQtyRow}>
+                      <Text style={styles.confirmedQtyLabel}>Confirmed quantity</Text>
+                      <TextInput
+                        style={styles.confirmedQtyInput}
+                        keyboardType="numeric"
+                        value={row.confirmed_quantity}
+                        editable={row.availability === 'partially_available'}
+                        onChangeText={(value) => updateStockRow(row.order_item_id, 'confirmed_quantity', value)}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+              <Button
+                title="Save Availability"
+                size="md"
+                onPress={confirmStock}
+                loading={confirmingStock}
+                disabled={confirmingStock}
+              />
+            </Card>
+          ) : null}
 
           {order.notes ? (
             <Card style={styles.card}>
@@ -320,6 +501,8 @@ const styles = StyleSheet.create({
   },
   orderNumber: { fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.text },
   orderDate: { fontSize: FONTS.size.sm, color: COLORS.textLight, marginTop: 2 },
+  stockSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  stockSummaryLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight },
   card: { gap: SPACING.sm + 2 },
   cardTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text },
   customerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2 },
@@ -343,6 +526,33 @@ const styles = StyleSheet.create({
   itemName: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
   itemQty: { fontSize: FONTS.size.sm, color: COLORS.textLight },
   itemTotal: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
+  itemFeedbackRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, marginTop: 6, paddingLeft: 52 },
+  itemFeedbackText: { fontSize: FONTS.size.xs, color: COLORS.textLight },
+  stockHelpText: { fontSize: FONTS.size.sm, color: COLORS.textLight, lineHeight: 19 },
+  stockRow: { gap: SPACING.xs + 2, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.gray[200] },
+  stockItemName: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
+  availabilityOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  availabilityChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.gray[100],
+  },
+  availabilityChipActive: { backgroundColor: COLORS.primary },
+  availabilityChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight },
+  availabilityChipTextActive: { color: COLORS.white, fontFamily: FONTS.semibold },
+  confirmedQtyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  confirmedQtyLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight },
+  confirmedQtyInput: {
+    minWidth: 70,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.gray[300],
+    borderRadius: 8,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    color: COLORS.text,
+    backgroundColor: COLORS.white,
+  },
   divider: {
     height: StyleSheet.hairlineWidth, backgroundColor: COLORS.gray[200], marginTop: SPACING.xs,
   },
