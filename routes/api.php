@@ -799,6 +799,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders', [OrderController::class, 'myOrders']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
 
+    // Personal shopping mode: available to every signed-in user regardless of
+    // stored role or business subscription state.
+    Route::prefix('personal')->group(function () use ($checkoutSessionMiddleware) {
+        Route::post('/checkout', [OrderController::class, 'personalCheckout'])->middleware($checkoutSessionMiddleware);
+        Route::post('/shops/{business}/orders', [OrderController::class, 'personalStoreCheckout'])->middleware($checkoutSessionMiddleware);
+        Route::get('/orders', [OrderController::class, 'myOrders']);
+        Route::get('/orders/{order}', [OrderController::class, 'show']);
+        Route::post('/orders/{order}/cancel', [OrderController::class, 'cancelOrder']);
+        Route::get('/orders/{order}/reorder', [OrderController::class, 'reorder'])->middleware($checkoutSessionMiddleware);
+        Route::get('/deliveries', [DeliveryController::class, 'customerDeliveries']);
+        Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
+        Route::get('/wishlist', [WishlistController::class, 'index']);
+    });
+
     // Orders - Business Owner
     Route::middleware('role:business_owner')->group(function () {
         Route::get('/owner/orders/stats', [OrderController::class, 'ownerOrderStats']);

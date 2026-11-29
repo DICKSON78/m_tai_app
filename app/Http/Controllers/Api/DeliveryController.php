@@ -358,14 +358,15 @@ class DeliveryController extends Controller
 
     public function customerDeliveries(Request $request)
     {
-        $user = $request->user();
-        $customer = Customer::where('user_id', $user->id)->first();
+        // A person may be linked to one customer record per shop, so collect
+        // all of them rather than only the first one.
+        $customerIds = Customer::where('user_id', $request->user()->id)->pluck('id');
 
-        if (! $customer) {
+        if ($customerIds->isEmpty()) {
             return response()->json(['data' => []]);
         }
 
-        $deliveries = Delivery::where('customer_id', $customer->id)
+        $deliveries = Delivery::whereIn('customer_id', $customerIds)
             ->with([
                 'order:id,transaction_code,total',
                 'transporter:id,full_name,phone',

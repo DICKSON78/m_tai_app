@@ -78,6 +78,18 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P3A-06 | Deferred Phase 3 items stay untouched. | Guest Device, Du4Me sessions, OTP/approval, purchasing-list upload, new staff roles/order claims, tablet isolation, multi-shop subscription policy and renewal pricing are not implemented. |
 | P3A-07 | Personal customer mode is independent of business subscription. | An expired or suspended business subscription does not block personal customer ordering. |
 
+## Confirmed Phase 3B implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P3B-01 | Personal shopping is an explicit mode, not a stored role change. | Callers use the `/api/personal/*` family; the user's `role`, `current_business_id` and `active_business_id` are not changed. |
+| P3B-02 | Any active authenticated user may use personal shopping. | `business_owner`, `employee`, `transporter`, `customer` and other roles can check out personally and read their own personal orders/deliveries/wishlist. |
+| P3B-03 | Personal shopping is independent of business subscription state. | Do not check, derive or enforce subscription status before personal checkout or personal reads. |
+| P3B-04 | Existing `/api/customer/*` endpoints remain unchanged for backward compatibility. | Do not relax their `role:customer` middleware; add parallel personal endpoints instead. |
+| P3B-05 | Only explicit personal checkout links the buyer's user ID. | `/api/personal/checkout` and `/api/personal/shops/{business}/orders` create/link `Customer.user_id` and set `is_guest=false`; generic `/api/orders/checkout` and employee POS behavior stay unchanged. |
+| P3B-06 | Business-context permissions stay role-scoped. | Owner/employee/admin routes and middleware are untouched; personal access never grants business management rights. |
+| P3B-07 | UI mode switching and tablet/Guest Device behavior remain deferred. | This slice proves server-side capability first; no nav, device session or Du4Me behavior is added. |
+
 ## Source conflicts, gaps and unclear items
 
 | ID | Finding | Treatment |

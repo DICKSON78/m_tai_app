@@ -21,6 +21,26 @@ use Illuminate\Support\Facades\Log;
 
 class OrderController extends Controller
 {
+    /**
+     * Personal customer mode for any signed-in user.
+     *
+     * The personal flag is set from the route, not from client input, so the
+     * generic checkout used by employee POS flows keeps its existing behavior.
+     */
+    public function personalCheckout(Request $request)
+    {
+        $request->attributes->set('personal_mode', true);
+
+        return $this->checkout($request);
+    }
+
+    public function personalStoreCheckout(Request $request, Business $business)
+    {
+        $request->attributes->set('personal_mode', true);
+
+        return $this->storeCheckout($request, $business);
+    }
+
     public function checkout(Request $request)
     {
         $validated = $request->validate([
@@ -163,12 +183,13 @@ class OrderController extends Controller
                     ];
                 }
 
-                // Find or create customer per business
+                // Find or create customer per business. A normal customer or
+                // an explicit personal-mode checkout is linked to the user;
+                // generic/POS checkout keeps its existing guest behaviour.
                 $user = $request->user();
+                $linkToUser = $user && ($user->role === 'customer' || $this->isPersonalMode($request));
 
-                // Prefer the signed-in customer's record so orders appear in
-                // their account and the owner can see who placed them.
-                $customerRecord = $user && $user->role === 'customer'
+                $customerRecord = $linkToUser
                     ? Customer::where('business_id', $businessId)->where('user_id', $user->id)->first()
                     : null;
 
@@ -179,19 +200,18 @@ class OrderController extends Controller
                 }
 
                 if ($customerRecord) {
-                    // Link a signed-in customer to the record if it was previously guest-only.
-                    if ($user && $user->role === 'customer' && ! $customerRecord->user_id) {
+                    if ($linkToUser && ! $customerRecord->user_id) {
                         $customerRecord->update(['user_id' => $user->id, 'is_guest' => false]);
                     }
                     $customer = $customerRecord;
                 } else {
                     $customer = Customer::create([
                         'business_id' => $businessId,
-                        'user_id' => $user && $user->role === 'customer' ? $user->id : null,
+                        'user_id' => $linkToUser ? $user->id : null,
                         'full_name' => $validated['customer_name'],
                         'phone' => $validated['customer_phone'],
                         'customer_code' => Customer::generateCustomerCode(),
-                        'is_guest' => ! $user || $user->role !== 'customer',
+                        'is_guest' => ! $linkToUser,
                         'customer_type' => $validated['customer_type'] ?? ($user ? 'registered' : 'walk_in'),
                     ]);
                 }
@@ -326,6 +346,11 @@ class OrderController extends Controller
         }
 
         return $this->checkout($request);
+    }
+
+    private function isPersonalMode(Request $request): bool
+    {
+        return $request->attributes->get('personal_mode') === true;
     }
 
     private function cartFromRequest(Request $request): array
