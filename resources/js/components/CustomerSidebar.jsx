@@ -34,15 +34,23 @@ function SideLink({ item, onNavigate }) {
     );
 }
 
-export default function CustomerSidebar({ onNavigate }) {
+export default function CustomerSidebar({ onNavigate, personal = false }) {
+    const base = personal ? '/personal' : '/customer';
+    const withBase = (items) => items.map((item) => ({
+        ...item,
+        to: item.to.replace(/^\/customer/, base),
+    }));
+    const mainLinks = withBase(MAIN_LINKS);
+    const accountLinks = withBase(ACCOUNT_LINKS);
+
     return (
         <div>
             <nav className="flex flex-col">
                 <div className="side-section-title">Main</div>
-                {MAIN_LINKS.map((item) => <SideLink key={item.to} item={item} onNavigate={onNavigate} />)}
+                {mainLinks.map((item) => <SideLink key={item.to} item={item} onNavigate={onNavigate} />)}
 
                 <div className="side-section-title">Account</div>
-                {ACCOUNT_LINKS.map((item) => <SideLink key={item.to} item={item} onNavigate={onNavigate} />)}
+                {accountLinks.map((item) => <SideLink key={item.to} item={item} onNavigate={onNavigate} />)}
             </nav>
         </div>
     );

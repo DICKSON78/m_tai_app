@@ -90,6 +90,17 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P3B-06 | Business-context permissions stay role-scoped. | Owner/employee/admin routes and middleware are untouched; personal access never grants business management rights. |
 | P3B-07 | UI mode switching and tablet/Guest Device behavior remain deferred. | This slice proves server-side capability first; no nav, device session or Du4Me behavior is added. |
 
+## Confirmed Phase 3C implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P3C-01 | Personal mode is an explicit UI context. | Web uses `/personal/*` routes; mobile uses an in-memory mode flag. Neither changes stored `role`, `current_business_id` or `active_business_id`. |
+| P3C-02 | Entry is from the signed-in user's normal dashboard/menu; exit returns to the role dashboard. | No new login screen, credential flow or role promotion is added. |
+| P3C-03 | Personal screens reuse the existing customer screens. | Only role-gated customer API paths are remapped to `/api/personal/*`; public and generic endpoints stay unchanged. |
+| P3C-04 | Legacy customer behavior stays unchanged. | `/customer/*` routes and existing customer API calls keep their original paths when not in personal mode. |
+| P3C-05 | Mobile personal mode is not persisted. | App restart and logout return the user to the normal role home; no personal-mode token or device identity is stored. |
+| P3C-06 | Du4Me, Guest Device, OTP approval, purchasing-list upload, tablet isolation and subscription lifecycle remain out of scope. | Do not infer or implement those policies in this UI slice. |
+
 ## Source conflicts, gaps and unclear items
 
 | ID | Finding | Treatment |

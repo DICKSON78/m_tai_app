@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import { X, RotateCcw, CheckCircle, ClipboardList, Check, Truck, Home, XCircle } from 'lucide-react';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { FileText } from 'lucide-react';
@@ -115,6 +116,7 @@ function OrderTracker({ status }) {
 export default function OrderDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const base = isPersonalPath() ? '/personal' : '/customer';
 
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -131,7 +133,7 @@ export default function OrderDetailPage() {
         setLoading(true);
         setError('');
         try {
-            const res = await api.get(`/orders/${id}`);
+            const res = await api.get(personalApiPath(`/orders/${id}`));
             setOrder(res.data.data || res.data);
         } catch {
             setError('Failed to fetch order details.');
@@ -161,7 +163,7 @@ export default function OrderDetailPage() {
         if (!confirm('Are you sure you want to cancel this order?')) return;
         setCancelling(true);
         try {
-            await api.post(`/customer/orders/${id}/cancel`);
+            await api.post(personalApiPath(`/customer/orders/${id}/cancel`));
             setMessage('Order cancelled successfully.');
             fetchOrder();
         } catch (err) {
@@ -174,7 +176,7 @@ export default function OrderDetailPage() {
     const handleReorder = async () => {
         setReordering(true);
         try {
-            const res = await api.get(`/customer/orders/${id}/reorder`);
+            const res = await api.get(personalApiPath(`/customer/orders/${id}/reorder`));
             setMessage(`Items added to cart! (${res.data.cart_count} items)`);
         } catch (err) {
             alert(err.response?.data?.message || 'Failed to reorder.');
@@ -204,7 +206,7 @@ export default function OrderDetailPage() {
                         {error}
                     </div>
                     <Link
-                        to="/customer/orders"
+                        to={`${base}/orders`}
                         className="btn-primary inline-flex"
                     >
                         Back to Orders
@@ -237,7 +239,7 @@ export default function OrderDetailPage() {
             />
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 mb-4">
                 <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Link to="/customer/orders" className="hover:text-primary transition">Orders</Link>
+                    <Link to={`${base}/orders`} className="hover:text-primary transition">Orders</Link>
                     <span>/</span>
                     <span className="text-gray-900 font-medium">
                         {order.transaction_code || order.code || `Order #${order.id}`}
@@ -282,7 +284,7 @@ export default function OrderDetailPage() {
                         </button>
                     )}
                     <button
-                        onClick={() => navigate(`/customer/orders/${id}/invoice`)}
+                        onClick={() => navigate(`${base}/orders/${id}/invoice`)}
                         className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white rounded-lg transition-colors"
                         style={{ background: 'linear-gradient(135deg, #00D4AA, #00b894)' }}
                     >
@@ -492,7 +494,7 @@ export default function OrderDetailPage() {
                         </div>
 
                         <Link
-                            to="/customer/orders"
+                            to={`${base}/orders`}
                             className="block text-center text-sm text-primary hover:underline"
                         >
                             ← Back to Orders

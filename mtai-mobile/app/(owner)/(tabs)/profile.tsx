@@ -14,6 +14,7 @@ import api from '../../../src/api/client';
 import AlertModal from '../../../src/components/AlertModal';
 import Header from '../../../src/components/Header';
 import { useAuthStore } from '../../../src/store/authStore';
+import { usePersonalModeStore } from '../../../src/store/personalModeStore';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/theme';
 
 type ExtendedUser = {
@@ -80,6 +81,7 @@ export default function OwnerProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
 
   const [profileData, setProfileData] = useState<Record<string, unknown> | null>(null);
   const [statsData, setStatsData] = useState<Record<string, unknown> | null>(null);
@@ -160,6 +162,15 @@ export default function OwnerProfileScreen() {
   ];
 
   const menuItems: MenuItem[] = [
+    {
+      icon: 'shopping-bag',
+      label: 'Personal Shop',
+      subtitle: 'Shop for yourself as an individual',
+      onPress: () => {
+        enterPersonalMode();
+        router.replace('/(customer)');
+      },
+    },
     {
       icon: 'receipt-long',
       label: 'Orders',

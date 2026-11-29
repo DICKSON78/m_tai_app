@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { personalBase } from '../../services/personalMode';
 import PageHeader from '../../components/casfeta/PageHeader';
 import { Star } from 'lucide-react';
 
 export default function ReviewFormPage() {
     const { productId } = useParams();
     const navigate = useNavigate();
+    const base = personalBase();
 
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -39,7 +41,7 @@ export default function ReviewFormPage() {
             });
             setSuccess(true);
             setTimeout(() => {
-                navigate('/customer/orders');
+                navigate(`${base}/orders`);
             }, 2500);
         } catch (err) {
             if (err.response?.status === 422) {
@@ -229,7 +231,7 @@ export default function ReviewFormPage() {
                         <h2 className="text-xl font-bold text-gray-800 mb-2">Product Not Found</h2>
                         <p className="text-gray-500 mb-6">The product you want to review could not be found.</p>
                         <button
-                            onClick={() => navigate('/customer/orders')}
+                            onClick={() => navigate(`${base}/orders`)}
                             className="btn-primary"
                         >
                             Back to Orders

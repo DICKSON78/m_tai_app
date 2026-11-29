@@ -107,6 +107,10 @@
     "send_reset_token": "Tuma Token",
     "remember_password": "Unakumbuka nenosiri yako?"
   },
+  "personal": {
+    "shop": "Duka la Kibinafsi",
+    "exit": "Toka katika hali ya kibinafsi"
+  },
   "navbar": {
     "home": "Nyumbani",
     "about": "Kuhusu",

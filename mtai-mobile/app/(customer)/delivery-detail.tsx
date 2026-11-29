@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
@@ -121,7 +122,7 @@ export default function DeliveryDetailScreen() {
       return;
     }
     try {
-      const response = await api.get(`/customer/deliveries/${deliveryId}`);
+      const response = await api.get(personalApiPath(`/customer/deliveries/${deliveryId}`));
       setDelivery(normalizeDetail(response.data));
       setLoadError(null);
     } catch (error: any) {

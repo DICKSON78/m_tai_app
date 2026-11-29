@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import { Delivery, Order } from '../../src/api/types';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
@@ -210,7 +211,7 @@ export default function OrderDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get(`/orders/${orderId}`);
+      const res = await api.get(personalApiPath(`/orders/${orderId}`));
       setOrder(unwrap<OrderDetail>(res.data));
     } catch (err: any) {
       setError(
@@ -243,7 +244,7 @@ export default function OrderDetailScreen() {
           onPress: async () => {
             setCancelling(true);
             try {
-              await api.post(`/customer/orders/${order.id}/cancel`);
+              await api.post(personalApiPath(`/customer/orders/${order.id}/cancel`));
               await fetchOrder();
               Alert.alert(
                 'Order cancelled',

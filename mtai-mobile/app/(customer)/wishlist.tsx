@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
@@ -58,7 +59,7 @@ export default function CustomerWishlistScreen() {
     requestSeqRef.current += 1;
     const requestId = requestSeqRef.current;
     try {
-      const res = await api.get('/customer/wishlist');
+      const res = await api.get(personalApiPath('/customer/wishlist'));
       if (requestId !== requestSeqRef.current) return;
       setItems(extractArray(res.data));
       setError(null);

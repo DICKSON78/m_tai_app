@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import { Order } from '../../src/api/types';
 import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
@@ -110,7 +111,7 @@ export default function OrdersScreen() {
     const requestId = requestSeqRef.current;
 
     try {
-      const res = await api.get('/customer/orders', { params: { page: targetPage } });
+      const res = await api.get(personalApiPath('/customer/orders'), { params: { page: targetPage } });
       if (requestId !== requestSeqRef.current) return;
 
       const result = normalizePaginated<Order>(res.data);

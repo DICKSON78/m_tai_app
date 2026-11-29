@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { personalBase } from '../../services/personalMode';
 import PageHeader from '../../components/casfeta/PageHeader';
 import { FileText, Printer, ArrowLeft, Download } from 'lucide-react';
 import InvoiceQR from '../../components/InvoiceQR';
@@ -8,6 +9,7 @@ import InvoiceQR from '../../components/InvoiceQR';
 export default function InvoicePage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const base = personalBase();
     const [invoice, setInvoice] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -50,7 +52,7 @@ export default function InvoicePage() {
                 </div>
                 <h2 className="text-xl font-bold text-gray-800 mb-2">Invoice not found</h2>
                 <p className="text-gray-500 mb-6">{error || 'This order has no invoice.'}</p>
-                <Link to="/customer/orders" className="btn-primary inline-flex">
+                <Link to={`${base}/orders`} className="btn-primary inline-flex">
                     Back to Orders
                 </Link>
             </div>
@@ -70,7 +72,7 @@ export default function InvoicePage() {
                     icon={<FileText size={20} />}
                 />
                 <div className="flex items-center gap-2">
-                    <button onClick={() => navigate(`/customer/orders/${id}`)} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                    <button onClick={() => navigate(`${base}/orders/${id}`)} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                         <ArrowLeft size={16} /> Back
                     </button>
                     <button onClick={openPrint} className="flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-white rounded-lg" style={{ background: 'linear-gradient(135deg, #00D4AA, #00b894)' }}>

@@ -107,6 +107,10 @@
     "send_reset_token": "Send Reset Token",
     "remember_password": "Remember your password?"
   },
+  "personal": {
+    "shop": "Personal Shop",
+    "exit": "Exit personal mode"
+  },
   "navbar": {
     "home": "Home",
     "about": "About",

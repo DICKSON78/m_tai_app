@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import AlertModal from '../../src/components/AlertModal';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
@@ -154,7 +155,7 @@ export default function CheckoutScreen() {
 
     setPlacingOrder(true);
     try {
-      const res = await api.post('/orders/checkout', {
+      const res = await api.post(personalApiPath('/orders/checkout'), {
         items: items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
         customer_name: fullName.trim(),
         customer_phone: trimmedPhone,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { ShoppingCart } from 'lucide-react';
@@ -30,6 +31,7 @@ const STOCK_STATUS_CONFIG = {
 
 export default function OrderHistoryPage() {
     const navigate = useNavigate();
+    const base = isPersonalPath() ? '/personal' : '/customer';
 
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function OrderHistoryPage() {
             const params = { page, per_page: 10 };
             if (filterStatus) params.status = filterStatus;
 
-            const res = await api.get('/orders', { params });
+            const res = await api.get(personalApiPath('/orders'), { params });
             const data = res.data;
             setOrders(data.data || []);
             setCurrentPage(data.current_page || 1);
@@ -91,7 +93,7 @@ export default function OrderHistoryPage() {
             <CustomerPageHeader
                 title="My Orders"
                 subtitle={totalOrders > 0 ? `Total orders: ${totalOrders}` : ''}
-                onBack={() => navigate('/customer/dashboard')}
+                onBack={() => navigate(`${base}/dashboard`)}
             />
 
             <div className="pb-6">
@@ -133,7 +135,7 @@ export default function OrderHistoryPage() {
                         <h2 className="text-xl font-bold text-gray-800 mb-2">No Orders</h2>
                         <p className="text-gray-500 mb-6">You haven't placed any orders yet.</p>
                         <Link
-                            to="/customer/shops"
+                            to={`${base}/shops`}
                             className="btn-primary inline-flex"
                         >
                             Start Shopping
@@ -149,7 +151,7 @@ export default function OrderHistoryPage() {
                                 return (
                                     <div
                                         key={order.id}
-                                        onClick={() => navigate(`/customer/orders/${order.id}`)}
+                                        onClick={() => navigate(`${base}/orders/${order.id}`)}
                                         className="stat-card cursor-pointer"
                                     >
                                         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">

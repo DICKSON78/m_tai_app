@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import { useAuth } from '../../contexts/AuthContext';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { CreditCard } from 'lucide-react';
@@ -43,6 +44,7 @@ export default function CheckoutPage() {
     const navigate = useNavigate();
     const { t } = useTranslation();
     const { user } = useAuth();
+    const base = isPersonalPath() ? '/personal' : '/customer';
 
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -146,7 +148,7 @@ export default function CheckoutPage() {
             if (couponCode.trim()) {
                 payload.coupon_code = couponCode.trim();
             }
-            const res = await api.post('/orders/checkout', payload);
+            const res = await api.post(personalApiPath('/orders/checkout'), payload);
             const data = res.data.data || res.data;
             setOrderSuccess((data.orders && data.orders[0]) || data);
         } catch (err) {
@@ -171,7 +173,7 @@ export default function CheckoutPage() {
         const orderNo = orderSuccess.transaction_code || orderSuccess.code || '';
         return (
             <div>
-                <CustomerPageHeader title={t('checkout.order_confirmed')} onBack={() => navigate('/customer/orders')} />
+                <CustomerPageHeader title={t('checkout.order_confirmed')} onBack={() => navigate(`${base}/orders`)} />
                 <div className="px-6 py-6 text-center" style={{ background: '#F8FAFC' }}>
                     <div className="w-[84px] h-[84px] rounded-full mx-auto flex items-center justify-center" style={{ background: 'rgba(0,212,170,0.12)' }}>
                         <svg className="w-9 h-9" fill="none" stroke="#00D4AA" strokeWidth={3} viewBox="0 0 24 24">
@@ -189,14 +191,14 @@ export default function CheckoutPage() {
                     </p>
                     <div className="bg-white rounded-2xl shadow-sm p-2 mt-8 flex flex-col gap-2">
                         <button
-                            onClick={() => navigate('/customer/orders')}
+                            onClick={() => navigate(`${base}/orders`)}
                             className="w-full h-12 rounded-xl text-[16px] font-semibold text-white"
                             style={{ background: '#00D4AA' }}
                         >
                             {t('checkout.view_orders')}
                         </button>
                         <button
-                            onClick={() => navigate('/customer/dashboard')}
+                            onClick={() => navigate(`${base}/dashboard`)}
                             className="w-full h-12 rounded-xl text-[16px] font-semibold border"
                             style={{ borderColor: '#E2E8F0', color: '#00A886' }}
                         >
@@ -215,7 +217,7 @@ export default function CheckoutPage() {
                     <h2 className="text-xl font-bold text-gray-800 mb-2">Cart is empty</h2>
                     <p className="text-gray-500 mb-6">Add items before checkout.</p>
                     <Link
-                        to="/customer/shops"
+                        to={`${base}/shops`}
                         className="btn-primary inline-flex"
                     >
                         Browse Shop

@@ -18,6 +18,7 @@ import Card from '../../src/components/Card';
 import Header from '../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
+import { usePersonalModeStore } from '../../src/store/personalModeStore';
 
 type EmployeeUser = User & {
   employee_number?: string | null;
@@ -141,6 +142,7 @@ export default function EmployeeProfileScreen() {
 
   const user = useAuthStore((state) => state.user) as EmployeeUser | null;
   const logout = useAuthStore((state) => state.logout);
+  const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
 
   const [stats, setStats] = useState<EmployeeStats>({
     attendanceRate: null,
@@ -199,11 +201,19 @@ export default function EmployeeProfileScreen() {
 
   const quickLinks = useMemo(
     () => [
-      { icon: 'point-of-sale' as const, label: 'POS', route: '/' as const },
-      { icon: 'inventory-2' as const, label: 'Inventory', route: '/inventory' as const },
-      { icon: 'schedule' as const, label: 'Attendance', route: '/attendance' as const },
+      { icon: 'point-of-sale' as const, label: 'POS', onPress: () => router.navigate('/') },
+      { icon: 'inventory-2' as const, label: 'Inventory', onPress: () => router.navigate('/inventory') },
+      { icon: 'schedule' as const, label: 'Attendance', onPress: () => router.navigate('/attendance') },
+      {
+        icon: 'shopping-bag' as const,
+        label: 'Personal Shop',
+        onPress: () => {
+          enterPersonalMode();
+          router.replace('/(customer)');
+        },
+      },
     ],
-    []
+    [enterPersonalMode, router]
   );
 
   const performLogout = useCallback(async () => {
@@ -279,7 +289,7 @@ export default function EmployeeProfileScreen() {
               key={link.label}
               activeOpacity={0.85}
               style={styles.linkTile}
-              onPress={() => router.navigate(link.route)}
+              onPress={link.onPress}
             >
               <View style={styles.linkIconCircle}>
                 <MaterialIcons name={link.icon} size={20} color={COLORS.primaryDark} />

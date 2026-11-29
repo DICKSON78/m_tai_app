@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
+import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import PageHeader from '../../components/casfeta/PageHeader';
 import { Truck } from 'lucide-react';
@@ -14,6 +15,7 @@ const STATUS_CONFIG = {
 };
 
 export default function CustomerDeliveriesPage() {
+    const base = isPersonalPath() ? '/personal' : '/customer';
     const [deliveries, setDeliveries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
@@ -22,7 +24,7 @@ export default function CustomerDeliveriesPage() {
     const fetchDeliveries = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await api.get('/customer/deliveries', { params: { page: currentPage } });
+            const res = await api.get(personalApiPath('/customer/deliveries'), { params: { page: currentPage } });
             const data = res.data?.data || [];
             setDeliveries(data);
             setCurrentPage(res.data?.current_page || 1);
@@ -63,7 +65,7 @@ export default function CustomerDeliveriesPage() {
                         </div>
                         <h3 className="text-lg font-semibold text-gray-800 mb-2">No deliveries yet</h3>
                         <p className="text-sm text-gray-500 mb-6">Your order deliveries will appear here</p>
-                        <Link to="/customer/orders" className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#00D4AA] rounded-lg hover:bg-[#00B894] transition-colors">
+                        <Link to={`${base}/orders`} className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#00D4AA] rounded-lg hover:bg-[#00B894] transition-colors">
                             Browse Orders
                         </Link>
                     </div>
@@ -109,7 +111,7 @@ export default function CustomerDeliveriesPage() {
                                         </div>
                                         {delivery.order_id && (
                                             <Link
-                                                to={`/customer/orders/${delivery.order_id}`}
+                                                to={`${base}/orders/${delivery.order_id}`}
                                                 className="text-xs text-[#00D4AA] hover:text-[#00B894] font-medium"
                                             >
                                                 View Order

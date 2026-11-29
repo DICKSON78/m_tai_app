@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { getToken, clearAuth } from '../utils/storage';
+import { usePersonalModeStore } from '../store/personalModeStore';
 
 const API_URL = Constants.expoConfig?.extra?.apiUrl || 'https://www.mtai.co.tz';
 
@@ -23,6 +24,7 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     if (error.response?.status === 401) {
       await clearAuth();
+      usePersonalModeStore.getState().exitPersonalMode();
     }
     return Promise.reject(error);
   }

@@ -11,6 +11,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import { Product } from '../../src/api/types';
 import Avatar from '../../src/components/Avatar';
 import Button from '../../src/components/Button';
@@ -130,7 +131,7 @@ export default function ProductDetailScreen() {
     if (!product?.id) return;
     let cancelled = false;
     api
-      .get('/customer/wishlist')
+      .get(personalApiPath('/customer/wishlist'))
       .then((res) => {
         const body = res.data as { data?: Array<{ id: number; product_id?: number; product?: { id: number } }> };
         const list = Array.isArray(body)

@@ -6,6 +6,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import AlertModal from '../../src/components/AlertModal';
 import Header from '../../src/components/Header';
 import { useAuthStore } from '../../src/store/authStore';
+import {
+  roleHomePath,
+  usePersonalModeStore,
+} from '../../src/store/personalModeStore';
 import usePushNotifications from '../../src/hooks/usePushNotifications';
 import { COLORS, SPACING, FONTS, RADIUS, SHADOWS } from '../../src/constants/theme';
 import { User } from '../../src/api/types';
@@ -28,6 +32,8 @@ type MenuItem = {
 export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const isPersonal = usePersonalModeStore((state) => state.isPersonal);
+  const exitPersonalMode = usePersonalModeStore((state) => state.exitPersonalMode);
   const [enablingNotifications, setEnablingNotifications] = useState(false);
   const [errorAlert, setErrorAlert] = useState<string | null>(null);
   const [infoAlert, setInfoAlert] = useState<string | null>(null);
@@ -52,6 +58,17 @@ export default function ProfileScreen() {
   };
 
   const menuItems: MenuItem[] = [
+    ...(isPersonal
+      ? [{
+          icon: 'logout' as const,
+          label: 'Exit Personal Shop',
+          subtitle: 'Return to your role dashboard',
+          onPress: () => {
+            exitPersonalMode();
+            router.replace(roleHomePath(user?.role));
+          },
+        }]
+      : []),
     {
       icon: 'receipt-long',
       label: 'My Orders',
@@ -98,7 +115,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title="Profile" />
+      <Header title={isPersonal ? 'Personal Shop' : 'Profile'} />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
         <View style={styles.userCard}>

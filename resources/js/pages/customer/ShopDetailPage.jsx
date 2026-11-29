@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../services/api';
+import { personalBase } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { Store } from 'lucide-react';
@@ -8,6 +9,7 @@ import { Store } from 'lucide-react';
 export default function ShopDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const base = personalBase();
 
     const [shop, setShop] = useState(null);
     const [products, setProducts] = useState([]);
@@ -130,7 +132,7 @@ export default function ShopDetailPage() {
                     <h2 className="text-xl font-bold text-gray-800 mb-2">Shop not found</h2>
                     <p className="text-gray-500 mb-6">The shop you are looking for could not be found.</p>
                     <Link
-                        to="/customer/shops"
+                        to={`${base}/shops`}
                         className="btn-primary inline-flex"
                     >
                         Back to Shop
@@ -151,11 +153,11 @@ export default function ShopDetailPage() {
                 </div>
             )}
 
-            <CustomerPageHeader title={shop?.business_name || 'Shop'} subtitle={shop?.code || ''} onBack={() => navigate('/customer/shops')} />
+            <CustomerPageHeader title={shop?.business_name || 'Shop'} subtitle={shop?.code || ''} onBack={() => navigate(`${base}/shops`)} />
 
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 mb-4">
                 <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Link to="/customer/shops" className="hover:text-primary transition">Shop</Link>
+                    <Link to={`${base}/shops`} className="hover:text-primary transition">Shop</Link>
                     <span>/</span>
                     <span className="text-gray-900 font-medium">{shop.business_name}</span>
                 </div>

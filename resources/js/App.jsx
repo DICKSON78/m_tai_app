@@ -171,6 +171,22 @@ function ProtectedRoute({ children, roles }) {
     return <DashboardLayout>{children}</DashboardLayout>;
 }
 
+function PersonalRoute({ children }) {
+    const { user, loading } = useAuth();
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+            </div>
+        );
+    }
+
+    if (!user) return <Navigate to="/login" />;
+
+    return <CustomerMarketplaceLayout personal>{children}</CustomerMarketplaceLayout>;
+}
+
 function GuestRoute({ children }) {
     const { user, loading } = useAuth();
 
@@ -397,6 +413,21 @@ function AppRoutes() {
             <Route path="/customer/wishlist" element={<ProtectedRoute roles={['customer']}><WishlistPage /></ProtectedRoute>} />
             <Route path="/customer/reviews/:productId" element={<ProtectedRoute roles={['customer']}><ReviewFormPage /></ProtectedRoute>} />
             <Route path="/customer/profile" element={<ProtectedRoute roles={['customer']}><ProfilePage /></ProtectedRoute>} />
+
+            {/* Personal shopping mode — any signed-in user, no role or subscription change */}
+            <Route path="/personal" element={<Navigate to="/personal/dashboard" replace />} />
+            <Route path="/personal/dashboard" element={<PersonalRoute><CustomerDashboard /></PersonalRoute>} />
+            <Route path="/personal/shops" element={<PersonalRoute><ShopSearchPage /></PersonalRoute>} />
+            <Route path="/personal/shops/:id" element={<PersonalRoute><ShopDetailPage /></PersonalRoute>} />
+            <Route path="/personal/cart" element={<PersonalRoute><CartPage /></PersonalRoute>} />
+            <Route path="/personal/checkout" element={<PersonalRoute><CheckoutPage /></PersonalRoute>} />
+            <Route path="/personal/orders" element={<PersonalRoute><OrderHistoryPage /></PersonalRoute>} />
+            <Route path="/personal/orders/:id" element={<PersonalRoute><CustomerOrderDetailPage /></PersonalRoute>} />
+            <Route path="/personal/orders/:id/invoice" element={<PersonalRoute><InvoicePage /></PersonalRoute>} />
+            <Route path="/personal/deliveries" element={<PersonalRoute><CustomerDeliveriesPage /></PersonalRoute>} />
+            <Route path="/personal/wishlist" element={<PersonalRoute><WishlistPage /></PersonalRoute>} />
+            <Route path="/personal/reviews/:productId" element={<PersonalRoute><ReviewFormPage /></PersonalRoute>} />
+            <Route path="/personal/profile" element={<PersonalRoute><ProfilePage /></PersonalRoute>} />
 
             {/* Transporter Routes */}
             <Route

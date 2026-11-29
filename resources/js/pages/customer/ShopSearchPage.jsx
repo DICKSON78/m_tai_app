@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
+import { personalBase } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import ShimmerProductGrid from '../../components/ShimmerProductGrid';
@@ -8,6 +9,7 @@ import { Store } from 'lucide-react';
 
 export default function ShopSearchPage() {
     const navigate = useNavigate();
+    const base = personalBase();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [query, setQuery] = useState(searchParams.get('q') || '');
@@ -71,7 +73,7 @@ export default function ShopSearchPage() {
 
     return (
         <div>
-            <CustomerPageHeader title="Shops" subtitle="Browse and search available shops" onBack={() => navigate('/customer/dashboard')} />
+            <CustomerPageHeader title="Shops" subtitle="Browse and search available shops" onBack={() => navigate(`${base}/dashboard`)} />
             <div className="-mt-2 pb-3">
                 <form onSubmit={handleSearch}>
                     <div className="flex items-center bg-white rounded-xl overflow-hidden border border-gray-200 shadow-sm focus-within:border-primary/60">
@@ -144,7 +146,7 @@ export default function ShopSearchPage() {
                             {shops.map((shop) => (
                                 <div
                                     key={shop.id}
-                                    onClick={() => navigate(`/customer/shops/${shop.id}`)}
+                                    onClick={() => navigate(`${base}/shops/${shop.id}`)}
                                     className="stat-card cursor-pointer group"
                                 >
                                     <div className="flex items-start justify-between mb-4">

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import api from '../../src/api/client';
 import { useAuthStore } from '../../src/store/authStore';
+import { usePersonalModeStore } from '../../src/store/personalModeStore';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
@@ -55,6 +56,7 @@ function normalizeObject<T extends object>(payload: unknown): T {
 export default function TransporterProfileScreen() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
 
   const [profile, setProfile] = useState<TransporterProfileResponse>({});
   const [stats, setStats] = useState<TransporterStatsResponse>({});
@@ -320,6 +322,18 @@ export default function TransporterProfileScreen() {
             onPress={() => router.replace({ pathname: '/' })}
           >
             <Text style={styles.linkText}>My Deliveries</Text>
+            <Text style={styles.linkChevron}>{'>'}</Text>
+          </TouchableOpacity>
+          <View style={styles.linkDivider} />
+          <TouchableOpacity
+            style={styles.linkRow}
+            activeOpacity={0.7}
+            onPress={() => {
+              enterPersonalMode();
+              router.replace('/(customer)');
+            }}
+          >
+            <Text style={styles.linkText}>Personal Shop</Text>
             <Text style={styles.linkChevron}>{'>'}</Text>
           </TouchableOpacity>
         </Card>

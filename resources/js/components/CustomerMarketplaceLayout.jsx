@@ -7,12 +7,14 @@ import CustomerSidebar from './CustomerSidebar';
 import CustomerRightRail from './CustomerRightRail';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from 'react-i18next';
+import { roleDashboardPath } from '../services/personalMode';
 
-export default function CustomerMarketplaceLayout({ children }) {
+export default function CustomerMarketplaceLayout({ children, personal = false }) {
     const { user, logout } = useAuth();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { pathname } = useLocation();
+    const base = personal ? '/personal' : '/customer';
     const [cartCount, setCartCount] = useState(0);
     const [search, setSearch] = useState('');
     const [filterOpen, setFilterOpen] = useState(false);
@@ -43,8 +45,8 @@ export default function CustomerMarketplaceLayout({ children }) {
     const handleSearch = (e) => {
         e.preventDefault();
         const q = search.trim();
-        if (q) navigate(`/customer/shops?q=${encodeURIComponent(q)}`);
-        else navigate('/customer/shops');
+        if (q) navigate(`${base}/shops?q=${encodeURIComponent(q)}`);
+        else navigate(`${base}/shops`);
     };
 
     const applyFilter = () => {
@@ -53,7 +55,7 @@ export default function CustomerMarketplaceLayout({ children }) {
         const max = filterMax.trim();
         if (min) params.set('min', min);
         if (max) params.set('max', max);
-        navigate(`/customer/shops${params.toString() ? `?${params.toString()}` : ''}`);
+        navigate(`${base}/shops${params.toString() ? `?${params.toString()}` : ''}`);
     };
 
     const avatarInitial = ((user?.name || 'C').trim().charAt(0) || 'C').toUpperCase();
@@ -65,7 +67,7 @@ export default function CustomerMarketplaceLayout({ children }) {
                 <div className="mx-auto max-w-7xl px-6">
                     <div className="flex items-center justify-between h-[72px] gap-3">
                         {/* Logo */}
-                        <Link to="/customer/dashboard" className="flex items-center gap-3 group shrink-0">
+                        <Link to={`${base}/dashboard`} className="flex items-center gap-3 group shrink-0">
                             <div className="relative">
                                 <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden">
                                     <img src="/icons/icon-96x96.png?v=2" alt="M-TAI" className="w-8 h-8 rounded-full object-cover" />
@@ -142,7 +144,7 @@ export default function CustomerMarketplaceLayout({ children }) {
                                     </div>
                                     <div className="flex items-center justify-end gap-2 mt-3">
                                         <button
-                                            onClick={() => { setFilterMin(''); setFilterMax(''); setFilterOpen(false); navigate('/customer/shops'); }}
+                                            onClick={() => { setFilterMin(''); setFilterMax(''); setFilterOpen(false); navigate(`${base}/shops`); }}
                                             className="px-3 py-1.5 text-sm font-semibold text-gray-600 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
                                         >
                                             Clear
@@ -179,7 +181,7 @@ export default function CustomerMarketplaceLayout({ children }) {
                         <div className="flex items-center gap-3 shrink-0">
                             {/* Cart */}
                             <Link
-                                to="/customer/cart"
+                                to={`${base}/cart`}
                                 className="relative p-2.5 rounded-full text-white/80 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                             >
                                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -212,19 +214,27 @@ export default function CustomerMarketplaceLayout({ children }) {
                                         </div>
                                     </DropdownMenuLabel>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem onClick={() => navigate('/customer/orders')} className="cursor-pointer">
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/orders`)} className="cursor-pointer">
                                         {t('orders.orders')}
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => navigate('/customer/wishlist')} className="cursor-pointer">
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/wishlist`)} className="cursor-pointer">
                                         {t('common.wishlist')}
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => navigate('/customer/deliveries')} className="cursor-pointer">
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/deliveries`)} className="cursor-pointer">
                                         {t('deliveries.deliveries')}
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => navigate('/customer/profile')} className="cursor-pointer">
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/profile`)} className="cursor-pointer">
                                         {t('profile.profile')}
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => navigate('/customer/profile')} className="cursor-pointer">
+                                    {personal && (
+                                        <DropdownMenuItem
+                                            onClick={() => navigate(roleDashboardPath(user?.role))}
+                                            className="cursor-pointer"
+                                        >
+                                            {t('personal.exit', { defaultValue: 'Exit personal mode' })}
+                                        </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/profile`)} className="cursor-pointer">
                                         {t('settings.settings')}
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
@@ -250,7 +260,7 @@ export default function CustomerMarketplaceLayout({ children }) {
             <div className="flex-1 min-h-0 flex bg-[#f5f7f5]">
                 {/* Sidebar — static (never scrolls) */}
                 <aside className="customer-sidebar shrink-0 hidden lg:block overflow-y-auto py-4 ml-2.5 pr-3 border-r border-gray-200">
-                    <CustomerSidebar />
+                    <CustomerSidebar personal={personal} />
                 </aside>
 
                 {/* Main content — the ONLY scrollable area */}
@@ -272,9 +282,9 @@ export default function CustomerMarketplaceLayout({ children }) {
                     {[
                         {
                             key: 'shop',
-                            to: '/customer/dashboard',
-                            active: pathname === '/customer/dashboard' || pathname === '/customer/marketplace'
-                                || pathname.startsWith('/customer/shops') || pathname === '/customer/wishlist',
+                            to: `${base}/dashboard`,
+                            active: pathname === `${base}/dashboard` || pathname === `${base}/marketplace`
+                                || pathname.startsWith(`${base}/shops`) || pathname === `${base}/wishlist`,
                             label: t('navbar.marketplace'),
                             icon: (
                                 <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -284,8 +294,8 @@ export default function CustomerMarketplaceLayout({ children }) {
                         },
                         {
                             key: 'orders',
-                            to: '/customer/orders',
-                            active: pathname.startsWith('/customer/orders') || pathname.startsWith('/customer/deliveries'),
+                            to: `${base}/orders`,
+                            active: pathname.startsWith(`${base}/orders`) || pathname.startsWith(`${base}/deliveries`),
                             label: t('orders.orders'),
                             icon: (
                                 <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -295,8 +305,8 @@ export default function CustomerMarketplaceLayout({ children }) {
                         },
                         {
                             key: 'cart',
-                            to: '/customer/cart',
-                            active: pathname === '/customer/cart' || pathname === '/customer/checkout',
+                            to: `${base}/cart`,
+                            active: pathname === `${base}/cart` || pathname === `${base}/checkout`,
                             label: t('cart.cart'),
                             icon: (
                                 <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -306,8 +316,8 @@ export default function CustomerMarketplaceLayout({ children }) {
                         },
                         {
                             key: 'profile',
-                            to: '/customer/profile',
-                            active: pathname === '/customer/profile',
+                            to: `${base}/profile`,
+                            active: pathname === `${base}/profile`,
                             label: t('profile.profile'),
                             icon: (
                                 <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">

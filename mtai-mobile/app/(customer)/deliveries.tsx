@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
+import { personalApiPath } from '../../src/api/personalMode';
 import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
 import EmptyState from '../../src/components/EmptyState';
@@ -82,7 +83,7 @@ export default function DeliveriesScreen() {
     requestSeqRef.current += 1;
     const requestId = requestSeqRef.current;
     try {
-      const res = await api.get('/customer/deliveries', { params: { page: targetPage } });
+      const res = await api.get(personalApiPath('/customer/deliveries'), { params: { page: targetPage } });
       if (requestId !== requestSeqRef.current) return;
       const result = normalizePaginated<DeliveryItem>(res.data);
       setPage(result.currentPage);

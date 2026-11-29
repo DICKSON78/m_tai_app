@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
@@ -11,6 +12,7 @@ import { Heart } from 'lucide-react';
 export default function WishlistPage() {
     const navigate = useNavigate();
     const { t } = useTranslation();
+    const base = isPersonalPath() ? '/personal' : '/customer';
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
@@ -23,7 +25,7 @@ export default function WishlistPage() {
     const fetchWishlist = useCallback(async (page = 1) => {
         setLoading(true);
         try {
-            const res = await api.get('/wishlist', { params: { page, per_page: 12 } });
+            const res = await api.get(personalApiPath('/wishlist'), { params: { page, per_page: 12 } });
             const data = res.data;
             setItems(data.data || []);
             setCurrentPage(data.current_page || 1);
@@ -71,7 +73,7 @@ export default function WishlistPage() {
             <CustomerPageHeader
                 title={t('common.wishlist')}
                 subtitle={totalItems > 0 ? `${totalItems} products in wishlist` : ''}
-                onBack={() => navigate('/customer/dashboard')}
+                onBack={() => navigate(`${base}/dashboard`)}
             />
 
             <div className="pb-6">
@@ -87,7 +89,7 @@ export default function WishlistPage() {
                         <h2 className="text-xl font-bold text-gray-800 mb-2">No products in your wishlist</h2>
                         <p className="text-gray-500 mb-6">Add your favorite products to your wishlist.</p>
                         <Link
-                            to="/customer/shops"
+                            to={`${base}/shops`}
                             className="btn-primary inline-flex"
                         >
                         Shop Products
@@ -103,7 +105,7 @@ export default function WishlistPage() {
                                         key={item.id}
                                         className="bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-md hover:border-primary/30 transition-all flex flex-col"
                                     >
-                                        <Link to={`/customer/shops/${product.shop_id || ''}/products/${product.id}`}>
+                                        <Link to={`${base}/shops/${product.shop_id || ''}`}>
                                             <div className="aspect-square bg-gray-100 overflow-hidden">
                                                 {product.image || product.image_url ? (
                                                     <img
@@ -123,7 +125,7 @@ export default function WishlistPage() {
 
                                         <div className="p-4 flex flex-col flex-1">
                                             <Link
-                                                to={`/customer/shops/${product.shop_id || ''}/products/${product.id}`}
+                                                to={`${base}/shops/${product.shop_id || ''}`}
                                                 className="font-semibold text-gray-800 hover:text-primary transition line-clamp-2 mb-2"
                                             >
                                                 {product.name}

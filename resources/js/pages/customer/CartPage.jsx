@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { personalBase } from '../../services/personalMode';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { ShoppingCart } from 'lucide-react';
 
 export default function CartPage() {
     const navigate = useNavigate();
     const { t } = useTranslation();
+    const base = personalBase();
 
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -120,7 +122,7 @@ export default function CartPage() {
                             Add products to your cart to start shopping.
                         </p>
                         <Link
-                            to="/customer/shops"
+                            to={`${base}/shops`}
                             className="btn-primary inline-flex"
                         >
                             Browse Shop
@@ -221,7 +223,7 @@ export default function CartPage() {
                                 <span className="text-[12px]" style={{ color: '#64748B' }}>Delivery calculated at checkout</span>
                             </div>
                             <button
-                                onClick={() => navigate('/customer/checkout')}
+                                onClick={() => navigate(`${base}/checkout`)}
                                 className="w-full h-12 rounded-xl text-[16px] font-semibold text-white mt-4 transition-opacity hover:opacity-90"
                                 style={{ background: '#00D4AA' }}
                             >

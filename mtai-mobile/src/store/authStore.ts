@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import api from '../api/client';
 import { User } from '../api/types';
 import { saveToken, saveUser, getToken, getUser, clearAuth } from '../utils/storage';
+import { usePersonalModeStore } from './personalModeStore';
 
 interface AuthState {
   user: User | null;
@@ -88,6 +89,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: async () => {
     try { await api.post('/logout'); } catch {}
     await clearAuth();
+    usePersonalModeStore.getState().exitPersonalMode();
     set({ user: null, token: null, isAuthenticated: false });
   },
 
@@ -104,6 +106,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ user, token, isAuthenticated: true, isLoading: false });
     } catch {
       await clearAuth();
+      usePersonalModeStore.getState().exitPersonalMode();
       set({ isLoading: false });
     }
   },
