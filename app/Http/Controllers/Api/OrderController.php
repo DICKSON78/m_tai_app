@@ -64,17 +64,7 @@ class OrderController extends Controller
 
         $priceType = $validated['price_type'] ?? 'selling';
 
-        if ($request->has('items') && is_array($request->input('items'))) {
-            $cart = collect($request->input('items'))->map(function ($i) {
-                return [
-                    'product_id' => (int) ($i['product_id'] ?? 0),
-                    'quantity' => (int) ($i['quantity'] ?? 1),
-                    'price' => array_key_exists('price', $i) ? $i['price'] : null,
-                ];
-            })->filter(fn ($i) => $i['product_id'] > 0 && $i['quantity'] > 0)->values()->all();
-        } else {
-            $cart = $request->session()->get('cart', []);
-        }
+        $cart = $this->cartFromRequest($request);
 
         $hasStoredFingerprint = method_exists($request, 'hasSession')
             && $request->hasSession()
@@ -91,9 +81,12 @@ class OrderController extends Controller
 
             foreach ($cart as $key => $item) {
                 $product = $products->get($item['product_id']);
-                if (! $product || ! $product->is_published || $product->is_draft || $product->quantity < $item['quantity']) {
+                // A published listing is not a stock confirmation. The store
+                // confirms availability (and any externally sourced quantity)
+                // after submission, so zero recorded stock is not rejected here.
+                if (! $product || ! $product->is_published || $product->is_draft) {
                     return response()->json([
-                        'message' => "Product '{$product?->name}' is unavailable or out of stock.",
+                        'message' => "Product '{$product?->name}' is not available for ordering.",
                     ], 422);
                 }
 
@@ -163,21 +156,11 @@ class OrderController extends Controller
                         'quantity' => $item['quantity'],
                         'unit_price' => $item['price'],
                         'total_price' => $lineTotal,
+                        'availability_status' => 'pending',
+                        'confirmed_quantity' => null,
+                        'stock_deducted' => false,
+                        'deducted_quantity' => 0,
                     ];
-
-                    $product->decrement('quantity', $item['quantity']);
-
-                    // Record stock movement for sale
-                    $product->stockMovements()->create([
-                        'business_id' => $businessId,
-                        'type' => 'sale',
-                        'quantity' => $item['quantity'],
-                        'balance_after' => (string) $product->fresh()->quantity,
-                        'reference_type' => 'order',
-                        'reference_id' => null,
-                        'notes' => 'Sale - order placed',
-                        'moved_by' => $request->user()?->id ?? 1,
-                    ]);
                 }
 
                 // Find or create customer per business
@@ -253,6 +236,7 @@ class OrderController extends Controller
                     'total' => $total,
                     'status' => 'pending',
                     'payment_status' => $total > 0 ? 'unpaid' : 'paid',
+                    'stock_status' => 'pending',
                     'notes' => $validated['notes'] ?? null,
                     'delivery_address' => $validated['delivery_address'] ?? null,
                     'currency_id' => $currencyId,
@@ -314,6 +298,233 @@ class OrderController extends Controller
             Log::error('Checkout failed: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
 
             return response()->json(['message' => 'An error occurred while placing the order. Please try again.'], 500);
+        }
+    }
+
+    /**
+     * Store-scoped Create Order entry point. Products are matched only against
+     * the store the customer entered; a mixed-store cart is rejected here.
+     */
+    public function storeCheckout(Request $request, Business $business)
+    {
+        $cart = $this->cartFromRequest($request);
+
+        if (! empty($cart)) {
+            $productIds = collect($cart)->pluck('product_id')->filter()->unique()->values()->all();
+
+            $foreignProduct = Product::whereIn('id', $productIds)
+                ->where('business_id', '!=', $business->id)
+                ->exists();
+
+            if ($foreignProduct) {
+                return response()->json([
+                    'message' => 'This order contains a product that is not listed in this store.',
+                ], 422);
+            }
+
+            $request->merge(['items' => $cart]);
+        }
+
+        return $this->checkout($request);
+    }
+
+    private function cartFromRequest(Request $request): array
+    {
+        if ($request->has('items') && is_array($request->input('items'))) {
+            return collect($request->input('items'))->map(function ($i) {
+                return [
+                    'product_id' => (int) ($i['product_id'] ?? 0),
+                    'quantity' => (int) ($i['quantity'] ?? 1),
+                    'price' => array_key_exists('price', $i) ? $i['price'] : null,
+                ];
+            })->filter(fn ($i) => $i['product_id'] > 0 && $i['quantity'] > 0)->values()->all();
+        }
+
+        if (method_exists($request, 'hasSession') && $request->hasSession()) {
+            $sessionCart = $request->session()->get('cart', []);
+
+            return is_array($sessionCart) ? $sessionCart : [];
+        }
+
+        return [];
+    }
+
+    /**
+     * Owner/employee records store feedback after an order is submitted.
+     * Inventory is adjusted for confirmed quantities only, and only up to the
+     * stock actually held by the store (the remainder may be sourced outside
+     * the recorded inventory).
+     */
+    public function confirmStock(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.order_item_id' => 'required|integer',
+            'items.*.availability' => 'required|in:available,partially_available,out_of_stock',
+            'items.*.confirmed_quantity' => 'nullable|integer|min:0',
+        ]);
+
+        $user = $request->user();
+        $allowedIds = $user->businesses()->pluck('id')
+            ->merge($user->employees()->pluck('business_id'))
+            ->unique();
+
+        if (! $allowedIds->contains($order->business_id)) {
+            return response()->json(['message' => 'Huna ruhusa ya kuthibitisha upatikanaji wa agizo hili.'], 403);
+        }
+
+        if (in_array($order->status, ['completed', 'cancelled'])) {
+            return response()->json(['message' => 'Upatikanaji wa agizo hili tayari umefungwa.'], 422);
+        }
+
+        $orderItems = $order->items()->with('product')->get()->keyBy('id');
+        $submitted = collect($validated['items'])->keyBy('order_item_id');
+
+        if ($submitted->count() !== count($validated['items'])
+            || $submitted->keys()->diff($orderItems->keys())->isNotEmpty()
+            || $orderItems->keys()->diff($submitted->keys())->isNotEmpty()) {
+            return response()->json(['message' => 'Thibitisha kila bidhaa iliyoko kwenye agizo hili.'], 422);
+        }
+
+        $confirmations = [];
+
+        foreach ($orderItems as $item) {
+            $entry = $submitted->get($item->id);
+            $requestedQuantity = (int) $item->quantity;
+            $availability = $entry['availability'];
+            $hasQuantity = array_key_exists('confirmed_quantity', $entry) && $entry['confirmed_quantity'] !== null;
+            $confirmedQuantity = $hasQuantity ? (int) $entry['confirmed_quantity'] : null;
+
+            if ($availability === 'out_of_stock') {
+                if ($confirmedQuantity !== null && $confirmedQuantity !== 0) {
+                    return response()->json([
+                        'message' => "Bidhaa '{$item->product?->name}' imewekwa kama isiyopatikana lakini ina idadi iliyothibitishwa.",
+                    ], 422);
+                }
+                $confirmedQuantity = 0;
+            } elseif (! $hasQuantity) {
+                $confirmedQuantity = $availability === 'available' ? $requestedQuantity : 0;
+            }
+
+            if ($availability === 'available' && $confirmedQuantity !== $requestedQuantity) {
+                return response()->json([
+                    'message' => "Bidhaa '{$item->product?->name}' imethibitishwa kama inayopatikana kwa idadi kamili iliyoombwa.",
+                ], 422);
+            }
+
+            if ($availability === 'partially_available'
+                && ($confirmedQuantity <= 0 || $confirmedQuantity >= $requestedQuantity)) {
+                return response()->json([
+                    'message' => "Idadi iliyothibitishwa kwa '{$item->product?->name}' lazima iwe kati ya 1 na ".($requestedQuantity - 1).'.',
+                ], 422);
+            }
+
+            $confirmations[] = [
+                'item' => $item,
+                'availability' => $availability,
+                'confirmed_quantity' => $confirmedQuantity,
+            ];
+        }
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($confirmations as $confirmation) {
+                $item = $confirmation['item'];
+                $availability = $confirmation['availability'];
+                $confirmedQuantity = $confirmation['confirmed_quantity'];
+                $product = $item->product;
+                $previouslyDeducted = (int) $item->deducted_quantity;
+                $heldStock = $product ? max(0, (int) $product->quantity) : 0;
+                $desiredDeduction = min($confirmedQuantity, $heldStock + $previouslyDeducted);
+                $delta = $desiredDeduction - $previouslyDeducted;
+
+                if ($product && $delta > 0) {
+                    $product->decrement('quantity', $delta);
+                    $product->stockMovements()->create([
+                        'business_id' => $order->business_id,
+                        'type' => 'sale',
+                        'quantity' => $delta,
+                        'balance_after' => (string) $product->fresh()->quantity,
+                        'reference_type' => 'order',
+                        'reference_id' => $order->id,
+                        'notes' => 'Sale - stock confirmed for order',
+                        'moved_by' => $user->id,
+                    ]);
+                } elseif ($product && $delta < 0) {
+                    $product->increment('quantity', abs($delta));
+                    $product->stockMovements()->create([
+                        'business_id' => $order->business_id,
+                        'type' => 'sale_return',
+                        'quantity' => abs($delta),
+                        'balance_after' => (string) $product->fresh()->quantity,
+                        'reference_type' => 'order',
+                        'reference_id' => $order->id,
+                        'notes' => 'Stock confirmation revised - order',
+                        'moved_by' => $user->id,
+                    ]);
+                }
+
+                $item->update([
+                    'availability_status' => $availability,
+                    'confirmed_quantity' => $confirmedQuantity,
+                    'stock_deducted' => $desiredDeduction > 0,
+                    'deducted_quantity' => $desiredDeduction,
+                    'confirmed_by' => $user->id,
+                    'confirmed_at' => now(),
+                ]);
+            }
+
+            $statuses = $order->items()->pluck('availability_status');
+            $orderStockStatus = match (true) {
+                $statuses->every(fn ($status) => $status === 'available') => 'available',
+                $statuses->contains('available') || $statuses->contains('partially_available') => 'partially_available',
+                default => 'out_of_stock',
+            };
+
+            $order->update(['stock_status' => $orderStockStatus]);
+
+            DB::commit();
+
+            $order->load(['items.product', 'payments', 'customer', 'business']);
+
+            return response()->json([
+                'message' => 'Upatikanaji wa agizo umethibitishwa.',
+                'order' => $order,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Order stock confirmation failed: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
+
+            return response()->json(['message' => 'Hitilafu wakati wa kuthibitisha upatikanaji wa agizo.'], 500);
+        }
+    }
+
+    private function restoreDeductedStock(Order $order, $user): void
+    {
+        foreach ($order->items()->with('product')->get() as $item) {
+            $quantity = (int) $item->deducted_quantity;
+
+            if (! $item->stock_deducted || $quantity <= 0 || ! $item->product) {
+                continue;
+            }
+
+            $item->product->increment('quantity', $quantity);
+            $item->product->stockMovements()->create([
+                'business_id' => $order->business_id,
+                'type' => 'sale_return',
+                'quantity' => $quantity,
+                'balance_after' => (string) $item->product->fresh()->quantity,
+                'reference_type' => 'order',
+                'reference_id' => $order->id,
+                'notes' => 'Sale return - order cancelled',
+                'moved_by' => $user->id,
+            ]);
+
+            $item->update([
+                'stock_deducted' => false,
+                'deducted_quantity' => 0,
+            ]);
         }
     }
 
@@ -729,23 +940,7 @@ class OrderController extends Controller
 
         if ($validated['status'] === 'cancelled') {
             $order->update(['payment_status' => 'unpaid']);
-
-            foreach ($order->items as $item) {
-                $item->product()->increment('quantity', $item->quantity);
-                if ($item->product) {
-                    $item->product->stockMovements()->create([
-                        'business_id' => $order->business_id,
-                        'type' => 'sale_return',
-                        'quantity' => $item->quantity,
-                        'balance_after' => (string) $item->product->fresh()->quantity,
-                        'reference_type' => 'order',
-                        'reference_id' => $order->id,
-                        'notes' => 'Sale return - order cancelled',
-                        'moved_by' => $user->id,
-                    ]);
-                }
-            }
-
+            $this->restoreDeductedStock($order, $user);
             $order->payments()->update(['status' => 'failed']);
         }
 
@@ -795,23 +990,7 @@ class OrderController extends Controller
         DB::beginTransaction();
         try {
             $order->update(['status' => 'cancelled', 'payment_status' => 'unpaid']);
-
-            foreach ($order->items as $item) {
-                $item->product()->increment('quantity', $item->quantity);
-                if ($item->product) {
-                    $item->product->stockMovements()->create([
-                        'business_id' => $order->business_id,
-                        'type' => 'sale_return',
-                        'quantity' => $item->quantity,
-                        'balance_after' => (string) $item->product->fresh()->quantity,
-                        'reference_type' => 'order',
-                        'reference_id' => $order->id,
-                        'notes' => 'Sale return - order cancelled',
-                        'moved_by' => $user->id,
-                    ]);
-                }
-            }
-
+            $this->restoreDeductedStock($order, $user);
             $order->payments()->update(['status' => 'failed']);
 
             DB::commit();

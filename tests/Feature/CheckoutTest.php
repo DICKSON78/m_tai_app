@@ -42,7 +42,15 @@ class CheckoutTest extends TestCase
         $this->assertEquals('pending', $order->status);
         $this->assertEquals(7000.00, (float) $order->total);
         $this->assertEquals(1, $order->items()->count());
-        $this->assertEquals(8, $product->fresh()->quantity);
+        // Submission is not a stock confirmation; inventory is untouched.
+        $this->assertEquals(10, $product->fresh()->quantity);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'availability_status' => 'pending',
+            'stock_deducted' => false,
+        ]);
         $this->assertTrue($order->payments()->where('method', 'mobile_money')->exists());
         $this->assertDatabaseHas('customers', ['phone' => '0712345678']);
 
@@ -159,7 +167,7 @@ class CheckoutTest extends TestCase
             ->assertJsonPath('orders.0.id', $firstOrderId);
 
         $this->assertSame(1, Order::count());
-        $this->assertSame(9, $product->fresh()->quantity);
+        $this->assertSame(10, $product->fresh()->quantity);
     }
 
     public function test_checkout_rejects_suspended_business(): void
@@ -275,5 +283,106 @@ class CheckoutTest extends TestCase
         $this->assertNotNull($order);
         $this->assertEquals(8400.00, (float) $order->total);
         $this->assertEquals(4200.00, (float) $order->items()->first()->unit_price);
+    }
+
+    public function test_checkout_accepts_listed_product_with_zero_recorded_stock(): void
+    {
+        $business = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+        $product = Product::factory()->create([
+            'business_id' => $business->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 0,
+            'selling_price' => 1500,
+        ]);
+
+        $this->actingAs(User::factory()->create(['role' => 'customer', 'is_active' => true]))
+            ->withSession(['cart' => [['product_id' => $product->id, 'quantity' => 3]]])
+            ->postJson('/api/orders/checkout', [
+                'customer_name' => 'Zero Stock Buyer',
+                'customer_phone' => '0766666666',
+                'payment_method' => 'cash',
+            ])
+            ->assertStatus(201);
+
+        $this->assertSame(0, $product->fresh()->quantity);
+        $this->assertDatabaseHas('order_items', [
+            'product_id' => $product->id,
+            'quantity' => 3,
+            'availability_status' => 'pending',
+            'confirmed_quantity' => null,
+        ]);
+    }
+
+    public function test_store_scoped_checkout_rejects_products_from_another_store(): void
+    {
+        $business = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+        $otherBusiness = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+        $ownProduct = Product::factory()->create([
+            'business_id' => $business->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 10,
+            'selling_price' => 2000,
+        ]);
+        $foreignProduct = Product::factory()->create([
+            'business_id' => $otherBusiness->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 10,
+            'selling_price' => 2000,
+        ]);
+
+        $this->actingAs(User::factory()->create(['role' => 'customer', 'is_active' => true]))
+            ->postJson("/api/shops/{$business->id}/orders", [
+                'customer_name' => 'Mixed Store Buyer',
+                'customer_phone' => '0777777777',
+                'payment_method' => 'cash',
+                'items' => [
+                    ['product_id' => $ownProduct->id, 'quantity' => 1],
+                    ['product_id' => $foreignProduct->id, 'quantity' => 1],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'This order contains a product that is not listed in this store.');
+
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_store_scoped_checkout_creates_order_for_entered_store(): void
+    {
+        $business = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+        $product = Product::factory()->create([
+            'business_id' => $business->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 4,
+            'selling_price' => 2500,
+        ]);
+
+        $response = $this->actingAs(User::factory()->create(['role' => 'customer', 'is_active' => true]))
+            ->postJson("/api/shops/{$business->id}/orders", [
+                'customer_name' => 'Store Buyer',
+                'customer_phone' => '0788888888',
+                'payment_method' => 'cash',
+                'items' => [
+                    ['product_id' => $product->id, 'quantity' => 2],
+                ],
+            ]);
+
+        $response->assertStatus(201)->assertJsonPath('orders.0.business_id', $business->id);
+        $this->assertSame(4, $product->fresh()->quantity);
     }
 }

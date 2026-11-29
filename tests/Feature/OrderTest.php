@@ -306,14 +306,18 @@ class OrderTest extends TestCase
             'payment_status' => 'unpaid',
         ]);
 
-        $order->items()->create([
+        $item = $order->items()->create([
             'product_id' => $product->id,
             'quantity' => 2,
             'unit_price' => 5000,
             'total_price' => 10000,
+            'availability_status' => 'available',
+            'confirmed_quantity' => 2,
+            'stock_deducted' => true,
+            'deducted_quantity' => 2,
         ]);
 
-        $product->decrement('quantity', 2);
+        $product->decrement('quantity', $item->deducted_quantity);
         $this->assertEquals(8, $product->fresh()->quantity);
 
         $response = $this->actingAs($this->customerUser)

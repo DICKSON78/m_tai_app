@@ -11,6 +11,8 @@ class OrderItem extends Model
 
     protected $fillable = [
         'order_id', 'product_id', 'quantity', 'unit_price', 'total_price',
+        'confirmed_quantity', 'availability_status', 'stock_deducted',
+        'deducted_quantity', 'confirmed_by', 'confirmed_at',
     ];
 
     protected function casts(): array
@@ -18,6 +20,10 @@ class OrderItem extends Model
         return [
             'unit_price' => 'decimal:2',
             'total_price' => 'decimal:2',
+            'confirmed_quantity' => 'integer',
+            'stock_deducted' => 'boolean',
+            'deducted_quantity' => 'integer',
+            'confirmed_at' => 'datetime',
         ];
     }
 
@@ -29,5 +35,10 @@ class OrderItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function confirmer()
+    {
+        return $this->belongsTo(User::class, 'confirmed_by');
     }
 }

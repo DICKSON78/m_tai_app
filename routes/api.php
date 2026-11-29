@@ -787,11 +787,14 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Orders - Customer
-    Route::post('/orders/checkout', [OrderController::class, 'checkout'])->middleware([
+    $checkoutSessionMiddleware = [
         \Illuminate\Cookie\Middleware\EncryptCookies::class,
         \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
         \Illuminate\Session\Middleware\StartSession::class,
-    ]);
+    ];
+
+    Route::post('/orders/checkout', [OrderController::class, 'checkout'])->middleware($checkoutSessionMiddleware);
+    Route::post('/shops/{business}/orders', [OrderController::class, 'storeCheckout'])->middleware($checkoutSessionMiddleware);
     Route::get('/orders', [OrderController::class, 'myOrders']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
 
@@ -801,12 +804,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/owner/orders', [OrderController::class, 'ownerOrders']);
         Route::post('/owner/orders/{order}/verify', [OrderController::class, 'verify']);
         Route::post('/owner/orders/{order}/status', [OrderController::class, 'updateStatus']);
+        Route::post('/owner/orders/{order}/stock-confirmation', [OrderController::class, 'confirmStock']);
     });
 
     // Orders - Employee
     Route::middleware(['role:employee', 'permission:process_orders'])->group(function () {
         Route::post('/employee/orders/{order}/verify', [OrderController::class, 'verify']);
         Route::post('/employee/orders/{order}/status', [OrderController::class, 'updateStatus']);
+        Route::post('/employee/orders/{order}/stock-confirmation', [OrderController::class, 'confirmStock'])->middleware('permission:process_orders');
     });
 
     // Receipt

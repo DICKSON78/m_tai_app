@@ -52,6 +52,20 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P1-06 | Customer delivery status flow is `pending → accepted → in_transit → delivered`. | Remove `picked_up`/`assigned` as customer-facing backend statuses. |
 | P1-07 | Phase 1 does not change stock movement timing or introduce incident/completion-code behavior. | Stock still decrements at submission; workflow changes are later phases. |
 
+## Confirmed Phase 2A implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P2A-01 | Create Order is store-scoped. | `POST /api/shops/{business}/orders` accepts products only from the entered store; mixed-store carts are rejected. |
+| P2A-02 | A published product listing is not stock confirmation. | Checkout accepts listed products with zero or insufficient recorded stock; the store confirms after submission. |
+| P2A-03 | Submission does not move inventory. | Checkout creates order items as `pending` with no `sale` stock movement and no stock decrement. |
+| P2A-04 | Store feedback is per order item. | Owner/employee confirms every item as `available`, `partially_available` or `out_of_stock` with a confirmed quantity. |
+| P2A-05 | Stock deduction follows confirmation. | Deduct `min(confirmed_quantity, recorded stock)`; externally sourced remainder is recorded as confirmed but never drives stock negative. |
+| P2A-06 | Confirmation is idempotent and revisable. | Repeat confirmation does not double-deduct; revisions adjust the difference and write an audit movement. |
+| P2A-07 | Cancellation restores only what was deducted. | `sale_return` uses `deducted_quantity`, not the originally requested quantity. |
+| P2A-08 | Legacy orders keep their original stock state. | Migration marks active pre-Phase-2A items as already deducted so cancellations can still restore stock. |
+| P2A-09 | Units, Excel upload, saved templates, 30-day hiding and trusted stock view are deferred. | Do not invent schema or policy for unresolved Create Order items. |
+
 ## Source conflicts, gaps and unclear items
 
 | ID | Finding | Treatment |
