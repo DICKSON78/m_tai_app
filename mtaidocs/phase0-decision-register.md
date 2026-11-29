@@ -66,6 +66,18 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P2A-08 | Legacy orders keep their original stock state. | Migration marks active pre-Phase-2A items as already deducted so cancellations can still restore stock. |
 | P2A-09 | Units, Excel upload, saved templates, 30-day hiding and trusted stock view are deferred. | Do not invent schema or policy for unresolved Create Order items. |
 
+## Confirmed Phase 3A implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P3A-01 | Normal customer accounts stay free and open. | Do not gate `/register/customer` or personal customer shopping behind a subscription. |
+| P3A-02 | Person identity and shop identity stay separate. | `users` and `businesses` remain distinct; account context reports ownership links without merging records. |
+| P3A-03 | Phone numbers are canonicalised for authentication. | Strip separators; convert Tanzania `+255`/`255` to `0` + 9 digits; keep other `+dial` forms; login accepts email, canonical phone or user code. |
+| P3A-04 | Account context is read-only. | `GET /api/account-context` returns explicit non-confidential user, business and subscription facts only. |
+| P3A-05 | No subscription lifecycle policy is inferred. | Report stored `active|expired|suspended` status and dates as-is; do not derive GRACE/WARNING/DORMANT state, deadlines, hidden storefronts or feature blocking. |
+| P3A-06 | Deferred Phase 3 items stay untouched. | Guest Device, Du4Me sessions, OTP/approval, purchasing-list upload, new staff roles/order claims, tablet isolation, multi-shop subscription policy and renewal pricing are not implemented. |
+| P3A-07 | Personal customer mode is independent of business subscription. | An expired or suspended business subscription does not block personal customer ordering. |
+
 ## Source conflicts, gaps and unclear items
 
 | ID | Finding | Treatment |

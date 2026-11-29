@@ -104,6 +104,7 @@ Route::get('/public/shop/products/{product}', [ShopController::class, 'productDe
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthApiController::class, 'logout']);
     Route::get('/user', [AuthApiController::class, 'user']);
+    Route::get('/account-context', [AuthApiController::class, 'accountContext']);
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'show']);

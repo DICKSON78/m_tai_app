@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Business;
+use App\Models\Subscription;
+use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -24,10 +26,12 @@ class AuthApiController extends Controller
             'password' => 'required',
         ]);
 
-        $field = filter_var($request->login, FILTER_VALIDATE_EMAIL) ? 'email'
-            : (preg_match('/^\d{10}$/', $request->login) ? 'phone' : 'user_code');
+        $login = trim((string) $request->login);
+        $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email'
+            : (Phone::isPhone($login) ? 'phone' : 'user_code');
+        $lookup = $field === 'phone' ? Phone::normalize($login) : $login;
 
-        $user = User::where($field, $request->login)->first();
+        $user = User::where($field, $lookup)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
@@ -207,6 +211,8 @@ class AuthApiController extends Controller
 
     public function registerCustomer(Request $request)
     {
+        $this->normalizePhoneInput($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -251,6 +257,8 @@ class AuthApiController extends Controller
 
     public function registerSeller(Request $request)
     {
+        $this->normalizePhoneInput($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -312,6 +320,8 @@ class AuthApiController extends Controller
 
     public function registerLogistic(Request $request)
     {
+        $this->normalizePhoneInput($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -358,6 +368,84 @@ class AuthApiController extends Controller
     public function user(Request $request)
     {
         return response()->json($request->user());
+    }
+
+    /**
+     * Read-only view of the signed-in identity, owned shops and subscription.
+     *
+     * This intentionally reports stored subscription state only. GRACE,
+     * WARNING and DORMANT lifecycle behaviour remains an owner decision.
+     */
+    public function accountContext(Request $request)
+    {
+        $user = $request->user();
+
+        $businesses = $user->businesses()
+            ->get([
+                'id', 'business_name', 'business_code', 'status', 'is_published',
+                'business_type', 'business_category', 'region', 'district',
+            ])
+            ->map(fn ($business) => [
+                'id' => $business->id,
+                'business_name' => $business->business_name,
+                'business_code' => $business->business_code,
+                'status' => $business->status,
+                'is_published' => (bool) $business->is_published,
+                'business_type' => $business->business_type,
+                'business_category' => $business->business_category,
+                'region' => $business->region,
+                'district' => $business->district,
+            ])->values();
+
+        $businessIds = $businesses->pluck('id')->all();
+
+        $subscription = Subscription::query()
+            ->where(function ($query) use ($user, $businessIds) {
+                $query->where('user_id', $user->id)
+                    ->orWhereIn('business_id', $businessIds);
+            })
+            ->when($user->current_business_id, function ($query, $currentBusinessId) {
+                $query->orderByRaw('business_id = ? DESC', [$currentBusinessId]);
+            })
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->first();
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'user_code' => $user->user_code,
+                'is_active' => (bool) $user->is_active,
+                'is_verified' => (bool) $user->is_verified,
+                'current_business_id' => $user->current_business_id,
+            ],
+            'businesses' => $businesses,
+            'latest_subscription' => $subscription ? [
+                'id' => $subscription->id,
+                'business_id' => $subscription->business_id,
+                'plan' => $subscription->plan,
+                'performance_tier' => $subscription->performance_tier,
+                'amount' => $subscription->amount,
+                'status' => $subscription->status,
+                'start_date' => $subscription->start_date?->toDateString(),
+                'end_date' => $subscription->end_date?->toDateString(),
+            ] : null,
+        ]);
+    }
+
+    private function normalizePhoneInput(Request $request): void
+    {
+        if (! $request->filled('phone')) {
+            return;
+        }
+
+        $request->merge([
+            'phone' => Phone::normalize($request->input('phone')),
+        ]);
     }
 
     public function forgotPassword(Request $request)

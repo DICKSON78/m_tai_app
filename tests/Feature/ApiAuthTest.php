@@ -74,4 +74,58 @@ class ApiAuthTest extends TestCase
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['name', 'email', 'phone', 'password']);
     }
+
+    public function test_registration_canonicalises_tanzania_phone(): void
+    {
+        $response = $this->postJson('/api/register/customer', [
+            'name' => 'Canonical Customer',
+            'email' => 'canonical@example.com',
+            'phone' => '+255 712 345 678',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('user.phone', '0712345678');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'canonical@example.com',
+            'phone' => '0712345678',
+            'role' => 'customer',
+        ]);
+    }
+
+    public function test_login_accepts_international_phone_format(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'phone' => '0712345678',
+            'password' => bcrypt('secret123'),
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/login', [
+            'login' => '+255712345678',
+            'password' => 'secret123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+    }
+
+    public function test_login_still_accepts_user_code(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'user_code' => 'CTVK-000123',
+            'password' => bcrypt('secret123'),
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/login', [
+            'login' => $user->user_code,
+            'password' => 'secret123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+    }
 }
