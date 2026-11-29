@@ -128,4 +128,38 @@ class ApiAuthTest extends TestCase
             ->assertOk()
             ->assertJsonPath('user.id', $user->id);
     }
+
+    public function test_login_finds_legacy_international_phone_record(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'customer',
+            'phone' => '+255712345678',
+            'password' => bcrypt('secret123'),
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/login', [
+            'login' => '0712345678',
+            'password' => 'secret123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+    }
+
+    public function test_registration_rejects_equivalent_legacy_phone(): void
+    {
+        User::factory()->create([
+            'phone' => '+255712345678',
+        ]);
+
+        $this->postJson('/api/register/customer', [
+            'name' => 'Duplicate Phone',
+            'email' => 'duplicate-phone@example.com',
+            'phone' => '0712345678',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['phone']);
+    }
 }

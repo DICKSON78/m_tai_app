@@ -29,9 +29,10 @@ class AuthApiController extends Controller
         $login = trim((string) $request->login);
         $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email'
             : (Phone::isPhone($login) ? 'phone' : 'user_code');
-        $lookup = $field === 'phone' ? Phone::normalize($login) : $login;
 
-        $user = User::where($field, $lookup)->first();
+        $user = $field === 'phone'
+            ? User::whereIn('phone', Phone::variants($login))->first()
+            : User::where($field, $login)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
@@ -229,6 +230,8 @@ class AuthApiController extends Controller
             'nida_number' => 'nullable|string|max:50',
         ]);
 
+        $this->ensurePhoneIsUnique($request);
+
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -281,6 +284,8 @@ class AuthApiController extends Controller
             'working_hours.*' => 'string',
         ]);
 
+        $this->ensurePhoneIsUnique($request);
+
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -331,6 +336,8 @@ class AuthApiController extends Controller
             'plate_number' => 'nullable|string|max:50',
             'region' => 'nullable|string|max:255',
         ]);
+
+        $this->ensurePhoneIsUnique($request);
 
         $user = User::create([
             'name' => $validated['name'],
@@ -446,6 +453,21 @@ class AuthApiController extends Controller
         $request->merge([
             'phone' => Phone::normalize($request->input('phone')),
         ]);
+    }
+
+    private function ensurePhoneIsUnique(Request $request): void
+    {
+        $phone = $request->input('phone');
+
+        if (! is_string($phone) || $phone === '') {
+            return;
+        }
+
+        if (User::whereIn('phone', Phone::variants($phone))->exists()) {
+            throw ValidationException::withMessages([
+                'phone' => ['Namba ya simu tayari imesajiliwa.'],
+            ]);
+        }
     }
 
     public function forgotPassword(Request $request)

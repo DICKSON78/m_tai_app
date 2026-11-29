@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -25,10 +26,13 @@ class AuthController extends Controller
         ]);
 
         // Allow login with email, phone, or user_code
-        $field = filter_var($credentials['login'], FILTER_VALIDATE_EMAIL) ? 'email'
-            : (preg_match('/^\d{10}$/', $credentials['login']) ? 'phone' : 'user_code');
+        $login = trim((string) $credentials['login']);
+        $field = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email'
+            : (Phone::isPhone($login) ? 'phone' : 'user_code');
 
-        $user = User::where($field, $credentials['login'])->first();
+        $user = $field === 'phone'
+            ? User::whereIn('phone', Phone::variants($login))->first()
+            : User::where($field, $login)->first();
 
         if ($user && Hash::check($credentials['password'], $user->password)) {
             if (!$user->is_active) {

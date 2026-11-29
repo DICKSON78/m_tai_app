@@ -37,6 +37,42 @@ class Phone
         return $hasPlus ? '+'.ltrim($digits, '0') : $digits;
     }
 
+    /**
+     * All stored forms that may refer to the same phone number.
+     *
+     * Older accounts were saved with "+255..." or "255...". New accounts use
+     * the canonical local form, so lookups and duplicate checks must consider
+     * both shapes.
+     */
+    public static function variants(?string $phone): array
+    {
+        if ($phone === null) {
+            return [];
+        }
+
+        $normalized = static::normalize($phone);
+        $compact = preg_replace('/[\s\-().]/', '', trim($phone));
+        $digits = preg_replace('/[^0-9]/', '', $compact);
+
+        $candidates = [
+            $normalized,
+            is_string($compact) ? $compact : null,
+            is_string($digits) ? $digits : null,
+        ];
+
+        if ($normalized !== null && preg_match('/^0[0-9]{9}$/', $normalized) === 1) {
+            $candidates[] = '+255'.substr($normalized, 1);
+            $candidates[] = '255'.substr($normalized, 1);
+        }
+
+        $candidates = array_filter(
+            $candidates,
+            fn ($candidate) => is_string($candidate) && $candidate !== ''
+        );
+
+        return array_values(array_unique($candidates));
+    }
+
     public static function isPhone(?string $phone): bool
     {
         $normalized = static::normalize($phone);
