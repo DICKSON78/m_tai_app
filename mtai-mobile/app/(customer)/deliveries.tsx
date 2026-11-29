@@ -19,7 +19,7 @@ import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
 
 const STATUS_COLORS: Record<string, string> = {
   pending: COLORS.warning,
-  picked_up: '#8B5CF6',
+  accepted: '#8B5CF6',
   in_transit: '#5B8DEF',
   delivered: COLORS.success,
   cancelled: COLORS.error,
@@ -54,7 +54,9 @@ function formatDate(iso?: string | null): string {
 }
 
 function statusMeta(status: string): { label: string; color: string } {
-  const key = (status || '').toLowerCase();
+  let key = (status || '').toLowerCase();
+  if (key === 'assigned') key = 'accepted';
+  if (key === 'picked_up' || key === 'picked up') key = 'in_transit';
   const color = STATUS_COLORS[key] ?? COLORS.gray[500];
   const label = key
     .split(/[_\s]+/)

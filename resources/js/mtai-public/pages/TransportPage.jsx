@@ -9,6 +9,7 @@ const modeIcons = [
   'M8 3h8a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h2m-2 7h12M9 16l-2 5m8-5l2 5M9 19h6',
   'M3 18l2-7h14l2 7M6 11V7a1 1 0 011-1h10a1 1 0 011 1v4M12 3v3M7 18h10',
   'M10.5 6.5L12 3l1.5 3.5L21 9l-7.5 1.5L12 21l-1.5-10.5L3 9l7.5-2.5z',
+  'M3 6h18v12H3zM3 6l9 7 9-7',
 ]
 
 const serviceIcons = [
@@ -56,13 +57,13 @@ export default function TransportPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
             <Link
-              to="/register/customer"
+              to="/contact"
               className="px-8 py-4 bg-gradient-to-r from-[#00D4AA] to-[#00B894] text-[#0A140C] font-bold text-sm rounded-full hover:shadow-xl hover:shadow-[#00D4AA]/25 transition-all duration-300 text-center"
             >
               {t('site.transportPage.postCargo')}
             </Link>
             <Link
-              to="/register/seller"
+              to="/contact"
               className="px-8 py-4 border border-white/20 text-white font-semibold text-sm rounded-full hover:bg-white/5 transition-all duration-300 text-center"
             >
               {t('site.transportPage.registerTransporter')}
@@ -220,13 +221,13 @@ export default function TransportPage() {
           <p className="text-[#00D4AA] font-semibold mt-6">{t('site.transportPage.finalText3')}</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
             <Link
-              to="/register/customer"
+              to="/contact"
               className="px-8 py-4 bg-gradient-to-r from-[#00D4AA] to-[#00B894] text-[#0A140C] font-bold text-sm rounded-full hover:shadow-xl hover:shadow-[#00D4AA]/25 transition-all duration-300 text-center"
             >
               {t('site.transportPage.postCargoCta')}
             </Link>
             <Link
-              to="/register/seller"
+              to="/contact"
               className="px-8 py-4 border border-white/20 text-white font-semibold text-sm rounded-full hover:bg-white/5 transition-all duration-300 text-center"
             >
               {t('site.transportPage.joinCta')}

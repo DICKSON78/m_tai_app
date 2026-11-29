@@ -772,6 +772,10 @@
         {
           "title": "Ndege",
           "desc": "Miunganisho ya haraka ya mizigo kwa uwasilishaji wa dharura na shehena zinazofaa kwa usafirishaji wa anga."
+        },
+        {
+          "title": "Barua",
+          "desc": "Barua, nyaraka na vifurushi vidogo vinavyosafiri kupitia huduma za posta na courier zilizopo."
         }
       ],
       "modesClosing": "Iwe mzigo wako unasafiri ndani ya mji, kati ya mikoa au kuvuka mipaka ya kimataifa, M TAI inasaidia kuunganisha mahitaji yako ya usafirishaji na watoa huduma wanaofaa.",
@@ -789,12 +793,12 @@
           "desc": "Kwa wateja wanaotaka usafirishaji wa kuaminika wenye kubadilika zaidi. Mizigo inayofaa inaweza kuunganishwa na njia zinazolingana na uwezo wa usafirishaji uliopo ili kusaidia uwasilishaji wa ufanisi."
         },
         {
-          "title": "Don't Worry / Usihofu",
+          "title": "Don't Worry",
           "tagline": "Chaguo rahisi kwa uwasilishaji wa gharama nafuu.",
           "desc": "Kwa mizigo isiyohitaji kutumwa mara moja. Shehena zinazofaa zinaweza kufaidika na uunganishaji wa mizigo unaolingana na njia na fursa za usafirishaji zilizopo."
         },
         {
-          "title": "Uwasilishaji Mlango hadi Mlango",
+          "title": "Door-to-Door",
           "tagline": "Kuanzia kuchukua hadi marudio uliyochagua.",
           "desc": "Panga usafirishaji kutoka eneo la mtumaji hadi mlango wa mpokeaji, kulingana na huduma iliyopo na ufikiaji wa marudio."
         }
@@ -828,7 +832,7 @@
           "desc": "Weka nambari yako ya Kukamilisha Uwasilishaji salama hadi utakapopokea na kukagua mzigo wako. Ukiridhika na uwasilishaji, mpe msafirishaji nambari hiyo ili kuthibitisha kukamilika."
         }
       ],
-      "note": "Ikitambuliwa tatizo, mawasiliano na mchakato ufaao wa utatuzi unapaswa kufanyika kabla ya uwasilishaji kuthibitishwa mwishoni.",
+      "note": "M TAI hutoa chaguzi za usafirishaji na uwasilishaji katika kategoria zilizopo, ikiwemo barabara, barua, anga, bahari na reli. Chaguzi zinazopatikana zinaweza kujumuisha Get Fast, Normal Delivery, Don't Worry na Door-to-Door. Tafadhali kagua bidhaa zako kabla ya kushiriki Delivery Completion Code (Nambari ya Kukamilisha Uwasilishaji). Ikiwa ajali, hitilafu ya gari, wizi au tukio lingine litatokea, ripota kupitia kipengele cha M TAI cha Kuripoti Matukio na ufuate maagizo yanayoonyeshwa kwenye programu.",
       "audienceEyebrow": "Imejengwa kwa Ajili Yako",
       "audienceTitle": "Imejengwa kwa Wateja na Wasafirishaji",
       "audiences": [

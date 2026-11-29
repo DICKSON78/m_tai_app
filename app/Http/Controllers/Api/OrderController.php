@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Business;
+use App\Models\CheckoutRequest;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Customer;
@@ -12,7 +13,9 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\TaxRate;
 use App\Models\UserNotification;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -31,6 +34,7 @@ class OrderController extends Controller
             'coupon_code' => 'nullable|string|max:50',
             'currency_code' => 'nullable|string|size:3',
             'exchange_rate' => 'nullable|numeric|min:0',
+            'idempotency_key' => 'nullable|string|max:255',
         ]);
 
         $currencyCode = strtoupper($validated['currency_code'] ?? 'TZS');
@@ -58,38 +62,84 @@ class OrderController extends Controller
             }
         }
 
+        $priceType = $validated['price_type'] ?? 'selling';
+
         if ($request->has('items') && is_array($request->input('items'))) {
             $cart = collect($request->input('items'))->map(function ($i) {
                 return [
                     'product_id' => (int) ($i['product_id'] ?? 0),
                     'quantity' => (int) ($i['quantity'] ?? 1),
+                    'price' => array_key_exists('price', $i) ? $i['price'] : null,
                 ];
             })->filter(fn ($i) => $i['product_id'] > 0 && $i['quantity'] > 0)->values()->all();
         } else {
             $cart = $request->session()->get('cart', []);
         }
 
-        if (empty($cart)) {
+        $hasStoredFingerprint = method_exists($request, 'hasSession')
+            && $request->hasSession()
+            && $request->session()->has('last_checkout_fingerprint');
+
+        if (empty($cart) && ! $hasStoredFingerprint) {
             return response()->json(['message' => 'Cart is empty. Please add products.'], 422);
         }
 
-        $products = Product::whereIn('id', collect($cart)->pluck('product_id'))->get()->keyBy('id');
-
         $grouped = [];
-        foreach ($cart as $key => $item) {
-            $product = $products->get($item['product_id']);
-            if (! $product || ! $product->is_published || $product->quantity < $item['quantity']) {
-                return response()->json([
-                    'message' => "Product '{$product?->name}' is unavailable or out of stock.",
-                ], 422);
+
+        if (! empty($cart)) {
+            $products = Product::whereIn('id', collect($cart)->pluck('product_id'))->get()->keyBy('id');
+
+            foreach ($cart as $key => $item) {
+                $product = $products->get($item['product_id']);
+                if (! $product || ! $product->is_published || $product->is_draft || $product->quantity < $item['quantity']) {
+                    return response()->json([
+                        'message' => "Product '{$product?->name}' is unavailable or out of stock.",
+                    ], 422);
+                }
+
+                $catalogPrice = $this->catalogPrice($product, $priceType);
+
+                if (array_key_exists('price', $item) && $item['price'] !== null && $item['price'] !== '') {
+                    if (! is_numeric($item['price'])) {
+                        return response()->json([
+                            'message' => "The supplied price for '{$product->name}' is invalid.",
+                        ], 422);
+                    }
+
+                    if (abs(round((float) $item['price'], 2) - $catalogPrice) > 0.009) {
+                        return response()->json([
+                            'message' => "The price for '{$product->name}' has changed. Please review your cart and try again.",
+                        ], 422);
+                    }
+                }
+
+                $businessId = $product->business_id;
+                $grouped[$businessId][] = [
+                    'key' => $key,
+                    'product' => $product,
+                    'quantity' => $item['quantity'],
+                    'price' => $catalogPrice,
+                ];
             }
-            $businessId = $product->business_id;
-            $grouped[$businessId][] = [
-                'key' => $key,
-                'product' => $product,
-                'quantity' => $item['quantity'],
-                'price' => $item['price'] ?? (float) $product->price,
-            ];
+
+            $businesses = Business::whereIn('id', array_keys($grouped))->get()->keyBy('id');
+            foreach (array_keys($grouped) as $businessId) {
+                $business = $businesses->get($businessId);
+                if (! $business || $business->status !== 'active' || ! $business->is_published) {
+                    return response()->json(['message' => 'One or more shops are not accepting orders.'], 422);
+                }
+            }
+        }
+
+        $idempotency = $this->acquireCheckoutRequest($request, $validated, $cart, $priceType);
+        if ($idempotency instanceof JsonResponse) {
+            return $idempotency;
+        }
+
+        if (empty($cart)) {
+            $idempotency->delete();
+
+            return response()->json(['message' => 'Cart is empty. Please add products.'], 422);
         }
 
         $orders = [];
@@ -238,21 +288,140 @@ class OrderController extends Controller
                 $this->notifyOwnerOfNewOrder($order, $business);
             }
 
-            $request->session()->forget('cart');
+            $responseBody = [
+                'message' => 'Order placed successfully.',
+                'orders' => collect($orders)->map(fn ($order) => $order->toArray())->all(),
+                'total_orders' => count($orders),
+            ];
+
+            $idempotency->update([
+                'status' => 'completed',
+                'response_status' => 201,
+                'response_body' => $responseBody,
+            ]);
 
             DB::commit();
 
-            return response()->json([
-                'message' => 'Order placed successfully.',
-                'orders' => $orders,
-                'total_orders' => count($orders),
-            ], 201);
+            if (method_exists($request, 'hasSession') && $request->hasSession()) {
+                $request->session()->put('last_checkout_fingerprint', $this->checkoutFingerprint($request, $validated, $cart, $priceType));
+                $request->session()->forget('cart');
+            }
+
+            return response()->json($responseBody, 201);
         } catch (\Exception $e) {
             DB::rollBack();
+            $idempotency->delete();
             Log::error('Checkout failed: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
 
             return response()->json(['message' => 'An error occurred while placing the order. Please try again.'], 500);
         }
+    }
+
+    private function catalogPrice(Product $product, string $priceType): float
+    {
+        $price = match ($priceType) {
+            'wholesale' => (float) $product->wholesale_price,
+            'retail' => (float) $product->retail_price,
+            default => (float) ($product->selling_price > 0 ? $product->selling_price : $product->retail_price),
+        };
+
+        if ($price <= 0) {
+            $price = (float) $product->price;
+        }
+
+        return round($price, 2);
+    }
+
+    private function checkoutFingerprint(Request $request, array $validated, array $cart, string $priceType): string
+    {
+        if (empty($cart) && method_exists($request, 'hasSession') && $request->hasSession()
+            && $request->session()->has('last_checkout_fingerprint')) {
+            return (string) $request->session()->get('last_checkout_fingerprint');
+        }
+
+        $payload = Arr::except($validated, ['idempotency_key']);
+        ksort($payload);
+
+        $normalizedCart = collect($cart)
+            ->values()
+            ->sortBy(function ($item) {
+                return sprintf(
+                    '%d-%d-%s',
+                    (int) ($item['product_id'] ?? 0),
+                    (int) ($item['quantity'] ?? 0),
+                    (string) ($item['price'] ?? '')
+                );
+            })
+            ->values()
+            ->all();
+
+        $fingerprintData = [
+            'user_id' => $request->user()?->id,
+            'session_id' => method_exists($request, 'hasSession') && $request->hasSession()
+                ? $request->session()->getId()
+                : null,
+            'payload' => $payload,
+            'cart' => $normalizedCart,
+            'price_type' => $priceType,
+        ];
+
+        return hash('sha256', json_encode($fingerprintData, JSON_UNESCAPED_SLASHES));
+    }
+
+    private function acquireCheckoutRequest(Request $request, array $validated, array $cart, string $priceType): CheckoutRequest|JsonResponse
+    {
+        $fingerprint = $this->checkoutFingerprint($request, $validated, $cart, $priceType);
+        $explicitKey = trim((string) ($request->header('Idempotency-Key') ?: ($validated['idempotency_key'] ?? '')));
+        $usedExplicitKey = $explicitKey !== '';
+        $idempotencyKey = $usedExplicitKey
+            ? $this->normalizeIdempotencyKey($explicitKey)
+            : 'auto:'.$fingerprint;
+
+        $existing = CheckoutRequest::where('idempotency_key', $idempotencyKey)->first();
+
+        if ($existing) {
+            if ($existing->status === 'completed'
+                && (hash_equals($existing->fingerprint, $fingerprint) || ($usedExplicitKey && $existing->used_explicit_key))) {
+                return response()->json($existing->response_body ?? [], (int) ($existing->response_status ?? 200));
+            }
+
+            if ($existing->status === 'completed') {
+                return response()->json(['message' => 'The idempotency key was already used for a different request.'], 409);
+            }
+
+            if ($existing->created_at && $existing->created_at->lt(now()->subMinutes(10))) {
+                $existing->delete();
+            } else {
+                return response()->json(['message' => 'A checkout with this key is already in progress.'], 409);
+            }
+        }
+
+        try {
+            return CheckoutRequest::create([
+                'idempotency_key' => $idempotencyKey,
+                'fingerprint' => $fingerprint,
+                'user_id' => $request->user()?->id,
+                'status' => 'pending',
+                'used_explicit_key' => $usedExplicitKey,
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            $existing = CheckoutRequest::where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existing && $existing->status === 'completed'
+                && (hash_equals($existing->fingerprint, $fingerprint) || ($usedExplicitKey && $existing->used_explicit_key))) {
+                return response()->json($existing->response_body ?? [], (int) ($existing->response_status ?? 200));
+            }
+
+            return response()->json(['message' => 'A checkout with this key is already in progress.'], 409);
+        }
+    }
+
+    private function normalizeIdempotencyKey(string $key): string
+    {
+        $safe = preg_replace('/[^A-Za-z0-9._:-]/', '_', $key) ?: 'key';
+        $hash = substr(hash('sha256', $key), 0, 12);
+
+        return 'key:'.substr($safe, 0, 180).'-'.$hash;
     }
 
     private function notifyOwnerOfNewOrder(Order $order, Business $business): void

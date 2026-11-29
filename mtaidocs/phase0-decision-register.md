@@ -1,0 +1,118 @@
+# Phase 0 — Decision Register
+
+Date: 29 November 2026
+
+Status: Phase 0 gate for the four newly supplied specifications. Confirmed decisions below may be implemented. Items marked **Owner confirmation required** must not be hard-coded as binding policy.
+
+## Source inputs
+
+- `M_TAI_Create_Order_Developer_Design.docx`
+- `M_TAI_Developer_Requirements_Resent.docx`
+- `M_TAI_Social_Shop_Developer_Requirements.docx`
+- `M_TAI_Transport_Developer_Requirements.docx`
+- Existing dispatch decisions from the completed Uber-style transporter-load work.
+- Big Brain transport source: `https://bigbraintz.com/transport` and its JS bundle `https://bigbraintz.com/assets/index-9Xfmb5wF.js`.
+
+## Confirmed product / dispatch decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| D-01 | Production domains remain `mtai.co.tz` and `www.mtai.co.tz`. | Do not change public URLs or deploy to a staging domain. |
+| D-02 | Deploy target is `root@167.99.11.244:/var/www/mtai/`. | Keep existing deployment path and asset workflow. |
+| D-03 | Contact details are fixed. | `+255 713 646 300`, `info@bigbraintz.com`, `www.bigbraintz.com`, `Dar es Salaam Tanzania`, `Victory Kilindo`. |
+| D-04 | Use `CPA. Alfaksa Boniface` with the dot. | Do not remove or rename the `CPA.` prefix. |
+| D-05 | Logo source is `logo_mpya.jpeg`; web logo is `/img/logo-mpya.png`. | Do not switch back to `logo_new.jpeg`. |
+| D-06 | Currency is TZS only. | Do not offer USD/KES or other currencies in customer-facing flows. |
+| D-07 | No emoji as icons. | Use SVG/icon components, not emoji glyphs. |
+| D-08 | Users must be able to create accounts. | Do not remove or gate normal registration. |
+| D-09 | Delivery work extends existing `mtai-mobile`; do not create a new app. | All mobile changes stay in `mtai-mobile`. |
+| D-10 | Delivery is `pending` while offered. | `transporter_id` marks the active offer; `offer_expires_at` bounds the response. |
+| D-11 | Explicit acceptance sets delivery status to `accepted`. | Reject/expire releases the offer for re-offer to the next eligible online transporter. |
+| D-12 | Matching uses Haversine distance from `pickup_latitude` / `pickup_longitude`. | Fallback: region match, then first online driver. |
+| D-13 | Offer timing is fixed. | `OFFER_SECONDS=120`, `MAX_RADIUS_KM=60`. |
+| D-14 | Push uses existing `PushNotificationController::sendNotification()`. | Type `delivery_update`, status `offered`, link `/(transporter)/delivery-request?id=...`, plus `UserNotification`. |
+| D-15 | Mobile stays push taps + polling + pull-to-refresh + action refetch. | No websockets, Pusher or FCM in this phase. |
+| D-16 | Driver dashboard polls offers every 5s and reports location every 15s. | Keep existing intervals. |
+| D-17 | Backend delivery statuses are `pending`, `accepted`, `in_transit`, `delivered`, `cancelled`. | Customer mobile must not use `assigned` or `picked_up` for backend-backed flows. |
+| D-18 | Transport CTA matches Big Brain source. | Public transport CTA targets `/contact`, not `/register/seller`. |
+| D-19 | Exact service labels are `Don't Worry` and `Door-to-Door`. | Use these labels consistently in EN/SW transport copy. |
+| D-20 | Public transport categories must include road/vehicle, mail, air, sea and rail. | Launch availability/booking per category remains an owner decision. |
+| D-21 | Public copy must tell customers to inspect goods before giving the Delivery Completion Code. | Keep the notice short; detailed workflow belongs in the app. |
+| D-22 | No auto cargo shifting, auto fault, auto deduction or unpublished active completion codes. | Incident work must preserve approval, audit and linkage. |
+
+## Confirmed Phase 1 implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P1-01 | Public marketplace APIs return explicit DTO resources. | Exclude `buying_price`, internal `quantity`, `payment_code`, `bank_account_number`, `opening_capital` and `settings`. Protected `/api/shop/products` keeps its existing consumer fields. |
+| P1-02 | Public shop/product endpoints only expose active, published businesses. | Enforce `businesses.status='active'` and `is_published=true`; published products must not be drafts. |
+| P1-03 | Checkout also enforces active/published business state. | Reject checkout for dormant, suspended, unpublished or missing businesses before any stock movement. |
+| P1-04 | Checkout is idempotent. | Accept `Idempotency-Key` header or `idempotency_key` body; auto-fingerprint when absent; replay completed responses; release failed/old pending records. |
+| P1-05 | Catalog price is authoritative at checkout. | Use current selling/retail/wholesale price by `price_type`; reject a client-supplied price that differs from the catalog price. |
+| P1-06 | Customer delivery status flow is `pending → accepted → in_transit → delivered`. | Remove `picked_up`/`assigned` as customer-facing backend statuses. |
+| P1-07 | Phase 1 does not change stock movement timing or introduce incident/completion-code behavior. | Stock still decrements at submission; workflow changes are later phases. |
+
+## Source conflicts, gaps and unclear items
+
+| ID | Finding | Treatment |
+|---|---|---|
+| S-01 | Big Brain source says “The customer selects a transporter”; M TAI dispatch auto-offers the nearest online transporter. | Preserve current dispatch behavior; escalate as a product conflict before any selection UI is added. |
+| S-02 | Big Brain source has no `Get Fast`, `Normal Delivery`, `Don't Worry`, `Door-to-Door`, inspection, incident, completion-code, fee or dispute copy. | Do not claim these are sourced from Big Brain. Use exact owner-supplied labels and the short notice from the transport specification. |
+| S-03 | Big Brain source has no `mail` category; it lists Motorcycle, Small Van, Lorry, Semi-Trailer, Train, Ship and Plane. | Add `Mail` because the owner specification requires it; mark availability for confirmation. |
+| S-04 | Big Brain app badges point to generic store homepages, not official M TAI listings. | Do not copy those URLs. Official store URLs still require owner confirmation. |
+| S-05 | Big Brain source has no transport notice about incidents or inspection. | Add the short notice from the supplied specification; do not invent escalation, insurance or compensation claims. |
+| S-06 | `Don't Worry` and `Door-to-Door` are owner-supplied exact labels but absent from the source bundle. | Implement labels only; do not expand their promise until confirmed. |
+
+## Open decisions — owner confirmation required
+
+### Create Order / purchasing
+
+- Store type is Wholesale **or** Retail at registration; confirm current database mapping and whether owners can change it.
+- Selling units and per-unit prices are merchant-entered; confirm where units are stored (variants, separate table or product fields).
+- Unit pack conversion example `1 carton = 24 pieces`; confirm required precision and stock accounting behavior.
+- Confirm the 30-day out-of-stock visibility timer source event and whether it can be reset legitimately on replenishment.
+- Confirm trusted customer stock-view code issuance, revocation and security rules.
+- Confirm Excel upload schema and “Not Found” reporting format.
+- Confirm saved-order behavior when a product is hidden/discontinued.
+
+### Registration / Guest Device / Du4Me / subscription
+
+- Du4Me closure point: submission, customer approval or verified payment.
+- Whether Du4Me may upload an external purchasing list/file, or only create a new order manually/form-based.
+- Customer approval method when the customer phone is offline or no smartphone is available.
+- Exact grace cutoff, billing anchor, timezone and behavior for orders pending at dormancy.
+- Which business-management features remain read-only during dormancy.
+- Whether one subscription covers multiple shops or is per shop.
+- Who may initiate Du4Me: shop staff only, any authorized user, or both.
+- How the shop tablet isolates sessions in low-connectivity environments.
+
+### Social shop / deep links / OAuth
+
+- Official Play Store and App Store listing URLs.
+- Which OAuth providers to launch: Facebook is requested; X, Google and Apple are conditional.
+- Provider developer approvals, redirect URIs, privacy permissions and supported OS versions.
+- Deferred-deep-link mechanism and fallback continuation-code rules.
+- Analytics event names/storage and abuse-report handling.
+- Confirmation that BUY requires the installed app for this product decision.
+
+### Transport incidents / cargo shifting
+
+- Meaning of vehicle condition percentages 25/50/75/100.
+- Incident response/approval timing and escalation targets, if any.
+- Which transport categories are operational at launch and bookable in M TAI.
+- Exact promise and inclusions for `Don't Worry`.
+- Shifting fee calculation, evidence requirements and limits/rates.
+- Responsibility decision-maker, appeal process, notification and deduction-release rules.
+- Initial loading cost verification screen, dispute path and proof requirements.
+- Theft/police/insurer escalation guidance.
+- Completion-code issue, expiry, reissue and invalidation rules for transferred or disputed legs.
+- Incident-data visibility by role, especially evidence, personal data and cost/responsibility decisions.
+
+## Guardrails for all later phases
+
+- Do not publish internal business mechanisms, confidential strategy or unnecessary operational detail on public pages.
+- Do not promise availability, delivery time, insurance, compensation, refunds or liability outcomes without explicit approval.
+- Do not auto-shift cargo, auto-assign fault or auto-deduct fees from an incident report.
+- Do not erase original transport history when creating a second leg.
+- Preserve audit records: reporter/reviewer identity, timestamps, old/new values and reasons.
+- Keep detailed workflow logic in authenticated app screens, not in long public notices.

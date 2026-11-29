@@ -20,13 +20,13 @@ import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
 
-const STATUS_FLOW = ['pending', 'picked_up', 'in_transit', 'delivered'] as const;
+const STATUS_FLOW = ['pending', 'accepted', 'in_transit', 'delivered'] as const;
 
-const STEP_LABELS = ['Pending', 'Picked Up', 'In Transit', 'Delivered'];
+const STEP_LABELS = ['Pending', 'Accepted', 'In Transit', 'Delivered'];
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: 'Pending', color: COLORS.warning },
-  picked_up: { label: 'Picked Up', color: '#8B5CF6' },
+  accepted: { label: 'Accepted', color: '#8B5CF6' },
   in_transit: { label: 'In Transit', color: '#5B8DEF' },
   delivered: { label: 'Delivered', color: COLORS.success },
   cancelled: { label: 'Cancelled', color: COLORS.red[500] },
@@ -79,6 +79,13 @@ function formatDateTime(iso?: string | null): string | null {
   });
   const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   return `${day}, ${time}`;
+}
+
+function normalizeDeliveryStatus(status?: string | null): string {
+  const key = (status || '').toLowerCase();
+  if (key === 'assigned') return 'accepted';
+  if (key === 'picked_up' || key === 'picked up') return 'in_transit';
+  return key;
 }
 
 function statusMeta(status: string): { label: string; color: string } {
@@ -154,8 +161,9 @@ export default function DeliveryDetailScreen() {
     );
   }
 
-  const meta = statusMeta(delivery.status);
-  const flowIndex = (STATUS_FLOW as readonly string[]).indexOf(delivery.status);
+  const normalizedStatus = normalizeDeliveryStatus(delivery.status);
+  const meta = statusMeta(normalizedStatus);
+  const flowIndex = (STATUS_FLOW as readonly string[]).indexOf(normalizedStatus);
   const hasCoords = delivery.latitude != null && delivery.longitude != null;
   const order = delivery.order;
   const transporter = delivery.transporter;

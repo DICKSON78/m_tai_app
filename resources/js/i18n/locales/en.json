@@ -772,6 +772,10 @@
         {
           "title": "Aircraft",
           "desc": "Fast cargo connections for urgent deliveries and suitable air-freight consignments."
+        },
+        {
+          "title": "Mail",
+          "desc": "Letters, documents and small parcels moving through available mail and courier services."
         }
       ],
       "modesClosing": "Whether your cargo is travelling across town, between regions or across international borders, M TAI helps connect your transportation needs with the appropriate service providers.",
@@ -789,12 +793,12 @@
           "desc": "For customers who want dependable transportation with greater flexibility. Suitable cargo may be matched with compatible routes and available transport capacity to support efficient delivery."
         },
         {
-          "title": "Don't Worry / Usihofu",
+          "title": "Don't Worry",
           "tagline": "A flexible option for cost-conscious deliveries.",
           "desc": "For cargo that does not require immediate dispatch. Suitable shipments may benefit from route-compatible cargo consolidation and available transport opportunities."
         },
         {
-          "title": "Door-to-Door Delivery",
+          "title": "Door-to-Door",
           "tagline": "From pickup to your chosen destination.",
           "desc": "Arrange transportation from the sender's location to the recipient's doorstep, subject to the available service and destination coverage."
         }
@@ -828,7 +832,7 @@
           "desc": "Keep your Delivery Completion Code secure until you have received and checked your cargo. Once you are satisfied with the delivery, provide the code to the transporter for completion verification."
         }
       ],
-      "note": "If a problem is identified, the appropriate communication and resolution process should take place before delivery is finally confirmed.",
+      "note": "M TAI provides transport and delivery options across available service categories, including road, mail, air, sea and rail. Available options may include Get Fast, Normal Delivery, Don't Worry and Door-to-Door. Please inspect your goods before sharing the Delivery Completion Code. If an accident, breakdown, theft or other incident occurs, report it through the M TAI Incident Reporting feature and follow the instructions shown in the app.",
       "audienceEyebrow": "Built for You",
       "audienceTitle": "Built for Customers and Transporters",
       "audiences": [

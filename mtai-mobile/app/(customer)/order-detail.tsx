@@ -106,8 +106,7 @@ const CANCELLED_STATUSES = ['cancelled', 'canceled', 'rejected', 'failed', 'refu
 
 const DELIVERY_STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: 'Pending Pickup', color: COLORS.warning },
-  assigned: { label: 'Courier Assigned', color: '#5B8DEF' },
-  picked_up: { label: 'Picked Up', color: '#8B5CF6' },
+  accepted: { label: 'Accepted', color: '#5B8DEF' },
   in_transit: { label: 'In Transit', color: '#8B5CF6' },
   out_for_delivery: { label: 'Out for Delivery', color: '#8B5CF6' },
   delivered: { label: 'Delivered', color: COLORS.success },
@@ -289,7 +288,9 @@ export default function OrderDetailScreen() {
 
   const deliveryMeta = useMemo(() => {
     if (!order?.delivery) return null;
-    const key = (order.delivery.status || '').toLowerCase();
+    let key = (order.delivery.status || '').toLowerCase();
+    if (key === 'assigned') key = 'accepted';
+    if (key === 'picked_up' || key === 'picked up') key = 'in_transit';
     return (
       DELIVERY_STATUS_META[key] ?? {
         label: key
