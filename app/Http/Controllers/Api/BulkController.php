@@ -20,6 +20,9 @@ class BulkController extends Controller
             'value' => 'required|numeric|min:0',
         ]);
 
+        $businessIds = $this->businessIds($request);
+        $this->assertOwnedRecords(Product::class, $request->product_ids, $businessIds);
+
         $updated = 0;
         foreach ($request->product_ids as $id) {
             $product = Product::findOrFail($id);
@@ -43,7 +46,17 @@ class BulkController extends Controller
             'status' => 'required|in:pending,processing,completed,cancelled',
         ]);
 
-        $updated = Order::whereIn('id', $request->order_ids)->update(['status' => $request->status]);
+        $businessIds = $this->businessIds($request);
+        $this->assertOwnedRecords(Order::class, $request->order_ids, $businessIds);
+
+        $query = Order::whereIn('id', $request->order_ids);
+
+        if ($businessIds !== null) {
+            $query->whereIn('business_id', $businessIds);
+        }
+
+        $updated = $query->update(['status' => $request->status]);
+
         return response()->json(['message' => "{$updated} orders updated", 'updated' => $updated]);
     }
 
@@ -54,7 +67,40 @@ class BulkController extends Controller
             'expense_ids.*' => 'exists:expenses,id',
         ]);
 
-        $deleted = Expense::whereIn('id', $request->expense_ids)->delete();
+        $businessIds = $this->businessIds($request);
+        $this->assertOwnedRecords(Expense::class, $request->expense_ids, $businessIds);
+
+        $query = Expense::whereIn('id', $request->expense_ids);
+
+        if ($businessIds !== null) {
+            $query->whereIn('business_id', $businessIds);
+        }
+
+        $deleted = $query->delete();
+
         return response()->json(['message' => "{$deleted} expenses deleted", 'deleted' => $deleted]);
+    }
+
+    private function businessIds(Request $request): ?array
+    {
+        if ($request->user()->role === 'admin') {
+            return null;
+        }
+
+        return $request->user()->businesses()->pluck('id')->all();
+    }
+
+    private function assertOwnedRecords(string $modelClass, array $ids, ?array $businessIds): void
+    {
+        if ($businessIds === null) {
+            return;
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $owned = $modelClass::whereIn('id', $ids)
+            ->whereIn('business_id', $businessIds)
+            ->count();
+
+        abort_unless($owned === count($ids), 403);
     }
 }
