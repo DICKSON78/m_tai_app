@@ -100,6 +100,7 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P3C-04 | Legacy customer behavior stays unchanged. | `/customer/*` routes and existing customer API calls keep their original paths when not in personal mode. |
 | P3C-05 | Mobile personal mode is not persisted. | App restart and logout return the user to the normal role home; no personal-mode token or device identity is stored. |
 | P3C-06 | Du4Me, Guest Device, OTP approval, purchasing-list upload, tablet isolation and subscription lifecycle remain out of scope. | Do not infer or implement those policies in this UI slice. |
+| P3C-07 | Personal wishlist API surface must match the personal-mode client remap. | Add `/api/personal/wishlist` add/check/remove routes reusing the existing ownership-scoped `WishlistController`; no new wishlist policy. |
 
 ## Source conflicts, gaps and unclear items
 

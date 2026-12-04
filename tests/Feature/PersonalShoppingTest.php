@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\Wishlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -301,5 +302,58 @@ class PersonalShoppingTest extends TestCase
             ->getJson('/api/personal/deliveries')
             ->assertOk()
             ->assertJsonCount(2, 'data');
+    }
+
+    public function test_any_active_user_can_manage_wishlist_through_personal_endpoints(): void
+    {
+        $owner = User::factory()->create([
+            'role' => 'business_owner',
+            'is_active' => true,
+        ]);
+        $business = Business::factory()->create([
+            'user_id' => $owner->id,
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+        $product = Product::factory()->create([
+            'business_id' => $business->id,
+            'is_published' => true,
+            'is_draft' => false,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson('/api/personal/wishlist', ['product_id' => $product->id])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('wishlists', [
+            'user_id' => $owner->id,
+            'product_id' => $product->id,
+        ]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/personal/wishlist/check/'.$product->id)
+            ->assertOk()
+            ->assertJson(['is_wishlisted' => true]);
+
+        $this->actingAs($owner)
+            ->getJson('/api/personal/wishlist')
+            ->assertOk()
+            ->assertJsonPath('data.0.product_id', $product->id);
+
+        $wishlist = Wishlist::where('user_id', $owner->id)->where('product_id', $product->id)->firstOrFail();
+        $other = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        $this->actingAs($other)
+            ->deleteJson('/api/personal/wishlist/'.$wishlist->id)
+            ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->deleteJson('/api/personal/wishlist/'.$wishlist->id)
+            ->assertOk();
+
+        $this->actingAs($owner)
+            ->getJson('/api/personal/wishlist/check/'.$product->id)
+            ->assertOk()
+            ->assertJson(['is_wishlisted' => false]);
     }
 }

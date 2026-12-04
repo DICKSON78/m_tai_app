@@ -811,6 +811,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/deliveries', [DeliveryController::class, 'customerDeliveries']);
         Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
         Route::get('/wishlist', [WishlistController::class, 'index']);
+        Route::post('/wishlist', [WishlistController::class, 'add']);
+        Route::delete('/wishlist/{wishlist}', [WishlistController::class, 'remove']);
+        Route::get('/wishlist/check/{product}', [WishlistController::class, 'check']);
     });
 
     // Orders - Business Owner
