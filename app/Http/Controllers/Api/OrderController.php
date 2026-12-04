@@ -773,6 +773,17 @@ class OrderController extends Controller
         return response()->json($order);
     }
 
+    public function personalShow(Request $request, Order $order)
+    {
+        if (! $order->customer || $order->customer->user_id !== $request->user()->id) {
+            abort(404);
+        }
+
+        $order->load(['items.product.category', 'payments', 'business', 'customer']);
+
+        return response()->json($order);
+    }
+
     public function ownerOrders(Request $request)
     {
         $user = $request->user();

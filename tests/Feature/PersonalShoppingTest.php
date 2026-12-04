@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Business;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\Employee;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Subscription;
+use App\Models\Transporter;
 use App\Models\User;
 use App\Models\Wishlist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -355,5 +357,131 @@ class PersonalShoppingTest extends TestCase
             ->getJson('/api/personal/wishlist/check/'.$product->id)
             ->assertOk()
             ->assertJson(['is_wishlisted' => false]);
+    }
+
+    public function test_personal_order_and_delivery_details_are_scoped_to_the_buyer(): void
+    {
+        $buyer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $owner = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $business = Business::factory()->create(['user_id' => $owner->id, 'status' => 'active']);
+        [$customer, $order, $delivery] = $this->createPersonalOrderRecords($buyer, $business);
+
+        $this->actingAs($buyer)
+            ->getJson('/api/personal/orders/'.$order->id)
+            ->assertOk()
+            ->assertJsonPath('id', $order->id)
+            ->assertJsonPath('customer.id', $customer->id);
+
+        $this->actingAs($buyer)
+            ->getJson('/api/personal/deliveries/'.$delivery->id)
+            ->assertOk()
+            ->assertJsonPath('id', $delivery->id)
+            ->assertJsonPath('customer.id', $customer->id);
+
+        $unrelatedCustomer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        $this->actingAs($unrelatedCustomer)
+            ->getJson('/api/personal/orders/'.$order->id)
+            ->assertNotFound();
+
+        $this->actingAs($unrelatedCustomer)
+            ->getJson('/api/personal/deliveries/'.$delivery->id)
+            ->assertNotFound();
+    }
+
+    public function test_personal_detail_scoping_does_not_change_existing_authorized_routes(): void
+    {
+        $buyer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $owner = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $business = Business::factory()->create(['user_id' => $owner->id, 'status' => 'active']);
+        [, $order, $delivery] = $this->createPersonalOrderRecords($buyer, $business);
+
+        $employeeUser = User::factory()->create(['role' => 'employee', 'is_active' => true]);
+        Employee::create([
+            'user_id' => $employeeUser->id,
+            'business_id' => $business->id,
+            'name' => 'Shop Employee',
+            'phone' => '0751111111',
+            'position' => 'cashier',
+            'salary' => 500000,
+            'is_active' => true,
+        ]);
+
+        $transporterUser = User::factory()->create(['role' => 'transporter', 'is_active' => true]);
+        $transporter = Transporter::create([
+            'user_id' => $transporterUser->id,
+            'full_name' => 'Assigned Transporter',
+            'phone' => '0762222222',
+            'vehicle_type' => 'motorcycle',
+            'is_active' => true,
+        ]);
+        $delivery->update(['transporter_id' => $transporter->id]);
+
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $authorizedUsers = [
+            'owner' => [$owner, 200, 200],
+            'employee' => [$employeeUser, 200, 403],
+            'assigned transporter' => [$transporterUser, 403, 200],
+            'admin' => [$admin, 200, 200],
+        ];
+
+        foreach ($authorizedUsers as $label => [$user, $orderStatus, $deliveryStatus]) {
+            $this->actingAs($user)
+                ->getJson('/api/personal/orders/'.$order->id)
+                ->assertNotFound();
+
+            $this->actingAs($user)
+                ->getJson('/api/personal/deliveries/'.$delivery->id)
+                ->assertNotFound();
+
+            $this->actingAs($user)
+                ->getJson('/api/orders/'.$order->id)
+                ->assertStatus($orderStatus);
+
+            $this->actingAs($user)
+                ->getJson('/api/deliveries/'.$delivery->id)
+                ->assertStatus($deliveryStatus);
+        }
+    }
+
+    private function createPersonalOrderRecords(User $buyer, Business $business): array
+    {
+        $customer = Customer::create([
+            'business_id' => $business->id,
+            'user_id' => $buyer->id,
+            'full_name' => 'Personal Buyer',
+            'phone' => '0712345678',
+            'customer_code' => Customer::generateCustomerCode(),
+            'is_guest' => false,
+            'customer_type' => 'registered',
+        ]);
+
+        $order = Order::create([
+            'business_id' => $business->id,
+            'customer_id' => $customer->id,
+            'transaction_code' => Order::generateTransactionCode(),
+            'subtotal' => 5000,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => 5000,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $delivery = Delivery::create([
+            'business_id' => $business->id,
+            'order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'goods_category' => 'sealed',
+            'item_description' => 'Personal detail scoping delivery',
+            'quantity' => 1,
+            'pickup_location' => 'Dar es Salaam',
+            'destination' => 'Ilala',
+            'offered_price' => 5000,
+            'status' => 'pending',
+        ]);
+
+        return [$customer, $order, $delivery];
     }
 }

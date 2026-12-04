@@ -805,11 +805,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/checkout', [OrderController::class, 'personalCheckout'])->middleware($checkoutSessionMiddleware);
         Route::post('/shops/{business}/orders', [OrderController::class, 'personalStoreCheckout'])->middleware($checkoutSessionMiddleware);
         Route::get('/orders', [OrderController::class, 'myOrders']);
-        Route::get('/orders/{order}', [OrderController::class, 'show']);
+        Route::get('/orders/{order}', [OrderController::class, 'personalShow']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancelOrder']);
         Route::get('/orders/{order}/reorder', [OrderController::class, 'reorder'])->middleware($checkoutSessionMiddleware);
         Route::get('/deliveries', [DeliveryController::class, 'customerDeliveries']);
-        Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
+        Route::get('/deliveries/{delivery}', [DeliveryController::class, 'personalShow']);
         Route::get('/wishlist', [WishlistController::class, 'index']);
         Route::post('/wishlist', [WishlistController::class, 'add']);
         Route::delete('/wishlist/{wishlist}', [WishlistController::class, 'remove']);

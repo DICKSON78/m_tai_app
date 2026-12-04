@@ -142,6 +142,19 @@ class DeliveryController extends Controller
         ]));
     }
 
+    public function personalShow(Request $request, Delivery $delivery)
+    {
+        if (! $delivery->customer || $delivery->customer->user_id !== $request->user()->id) {
+            abort(404);
+        }
+
+        return response()->json($delivery->load([
+            'order:id,transaction_code,total',
+            'customer:id,full_name,phone',
+            'transporter:id,full_name,phone,vehicle_type,plate_number',
+        ]));
+    }
+
     public function update(Request $request, Business $business, Delivery $delivery)
     {
         if ($business->user_id !== $request->user()->id) {
