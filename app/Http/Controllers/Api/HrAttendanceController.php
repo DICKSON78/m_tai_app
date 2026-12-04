@@ -31,6 +31,7 @@ class HrAttendanceController extends Controller
             'status' => 'required|in:present,absent,late,half_day,on_leave',
             'notes' => 'nullable|string',
         ]);
+        $this->assertEmployeeInBusiness($request, HrEmployee::findOrFail($validated['employee_id']));
         $attendance = Attendance::create($validated);
         return response()->json($attendance, 201);
     }
@@ -38,6 +39,7 @@ class HrAttendanceController extends Controller
     public function clockIn(Request $request)
     {
         $validated = $request->validate(['employee_id' => 'required|exists:hr_employees,id']);
+        $this->assertEmployeeInBusiness($request, HrEmployee::findOrFail($validated['employee_id']));
         $today = now()->toDateString();
         $existing = Attendance::where('employee_id', $validated['employee_id'])->where('date', $today)->first();
         if ($existing) return response()->json(['message' => 'Already clocked in today'], 422);
@@ -52,6 +54,7 @@ class HrAttendanceController extends Controller
 
     public function clockOut(Request $request, Attendance $attendance)
     {
+        $this->assertEmployeeInBusiness($request, $attendance->employee);
         $attendance->clock_out = now()->format('H:i:s');
         if ($attendance->clock_in) {
             $in = \Carbon\Carbon::parse($attendance->clock_in);
@@ -68,6 +71,17 @@ class HrAttendanceController extends Controller
         if ($attendance->employee->business_id !== $businessId) abort(403);
         $attendance->delete();
         return response()->json(['message' => 'Attendance record deleted']);
+    }
+
+    private function assertEmployeeInBusiness(Request $request, ?HrEmployee $employee): void
+    {
+        if ($request->user()->role === 'admin') {
+            return;
+        }
+
+        $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
+
+        abort_unless($employee && (int) $employee->business_id === (int) $businessId, 403);
     }
 
     private function resolveEmployee(Request $request)

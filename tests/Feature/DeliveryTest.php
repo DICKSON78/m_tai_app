@@ -347,6 +347,72 @@ class DeliveryTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
+    public function test_non_transporter_cannot_use_mobile_available_deliveries_alias(): void
+    {
+        $customerUser = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        Delivery::create([
+            'business_id' => $this->business->id,
+            'customer_id' => $this->customer->id,
+            'goods_category' => 'sealed',
+            'item_description' => 'Should not leak',
+            'quantity' => 1,
+            'pickup_location' => 'Dar',
+            'destination' => 'Arusha',
+            'offered_price' => 10000,
+            'status' => 'pending',
+            'transporter_id' => null,
+        ]);
+
+        $this->actingAs($customerUser)
+            ->getJson('/api/deliveries/available')
+            ->assertForbidden();
+    }
+
+    public function test_transporter_can_use_mobile_available_deliveries_alias(): void
+    {
+        $transporterUser = User::factory()->create(['role' => 'transporter', 'is_active' => true]);
+        Transporter::create([
+            'user_id' => $transporterUser->id,
+            'full_name' => 'Driver Alias',
+            'phone' => '0755111111',
+            'vehicle_type' => 'Bajaj',
+            'plate_number' => 'T999ALIAS',
+            'is_active' => true,
+        ]);
+
+        $available = Delivery::create([
+            'business_id' => $this->business->id,
+            'customer_id' => $this->customer->id,
+            'goods_category' => 'sealed',
+            'item_description' => 'Available via alias',
+            'quantity' => 1,
+            'pickup_location' => 'Dar',
+            'destination' => 'Arusha',
+            'offered_price' => 10000,
+            'status' => 'pending',
+            'transporter_id' => null,
+        ]);
+
+        Delivery::create([
+            'business_id' => $this->business->id,
+            'customer_id' => $this->customer->id,
+            'goods_category' => 'loose',
+            'item_description' => 'Already accepted',
+            'quantity' => 2,
+            'pickup_location' => 'Dar',
+            'destination' => 'Mwanza',
+            'offered_price' => 20000,
+            'status' => 'accepted',
+        ]);
+
+        $this->actingAs($transporterUser)
+            ->getJson('/api/deliveries/available')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $available->id);
+    }
+
     public function test_unauthenticated_user_cannot_access_deliveries(): void
     {
         $response = $this->getJson("/api/owner/businesses/{$this->business->id}/deliveries");

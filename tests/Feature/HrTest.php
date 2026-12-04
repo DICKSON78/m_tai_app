@@ -129,4 +129,115 @@ class HrTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_non_owner_cannot_use_attendance_alias(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        $this->actingAs($customer)
+            ->getJson('/api/hr/attendance')
+            ->assertForbidden();
+
+        $this->actingAs($customer)
+            ->postJson('/api/hr/attendance', [
+                'employee_id' => 999999,
+                'date' => '2026-01-15',
+                'status' => 'present',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_owner_can_use_attendance_alias_for_own_employee(): void
+    {
+        $employee = $this->createEmployee(['employee_number' => 'EMP-ALIAS']);
+
+        $this->actingAs($this->owner)
+            ->getJson('/api/hr/attendance')
+            ->assertOk();
+
+        $this->actingAs($this->owner)
+            ->postJson('/api/hr/attendance', [
+                'employee_id' => $employee->id,
+                'date' => '2026-01-16',
+                'status' => 'present',
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('attendance', [
+            'employee_id' => $employee->id,
+            'date' => '2026-01-16',
+        ]);
+    }
+
+    public function test_owner_cannot_create_attendance_for_foreign_employee(): void
+    {
+        $otherBusiness = Business::factory()->create([
+            'user_id' => User::factory()->create(['role' => 'business_owner', 'is_active' => true])->id,
+        ]);
+        $foreignEmployee = $this->createEmployee([
+            'business_id' => $otherBusiness->id,
+            'employee_number' => 'EMP-FOREIGN',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->postJson('/api/hr/attendance', [
+                'employee_id' => $foreignEmployee->id,
+                'date' => '2026-01-17',
+                'status' => 'present',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('attendance', [
+            'employee_id' => $foreignEmployee->id,
+            'date' => '2026-01-17',
+        ]);
+    }
+
+    public function test_owner_cannot_clock_in_foreign_employee(): void
+    {
+        $otherBusiness = Business::factory()->create([
+            'user_id' => User::factory()->create(['role' => 'business_owner', 'is_active' => true])->id,
+        ]);
+        $foreignEmployee = $this->createEmployee([
+            'business_id' => $otherBusiness->id,
+            'employee_number' => 'EMP-FOREIGN-CLOCKIN',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->postJson('/api/owner/hr/attendance/clock-in', [
+                'employee_id' => $foreignEmployee->id,
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('attendance', [
+            'employee_id' => $foreignEmployee->id,
+            'date' => now()->toDateString(),
+        ]);
+    }
+
+    public function test_owner_cannot_clock_out_foreign_attendance(): void
+    {
+        $otherBusiness = Business::factory()->create([
+            'user_id' => User::factory()->create(['role' => 'business_owner', 'is_active' => true])->id,
+        ]);
+        $foreignEmployee = $this->createEmployee([
+            'business_id' => $otherBusiness->id,
+            'employee_number' => 'EMP-FOREIGN-CLOCKOUT',
+        ]);
+        $foreignAttendance = Attendance::create([
+            'employee_id' => $foreignEmployee->id,
+            'date' => now()->toDateString(),
+            'clock_in' => '08:00:00',
+            'status' => 'present',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->postJson("/api/owner/hr/attendance/{$foreignAttendance->id}/clock-out")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('attendance', [
+            'id' => $foreignAttendance->id,
+            'clock_out' => null,
+        ]);
+    }
 }

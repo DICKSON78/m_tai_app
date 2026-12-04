@@ -688,8 +688,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Attendance alias for mobile app
-    Route::get('/hr/attendance', [HrAttendanceController::class, 'index']);
-    Route::post('/hr/attendance', [HrAttendanceController::class, 'store']);
+    Route::get('/hr/attendance', [HrAttendanceController::class, 'index'])
+        ->middleware('role:business_owner,admin');
+    Route::post('/hr/attendance', [HrAttendanceController::class, 'store'])
+        ->middleware('role:business_owner,admin');
 
     // Shop products listing
     Route::get('/shop/products', [ShopController::class, 'products']);
@@ -732,7 +734,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Mobile app delivery/transporter aliases
     Route::get('/transporter/profile', [TransporterController::class, 'profile']);
     Route::get('/transporter/stats', [TransporterController::class, 'stats']);
-    Route::get('/deliveries/available', [DeliveryController::class, 'availableDeliveries']);
+    Route::get('/deliveries/available', [DeliveryController::class, 'availableDeliveries'])
+        ->middleware('role:transporter');
     Route::get('/deliveries/my', [DeliveryController::class, 'myDeliveries']);
     Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
     Route::put('/deliveries/{delivery}/status', [DeliveryController::class, 'updateStatus']);
