@@ -84,14 +84,25 @@ class BankReconciliationController extends Controller
 
         $validated = $request->validate([
             'transaction_ids' => 'required|array',
-            'transaction_ids.*' => 'exists:bank_transactions,id',
+            'transaction_ids.*' => 'integer|distinct',
         ]);
 
-        DB::transaction(function () use ($bankReconciliation, $validated) {
-            BankTransaction::whereIn('id', $validated['transaction_ids'])
-                ->update(['is_reconciled' => true, 'reconciled_at' => now()]);
+        $transactionIds = array_values($validated['transaction_ids']);
+        $validCount = BankTransaction::where('bank_account_id', $bankReconciliation->bank_account_id)
+            ->whereIn('id', $transactionIds)
+            ->count();
 
-            $reconciledTotal = BankTransaction::whereIn('id', $validated['transaction_ids'])->sum('amount');
+        if ($validCount !== count($transactionIds)) {
+            return response()->json(['message' => 'One or more transactions do not belong to this bank account'], 422);
+        }
+
+        DB::transaction(function () use ($bankReconciliation, $transactionIds) {
+            $transactions = BankTransaction::where('bank_account_id', $bankReconciliation->bank_account_id)
+                ->whereIn('id', $transactionIds);
+
+            $reconciledTotal = (clone $transactions)->sum('amount');
+            (clone $transactions)->update(['is_reconciled' => true, 'reconciled_at' => now()]);
+
             $newBookBalance = $bankReconciliation->book_balance + $reconciledTotal;
 
             $bankReconciliation->update([

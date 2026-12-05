@@ -48,7 +48,39 @@ class SupplierPaymentController extends Controller
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
 
-        $payment = DB::transaction(function () use ($validated, $businessId, $request) {
+        $supplier = Supplier::where('business_id', $businessId)->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json(['message' => 'Supplier not found for this business'], 422);
+        }
+
+        $invoice = null;
+        if (!empty($validated['supplier_invoice_id'])) {
+            $invoice = SupplierInvoice::where('business_id', $businessId)
+                ->where('supplier_id', $supplier->id)
+                ->find($validated['supplier_invoice_id']);
+            if (!$invoice) {
+                return response()->json(['message' => 'Supplier invoice not found for this business/supplier'], 422);
+            }
+        }
+
+        $po = null;
+        if (!empty($validated['purchase_order_id'])) {
+            $po = PurchaseOrder::where('business_id', $businessId)
+                ->where('supplier_id', $supplier->id)
+                ->find($validated['purchase_order_id']);
+            if (!$po) {
+                return response()->json(['message' => 'Purchase order not found for this business/supplier'], 422);
+            }
+        }
+
+        if (!empty($validated['bank_account_id'])) {
+            $bankAccount = \App\Models\BankAccount::where('business_id', $businessId)->find($validated['bank_account_id']);
+            if (!$bankAccount) {
+                return response()->json(['message' => 'Bank account not found for this business'], 422);
+            }
+        }
+
+        $payment = DB::transaction(function () use ($validated, $businessId, $request, $supplier, $invoice, $po) {
             $exchangeRate = $validated['exchange_rate'] ?? 1;
             $localAmount = $validated['amount'] * $exchangeRate;
 
@@ -59,9 +91,9 @@ class SupplierPaymentController extends Controller
 
             $payment = SupplierPayment::create($validated);
 
-            if (!empty($validated['supplier_invoice_id'])) {
-                $invoice = SupplierInvoice::find($validated['supplier_invoice_id']);
+            if ($invoice) {
                 $invoice->increment('amount_paid', $localAmount);
+                $invoice->refresh();
                 $balance = $invoice->total - $invoice->amount_paid;
                 if ($balance <= 0) {
                     $invoice->update(['status' => 'paid']);
@@ -70,9 +102,9 @@ class SupplierPaymentController extends Controller
                 }
             }
 
-            if (!empty($validated['purchase_order_id'])) {
-                $po = PurchaseOrder::find($validated['purchase_order_id']);
+            if ($po) {
                 $po->increment('amount_paid', $localAmount);
+                $po->refresh();
                 $balance = $po->total - $po->amount_paid;
                 if ($balance <= 0) {
                     $po->update(['payment_status' => 'paid']);
@@ -81,7 +113,6 @@ class SupplierPaymentController extends Controller
                 }
             }
 
-            $supplier = Supplier::find($validated['supplier_id']);
             $supplier->decrement('outstanding_balance', $localAmount);
 
             return $payment;

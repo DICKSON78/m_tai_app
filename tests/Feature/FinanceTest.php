@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\BankAccount;
+use App\Models\BankReconciliation;
+use App\Models\BankTransaction;
 use App\Models\Business;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
@@ -219,6 +222,75 @@ class FinanceTest extends TestCase
             ->assertJsonPath('message', 'Fixed asset deleted');
 
         $this->assertSoftDeleted('fixed_assets', ['id' => $asset->id]);
+    }
+
+    public function test_reconcile_rejects_transactions_from_other_bank_account(): void
+    {
+        $account = Account::create([
+            'business_id' => $this->business->id,
+            'code' => '1010',
+            'name' => 'Bank',
+            'type' => 'asset',
+            'is_active' => true,
+        ]);
+
+        $bankA = BankAccount::create([
+            'business_id' => $this->business->id,
+            'account_id' => $account->id,
+            'bank_name' => 'Bank A',
+            'account_name' => 'Main A',
+            'account_number' => 'A-001',
+            'balance' => 1000,
+            'is_active' => true,
+        ]);
+        $bankB = BankAccount::create([
+            'business_id' => $this->business->id,
+            'account_id' => $account->id,
+            'bank_name' => 'Bank B',
+            'account_name' => 'Main B',
+            'account_number' => 'B-001',
+            'balance' => 500,
+            'is_active' => true,
+        ]);
+
+        $ownTx = BankTransaction::create([
+            'bank_account_id' => $bankA->id,
+            'date' => '2026-01-10',
+            'description' => 'Own tx',
+            'debit' => 100,
+            'credit' => 0,
+            'balance_after' => 900,
+            'is_reconciled' => false,
+        ]);
+        $foreignTx = BankTransaction::create([
+            'bank_account_id' => $bankB->id,
+            'date' => '2026-01-10',
+            'description' => 'Foreign tx',
+            'debit' => 200,
+            'credit' => 0,
+            'balance_after' => 300,
+            'is_reconciled' => false,
+        ]);
+
+        $reconciliation = BankReconciliation::create([
+            'business_id' => $this->business->id,
+            'bank_account_id' => $bankA->id,
+            'reconciliation_date' => '2026-01-31',
+            'statement_balance' => 900,
+            'book_balance' => 1000,
+            'difference' => -100,
+            'status' => 'draft',
+        ]);
+
+        $response = $this->actingAs($this->owner)
+            ->postJson("/api/owner/finance/bank-reconciliations/{$reconciliation->id}/reconcile", [
+                'transaction_ids' => [$ownTx->id, $foreignTx->id],
+            ]);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseHas('bank_transactions', ['id' => $ownTx->id, 'is_reconciled' => false]);
+        $this->assertDatabaseHas('bank_transactions', ['id' => $foreignTx->id, 'is_reconciled' => false]);
+        $this->assertDatabaseHas('bank_reconciliations', ['id' => $reconciliation->id, 'status' => 'draft']);
     }
 
     public function test_update_fiscal_period(): void

@@ -336,4 +336,60 @@ class SupplierTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data');
     }
+
+    public function test_owner_cannot_create_payment_for_other_business_supplier_or_invoice(): void
+    {
+        $otherOwner = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $otherBusiness = Business::factory()->create(['user_id' => $otherOwner->id]);
+
+        $foreignSupplier = Supplier::create([
+            'business_id' => $otherBusiness->id,
+            'name' => 'Foreign Supplier',
+            'phone' => '0700000000',
+            'outstanding_balance' => 1000,
+        ]);
+
+        $this->actingAs($this->owner)
+            ->postJson('/api/owner/purchases/payments', [
+                'supplier_id' => $foreignSupplier->id,
+                'payment_date' => now()->toDateString(),
+                'payment_method' => 'cash',
+                'amount' => 1000,
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('supplier_payments', [
+            'business_id' => $this->business->id,
+            'supplier_id' => $foreignSupplier->id,
+        ]);
+        $this->assertDatabaseHas('suppliers', ['id' => $foreignSupplier->id, 'outstanding_balance' => 1000.00]);
+
+        $ownSupplier = $this->createSupplier(['outstanding_balance' => 1000]);
+        $foreignInvoice = SupplierInvoice::create([
+            'business_id' => $otherBusiness->id,
+            'supplier_id' => $foreignSupplier->id,
+            'invoice_number' => 'INV-F-001',
+            'invoice_date' => now()->toDateString(),
+            'due_date' => now()->addDays(30)->toDateString(),
+            'subtotal' => 1000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'total' => 1000,
+            'amount_paid' => 0,
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->postJson('/api/owner/purchases/payments', [
+                'supplier_id' => $ownSupplier->id,
+                'supplier_invoice_id' => $foreignInvoice->id,
+                'payment_date' => now()->toDateString(),
+                'payment_method' => 'cash',
+                'amount' => 1000,
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('supplier_invoices', ['id' => $foreignInvoice->id, 'amount_paid' => 0.00]);
+        $this->assertDatabaseHas('suppliers', ['id' => $ownSupplier->id, 'outstanding_balance' => 1000.00]);
+    }
 }
