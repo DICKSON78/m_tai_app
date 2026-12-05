@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\CurrencyController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\DeliveryController;
+use App\Http\Controllers\Api\Du4meController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDataController;
 use App\Http\Controllers\Api\ExpenseController;
@@ -290,6 +291,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/businesses/{business}/deliveries/{delivery}/status', [DeliveryController::class, 'status']);
         Route::post('/businesses/{business}/deliveries/{delivery}/assign', [DeliveryController::class, 'assignTransporter']);
         Route::post('/businesses/{business}/deliveries/{delivery}/negotiation', [DeliveryController::class, 'respondToNegotiation']);
+        // Du4Me (D-13..D-15)
+        Route::get('/du4me', [Du4meController::class, 'ownerIndex']);
+        Route::post('/du4me/{du4me}/status', [Du4meController::class, 'updateStatus']);
 
         // Business Settings
         Route::get('/businesses/{business}/settings', [SettingController::class, 'getSettings']);
@@ -811,6 +815,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('personal')->group(function () use ($checkoutSessionMiddleware) {
         Route::post('/checkout', [OrderController::class, 'personalCheckout'])->middleware($checkoutSessionMiddleware);
         Route::post('/shops/{business}/orders', [OrderController::class, 'personalStoreCheckout'])->middleware($checkoutSessionMiddleware);
+        Route::get('/du4me', [Du4meController::class, 'index']);
+        Route::post('/du4me', [Du4meController::class, 'store']);
+        Route::get('/du4me/{du4me}', [Du4meController::class, 'show']);
+        Route::post('/du4me/{du4me}/confirm', [Du4meController::class, 'confirm']);
+        Route::post('/du4me/{du4me}/cancel', [Du4meController::class, 'cancel']);
         Route::get('/orders', [OrderController::class, 'myOrders']);
         Route::get('/orders/{order}', [OrderController::class, 'personalShow']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancelOrder']);

@@ -223,6 +223,9 @@ export default function CustomerMarketplaceLayout({ children, personal = false }
                                     <DropdownMenuItem onClick={() => navigate(`${base}/deliveries`)} className="cursor-pointer">
                                         {t('deliveries.deliveries')}
                                     </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => navigate(`${base}/du4me`)} className="cursor-pointer">
+                                        Du4Me
+                                    </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => navigate(`${base}/profile`)} className="cursor-pointer">
                                         {t('profile.profile')}
                                     </DropdownMenuItem>

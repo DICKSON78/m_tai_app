@@ -147,6 +147,7 @@ import CustomerOrderDetailPage from './pages/customer/OrderDetailPage';
 import InvoicePage from './pages/customer/InvoicePage';
 import CustomerDeliveriesPage from './pages/customer/CustomerDeliveriesPage';
 import WishlistPage from './pages/customer/WishlistPage';
+import Du4mePage from './pages/customer/Du4mePage';
 import ReviewFormPage from './pages/customer/ReviewFormPage';
 import NotFoundPage from './pages/NotFoundPage';
 
@@ -426,6 +427,7 @@ function AppRoutes() {
             <Route path="/personal/orders/:id/invoice" element={<PersonalRoute><InvoicePage /></PersonalRoute>} />
             <Route path="/personal/deliveries" element={<PersonalRoute><CustomerDeliveriesPage /></PersonalRoute>} />
             <Route path="/personal/wishlist" element={<PersonalRoute><WishlistPage /></PersonalRoute>} />
+            <Route path="/personal/du4me" element={<PersonalRoute><Du4mePage /></PersonalRoute>} />
             <Route path="/personal/reviews/:productId" element={<PersonalRoute><ReviewFormPage /></PersonalRoute>} />
             <Route path="/personal/profile" element={<PersonalRoute><ProfilePage /></PersonalRoute>} />
 

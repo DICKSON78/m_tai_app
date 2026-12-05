@@ -177,6 +177,7 @@ const navConfig = {
             { to: '/customer/orders', label: 'Orders', icon: 'shopping-cart' },
             { to: '/customer/deliveries', label: 'Deliveries', icon: 'truck' },
             { to: '/customer/wishlist', label: 'Wishlist', icon: 'heart' },
+            { to: '/customer/du4me', label: 'Du4Me', icon: 'shopping-bag' },
         ]},
         { label: 'Account', items: [
             { to: '/customer/profile', label: 'Profile', icon: 'user' },
