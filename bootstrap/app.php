@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'audit' => \App\Http\Middleware\AuditLogMiddleware::class,
             'security' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
             'locale' => \App\Http\Middleware\SetLocale::class,
+            'subscription.readonly' => \App\Http\Middleware\SubscriptionReadOnlyMiddleware::class,
         ]);
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,

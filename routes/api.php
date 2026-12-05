@@ -131,7 +131,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/push/test', [PushNotificationController::class, 'testPush']);
 
     // Business Owner - Businesses
-    Route::middleware('role:business_owner')->prefix('owner')->group(function () {
+    Route::middleware(['role:business_owner','subscription.readonly'])->prefix('owner')->group(function () {
         Route::get('/dashboard', [DashboardApiController::class, 'ownerDashboard']);
 
         // Business CRUD
@@ -767,7 +767,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/coupons/validate', [CouponController::class, 'validateCoupon']);
 
     // Coupons - Business Owner
-    Route::middleware('role:business_owner')->prefix('owner')->group(function () {
+    Route::middleware(['role:business_owner','subscription.readonly'])->prefix('owner')->group(function () {
         Route::get('/businesses/{business}/coupons', [CouponController::class, 'index']);
         Route::post('/businesses/{business}/coupons', [CouponController::class, 'store']);
         Route::get('/businesses/{business}/coupons/{coupon}', [CouponController::class, 'show']);
@@ -849,7 +849,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/barcodes/order', [BarcodeController::class, 'generateForOrder']);
 
     // Export
-    Route::middleware('role:business_owner')->prefix('owner')->group(function () {
+    Route::middleware(['role:business_owner','subscription.readonly'])->prefix('owner')->group(function () {
         Route::get('/businesses/{business}/export/products', [ExportController::class, 'products']);
         Route::get('/businesses/{business}/export/orders', [ExportController::class, 'orders']);
         Route::get('/businesses/{business}/export/expenses', [ExportController::class, 'expenses']);
