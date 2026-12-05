@@ -336,18 +336,28 @@ export default function CustomerHomeScreen() {
       return (
         <View style={styles.card}>
           <View style={styles.postHeader}>
-            <View style={styles.shopAvatar}>
-              <Text style={styles.shopAvatarText}>{shopName.charAt(0).toUpperCase()}</Text>
-            </View>
-            <View style={styles.shopInfo}>
-              <View style={styles.shopNameRow}>
-                <Text style={styles.shopName} numberOfLines={1}>{shopName}</Text>
-                <MaterialIcons name="verified" size={16} color="#1D9BF0" />
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={!item.business?.id}
+              onPress={() =>
+                item.business?.id &&
+                router.push({ pathname: '/shop-detail', params: { id: String(item.business.id) } })
+              }
+              style={styles.postShopTouchable}
+            >
+              <View style={styles.shopAvatar}>
+                <Text style={styles.shopAvatarText}>{shopName.charAt(0).toUpperCase()}</Text>
               </View>
-              {item.category?.name ? (
-                <Text style={styles.shopCategory} numberOfLines={1}>{item.category.name}</Text>
-              ) : null}
-            </View>
+              <View style={styles.shopInfo}>
+                <View style={styles.shopNameRow}>
+                  <Text style={styles.shopName} numberOfLines={1}>{shopName}</Text>
+                  <MaterialIcons name="verified" size={16} color="#1D9BF0" />
+                </View>
+                {item.category?.name ? (
+                  <Text style={styles.shopCategory} numberOfLines={1}>{item.category.name}</Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleShare(item)}
               style={styles.shareBtn}
@@ -420,11 +430,21 @@ export default function CustomerHomeScreen() {
           <Text style={styles.sectionTitle}>
             {searchQuery ? 'Search Results' : productGridLabel(products.length)}
           </Text>
-          {!initialLoading && !error ? (
-            <Text style={styles.sectionCount}>
-              {products.length} item{products.length === 1 ? '' : 's'}
-            </Text>
-          ) : null}
+          <View style={styles.sectionRight}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => router.push('/shops')}
+              style={styles.browseShopsPill}
+            >
+              <MaterialIcons name="storefront" size={14} color={COLORS.primaryDark} />
+              <Text style={styles.browseShopsText}>Browse Shops</Text>
+            </TouchableOpacity>
+            {!initialLoading && !error ? (
+              <Text style={styles.sectionCount}>
+                {products.length} item{products.length === 1 ? '' : 's'}
+              </Text>
+            ) : null}
+          </View>
         </View>
       </View>
     ),
@@ -1151,6 +1171,30 @@ const styles = StyleSheet.create({
     fontSize: FONTS.size.sm,
     color: COLORS.textLight,
     fontFamily: FONTS.regular,
+  },
+  sectionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  browseShopsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.teal[50],
+  },
+  browseShopsText: {
+    fontSize: FONTS.size.xs,
+    fontFamily: FONTS.semibold,
+    color: COLORS.primaryDark,
+  },
+  postShopTouchable: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   column: {
     gap: CARD_GAP,

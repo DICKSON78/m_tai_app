@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
-import { Store, Plus, Package, ShoppingCart, Users, DollarSign, Eye, Pencil, RefreshCw, MapPin, CheckCircle, TrendingUp } from 'lucide-react';
+import ShareShopModal from '../../components/ShareShopModal';
+import { Store, Plus, Package, ShoppingCart, Users, DollarSign, Eye, Pencil, RefreshCw, MapPin, CheckCircle, TrendingUp, Share2 } from 'lucide-react';
 import Pagination from '../../components/Pagination';
 
 const statusFilters = [
@@ -45,6 +46,7 @@ export default function BusinessListPage() {
     const [search, setSearch] = useState('');
     const [activeId, setActiveId] = useState(() => localStorage.getItem('active_business_id'));
     const [currentPage, setCurrentPage] = useState(1);
+    const [shareBusiness, setShareBusiness] = useState(null);
 
     useEffect(() => { fetchBusinesses(); }, []);
 
@@ -241,6 +243,9 @@ export default function BusinessListPage() {
                                                     <Link to={`/owner/businesses/${biz.id}/edit`} title="Edit" className="h-8 w-8 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center hover:bg-blue-200 transition-all">
                                                         <Pencil size={14} />
                                                     </Link>
+                                                    <button type="button" onClick={() => setShareBusiness(biz)} title="Share My Shop" className="h-8 w-8 bg-emerald-100 text-emerald-700 rounded-lg flex items-center justify-center hover:bg-emerald-200 transition-all">
+                                                        <Share2 size={14} />
+                                                    </button>
                                                     {biz.status === 'active' && (
                                                         <button onClick={() => handleSwitch(biz)} disabled={isActive} title={isActive ? 'Currently active' : 'Switch'} className={`h-8 w-8 rounded-lg flex items-center justify-center transition-all ${isActive ? 'bg-[#00D4AA]/20 text-[#00B894] cursor-default' : 'bg-[#00D4AA] text-white hover:bg-[#00B894]'}`}>
                                                             <RefreshCw size={14} />
@@ -261,6 +266,12 @@ export default function BusinessListPage() {
                     )}
                 </div>
             )}
+
+            <ShareShopModal
+                isOpen={Boolean(shareBusiness)}
+                onClose={() => setShareBusiness(null)}
+                business={shareBusiness}
+            />
         </div>
     );
 }

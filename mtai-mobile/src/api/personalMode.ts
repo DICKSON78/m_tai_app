@@ -38,5 +38,9 @@ export function personalApiPath(path: string): string {
         return path.replace(/^\/customer\/deliveries\//, '/personal/deliveries/');
     }
 
+    if (path.startsWith('/shops/') && path.endsWith('/orders')) {
+        return path.replace(/^\/shops\//, '/personal/shops/');
+    }
+
     return path;
 }

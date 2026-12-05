@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../services/api';
 import Modal from '../../components/Modal';
+import ShareShopModal from '../../components/ShareShopModal';
 import DataTable from '../../components/DataTable';
 import PageHeader from '../../components/casfeta/PageHeader';
 import HeroBanner from '../../components/casfeta/HeroBanner';
@@ -9,7 +10,7 @@ import DataItem from '../../components/casfeta/DataItem';
 import EmptyState from '../../components/casfeta/EmptyState';
 import SectionHeader from '../../components/casfeta/SectionHeader';
 import FormField from '../../components/casfeta/FormField';
-import { Store, Edit, Plus, Package, ShoppingCart, Users, DollarSign, MapPin, Clock, Calendar, Hash, CreditCard, Tag, CheckCircle } from 'lucide-react';
+import { Store, Edit, Plus, Package, ShoppingCart, Users, DollarSign, MapPin, Clock, Calendar, Hash, CreditCard, Tag, CheckCircle, Share2 } from 'lucide-react';
 
 const statusConfig = {
     pending: { label: 'Pending', badge: 'badge badge-yellow' },
@@ -46,6 +47,7 @@ export default function BusinessDetailPage() {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
     const [capitalModalOpen, setCapitalModalOpen] = useState(false);
+    const [shareModalOpen, setShareModalOpen] = useState(false);
     const [capitalForm, setCapitalForm] = useState(initialCapitalForm);
     const [capitalErrors, setCapitalErrors] = useState({});
     const [capitalLoading, setCapitalLoading] = useState(false);
@@ -111,9 +113,18 @@ export default function BusinessDetailPage() {
                 icon={<Store size={22} />}
                 backTo="/owner/businesses"
                 actions={
-                    <Link to={`/owner/businesses/${id}/edit`} className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-all duration-200 text-sm">
-                        <Edit size={16} /> Edit Business
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShareModalOpen(true)}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#00D4AA] text-white font-medium rounded-lg hover:bg-[#00B894] transition-all duration-200 text-sm shadow-sm"
+                        >
+                            <Share2 size={16} /> Share My Shop
+                        </button>
+                        <Link to={`/owner/businesses/${id}/edit`} className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-all duration-200 text-sm">
+                            <Edit size={16} /> Edit Business
+                        </Link>
+                    </div>
                 }
             />
 
@@ -251,6 +262,12 @@ export default function BusinessDetailPage() {
                     </div>
                 </form>
             </Modal>
+
+            <ShareShopModal
+                isOpen={shareModalOpen}
+                onClose={() => setShareModalOpen(false)}
+                business={business}
+            />
         </div>
     );
 }

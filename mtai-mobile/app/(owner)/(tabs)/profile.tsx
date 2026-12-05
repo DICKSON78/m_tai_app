@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Modal,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -12,6 +15,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../../src/api/client';
 import AlertModal from '../../../src/components/AlertModal';
+import Button from '../../../src/components/Button';
 import Header from '../../../src/components/Header';
 import { useAuthStore } from '../../../src/store/authStore';
 import { usePersonalModeStore } from '../../../src/store/personalModeStore';
@@ -22,6 +26,7 @@ type ExtendedUser = {
   email?: string;
   phone?: string;
   avatar?: string;
+  current_business_id?: number;
   business_name?: string;
   business?: { name?: string } | null;
 };
@@ -90,6 +95,9 @@ export default function OwnerProfileScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareNote, setShareNote] = useState('');
+  const [shareWarning, setShareWarning] = useState<string | null>(null);
 
   const extendedUser = user as ExtendedUser | null;
 
@@ -144,6 +152,39 @@ export default function OwnerProfileScreen() {
     extendedUser?.business_name ??
     extendedUser?.business?.name ??
     '';
+  const businessId =
+    pickNumber(profileData ?? {}, ['id']) || extendedUser?.current_business_id || 0;
+  const businessStatus = pickString(profileData ?? {}, ['status']) ?? 'active';
+  const isPublished = profileData ? Boolean(profileData.is_published ?? true) : true;
+  const shareUrl = businessId > 0 ? `https://www.mtai.co.tz/marketplace/${businessId}` : '';
+
+  const openShareModal = () => {
+    if (!businessId || businessStatus !== 'active' || !isPublished) {
+      setShareWarning(
+        'This shop must be Active and Published before its public social link can be shared.'
+      );
+      return;
+    }
+    setShareNote('');
+    setShareOpen(true);
+  };
+
+  const handleShareShop = async () => {
+    if (!shareUrl) return;
+    const note = shareNote.trim();
+    const message = note
+      ? `${businessName || 'M-TAI Shop'} — ${note}\n${shareUrl}`
+      : `Shop with ${businessName || 'us'} on M-TAI:\n${shareUrl}`;
+    try {
+      await Share.share({
+        title: `${businessName || 'M-TAI Shop'} — M-TAI`,
+        message,
+        url: shareUrl,
+      });
+    } catch {
+      // ignore dismissed share dialog
+    }
+  };
 
   const productsCount = pickNumber(statsData ?? {}, ['total_products', 'products_count']);
   const ordersCount = pickNumber(statsData ?? {}, ['total_orders', 'orders_count']);
@@ -162,6 +203,12 @@ export default function OwnerProfileScreen() {
   ];
 
   const menuItems: MenuItem[] = [
+    {
+      icon: 'share',
+      label: 'Share My Shop',
+      subtitle: 'Copy or share your public shop link',
+      onPress: openShareModal,
+    },
     {
       icon: 'shopping-bag',
       label: 'Personal Shop',
@@ -343,6 +390,69 @@ export default function OwnerProfileScreen() {
         onConfirm={performLogout}
         onCancel={() => setConfirmLogout(false)}
       />
+
+      <AlertModal
+        visible={shareWarning !== null}
+        type="warning"
+        title="Shop Not Public"
+        message={shareWarning ?? ''}
+        confirmText="OK"
+        onConfirm={() => setShareWarning(null)}
+      />
+
+      <Modal
+        visible={shareOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShareOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Share My Shop</Text>
+              <TouchableOpacity
+                onPress={() => setShareOpen(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialIcons name="close" size={22} color={COLORS.gray[600]} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.linkBox}>
+              <Text style={styles.linkLabel}>Public Shop Link</Text>
+              <Text style={styles.linkText} selectable>
+                {shareUrl}
+              </Text>
+            </View>
+
+            <Text style={styles.noteLabel}>Promotional Note (optional)</Text>
+            <TextInput
+              value={shareNote}
+              onChangeText={setShareNote}
+              placeholder="e.g. Fresh stock available today — order on M-TAI!"
+              placeholderTextColor={COLORS.gray[400]}
+              multiline
+              style={styles.noteInput}
+            />
+
+            <View style={styles.modalActions}>
+              <Button
+                title="Close"
+                variant="outline"
+                size="md"
+                onPress={() => setShareOpen(false)}
+                style={styles.modalBtn}
+              />
+              <Button
+                title="Share My Shop"
+                size="md"
+                onPress={handleShareShop}
+                style={styles.modalBtn}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -501,5 +611,70 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     color: COLORS.textLight,
     marginTop: SPACING.lg,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: COLORS.overlay,
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: {
+    fontSize: FONTS.size.lg,
+    fontFamily: FONTS.bold,
+    color: COLORS.text,
+  },
+  linkBox: {
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+  },
+  linkLabel: {
+    fontSize: FONTS.size.xs,
+    fontFamily: FONTS.bold,
+    color: COLORS.textLight,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  linkText: {
+    fontSize: FONTS.size.sm,
+    fontFamily: FONTS.medium,
+    color: COLORS.primaryDark,
+  },
+  noteLabel: {
+    fontSize: FONTS.size.sm,
+    fontFamily: FONTS.semibold,
+    color: COLORS.text,
+  },
+  noteInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    minHeight: 72,
+    textAlignVertical: 'top',
+    fontSize: FONTS.size.md,
+    fontFamily: FONTS.regular,
+    color: COLORS.text,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });

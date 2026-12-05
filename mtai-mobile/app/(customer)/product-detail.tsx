@@ -392,7 +392,16 @@ export default function ProductDetailScreen() {
           ) : null}
 
           {product.business ? (
-            <Card style={styles.businessCard}>
+            <Card
+              style={styles.businessCard}
+              onPress={() =>
+                product.business?.id &&
+                router.push({
+                  pathname: '/shop-detail',
+                  params: { id: String(product.business.id) },
+                })
+              }
+            >
               <View style={styles.businessRow}>
                 <Avatar name={product.business.name} size={44} />
                 <View style={styles.businessInfo}>
@@ -402,8 +411,9 @@ export default function ProductDetailScreen() {
                     </Text>
                     <MaterialIcons name="verified" size={16} color="#1D9BF0" />
                   </View>
-                  <Text style={styles.businessSubtitle}>Verified Business · M-TAI</Text>
+                  <Text style={styles.businessSubtitle}>Visit Shop & Create Order · M-TAI</Text>
                 </View>
+                <MaterialIcons name="chevron-right" size={20} color={COLORS.gray[400]} />
               </View>
             </Card>
           ) : null}

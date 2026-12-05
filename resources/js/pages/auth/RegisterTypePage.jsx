@@ -1,9 +1,13 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { sanitizeInternalRedirect } from '../../services/shopShare';
 
 export default function RegisterTypePage() {
     const { t } = useTranslation();
+    const [searchParams] = useSearchParams();
+    const redirectTarget = sanitizeInternalRedirect(searchParams.get('redirect'));
+    const redirectQuery = redirectTarget ? `?redirect=${encodeURIComponent(redirectTarget)}` : '';
     return (
         <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">
             <div className="w-full max-w-2xl">
@@ -42,7 +46,7 @@ export default function RegisterTypePage() {
                     </Link>
 
                     <Link
-                        to="/register/customer"
+                        to={`/register/customer${redirectQuery}`}
                         className="group relative bg-white border border-gray-200 rounded-2xl p-8 hover:border-[#00D4AA] hover:shadow-lg hover:shadow-[#00D4AA]/10 transition-all duration-500"
                     >
                         <div className="relative">
@@ -66,7 +70,7 @@ export default function RegisterTypePage() {
                 <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
                         {t("auth.already_have_account")}{' '}
-                        <Link to="/login" className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">
+                        <Link to={`/login${redirectQuery}`} className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">
                             {t("common.login")}
                         </Link>
                     </p>

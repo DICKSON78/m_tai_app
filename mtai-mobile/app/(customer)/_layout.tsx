@@ -10,7 +10,7 @@ const TAB_COLOR_INACTIVE = '#9CA3AF';
 const TAB_BAR_HEIGHT = 62;
 
 const ACTIVE_MAP: Record<string, string[]> = {
-  '/': ['/', '/product-detail', '/wishlist'],
+  '/': ['/', '/product-detail', '/wishlist', '/shops', '/shop-detail'],
   '/orders': ['/orders', '/order-detail', '/deliveries', '/delivery-detail'],
   '/cart': ['/cart', '/checkout'],
   '/profile': [
@@ -148,6 +148,8 @@ export default function CustomerLayout() {
       <Tabs.Screen name="wishlist" options={{ title: 'Wishlist', href: null }} />
       <Tabs.Screen name="order-detail" options={{ title: 'Order Detail', href: null }} />
       <Tabs.Screen name="product-detail" options={{ title: 'Product Detail', href: null }} />
+      <Tabs.Screen name="shops" options={{ title: 'Shops', href: null }} />
+      <Tabs.Screen name="shop-detail" options={{ title: 'Shop Detail', href: null }} />
       <Tabs.Screen name="checkout" options={{ title: 'Checkout', href: null }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', href: null }} />
       <Tabs.Screen name="edit-profile" options={{ title: 'Edit Profile', href: null }} />

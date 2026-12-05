@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
+import { sanitizeInternalRedirect } from '../../services/shopShare';
 
 export default function LoginPage() {
+    const [searchParams] = useSearchParams();
+    const redirectTarget = sanitizeInternalRedirect(searchParams.get('redirect'));
     const [credentials, setCredentials] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -14,6 +17,18 @@ export default function LoginPage() {
     const { login, loginWithGoogle } = useAuth();
     const { t } = useTranslation();
 
+    const redirectByRole = (role) => {
+        if (redirectTarget) {
+            window.location.href = redirectTarget;
+            return;
+        }
+        if (role === 'admin') window.location.href = '/admin/dashboard';
+        else if (role === 'business_owner') window.location.href = '/owner/dashboard';
+        else if (role === 'employee') window.location.href = '/employee/dashboard';
+        else if (role === 'transporter') window.location.href = '/transporter/dashboard';
+        else window.location.href = '/customer/dashboard';
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -21,12 +36,7 @@ export default function LoginPage() {
 
         try {
             const userData = await login(credentials, password);
-            const role = userData.role;
-            if (role === 'admin') window.location.href = '/admin/dashboard';
-            else if (role === 'business_owner') window.location.href = '/owner/dashboard';
-            else if (role === 'employee') window.location.href = '/employee/dashboard';
-            else if (role === 'transporter') window.location.href = '/transporter/dashboard';
-            else window.location.href = '/customer/dashboard';
+            redirectByRole(userData.role);
         } catch (err) { console.error('Login failed:', err);
             const msg = err.response?.data?.message
                 || err.response?.data?.errors?.login?.[0]
@@ -35,14 +45,6 @@ export default function LoginPage() {
         } finally {
             setLoading(false);
         }
-    };
-
-    const redirectByRole = (role) => {
-        if (role === 'admin') window.location.href = '/admin/dashboard';
-        else if (role === 'business_owner') window.location.href = '/owner/dashboard';
-        else if (role === 'employee') window.location.href = '/employee/dashboard';
-        else if (role === 'transporter') window.location.href = '/transporter/dashboard';
-        else window.location.href = '/customer/dashboard';
     };
 
     const handleGoogleLogin = async () => {
@@ -172,7 +174,10 @@ export default function LoginPage() {
                 <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
                         {t("auth.dont_have_account")}{' '}
-                        <Link to="/register" className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">
+                        <Link
+                            to={redirectTarget ? `/register?redirect=${encodeURIComponent(redirectTarget)}` : '/register'}
+                            className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors"
+                        >
                             {t("auth.sign_up")}
                         </Link>
                     </p>

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import LocationFields from '../../components/casfeta/LocationFields';
 import StreetField from '../../components/casfeta/StreetField';
+import { sanitizeInternalRedirect } from '../../services/shopShare';
 
 const COUNTRIES = [
     { code: 'TZ', name: 'Tanzania', dial: '+255' },
@@ -13,6 +14,8 @@ const COUNTRIES = [
 ];
 
 export default function RegisterCustomerPage() {
+    const [searchParams] = useSearchParams();
+    const redirectTarget = sanitizeInternalRedirect(searchParams.get('redirect'));
     const [step, setStep] = useState(1);
     const [stepDir, setStepDir] = useState('left');
     const [userType, setUserType] = useState('');
@@ -84,11 +87,11 @@ export default function RegisterCustomerPage() {
             }, 'customer');
 
             if (result && result.id) {
-                window.location.href = '/';
+                window.location.href = redirectTarget || '/';
             } else if (result && result.message) {
                 setError(result.message);
             } else {
-                window.location.href = '/';
+                window.location.href = redirectTarget || '/';
             }
         } catch (err) { console.error('Registration failed:', err);
             const msg = err?.response?.data?.message || err?.response?.data?.errors?.name?.[0] || t('auth.registration_failed');
@@ -326,7 +329,12 @@ export default function RegisterCustomerPage() {
                 <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
                         Already have an account?{' '}
-                        <Link to="/login" className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">Sign In</Link>
+                        <Link
+                            to={redirectTarget ? `/login?redirect=${encodeURIComponent(redirectTarget)}` : '/login'}
+                            className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors"
+                        >
+                            Sign In
+                        </Link>
                     </p>
                 </div>
             </div>

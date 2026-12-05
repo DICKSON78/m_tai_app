@@ -102,6 +102,16 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 | P3C-06 | Du4Me, Guest Device, OTP approval, purchasing-list upload, tablet isolation and subscription lifecycle remain out of scope. | Do not infer or implement those policies in this UI slice. |
 | P3C-07 | Personal wishlist API surface must match the personal-mode client remap. | Add `/api/personal/wishlist` add/check/remove routes reusing the existing ownership-scoped `WishlistController`; no new wishlist policy. |
 
+## Confirmed Phase 4A implementation decisions
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| P4A-01 | Shared shop links carry public-only Open Graph metadata. | `/marketplace/{businessId}` injects active, published shop name, category/location and logo URL into `app.blade.php`; suspended/unpublished/missing shops render neutral unavailable metadata. |
+| P4A-02 | Owners share shops from existing web and mobile screens without redesign. | Web (`BusinessDetailPage`, `BusinessListPage`) and mobile (`(owner)/(tabs)/profile`) provide `Share My Shop` for active, published shops using `/marketplace/{id}`. |
+| P4A-03 | Post-auth redirect from social shop `BUY` preserves destination safely. | `LoginPage`, `RegisterTypePage` and `RegisterCustomerPage` accept internal-only `?redirect=` targets validated against open redirects. |
+| P4A-04 | Store-scoped Create Order UI is available in both web and mobile shop views. | Web (`ShopDetailPage`) and mobile (`(customer)/shop-detail`) offer `Browse & Add to Cart` and `Create Order` using store-only catalog search (`include_out_of_stock=1`), grey unit price text, `Not listed in this store`, `Preview Order` and `Submit Without Preview` posting to `/api/shops/{business}/orders` (or `/api/personal/shops/{business}/orders`). |
+| P4A-05 | Deferred Social Shop items remain untouched. | Official Play Store / App Store listing URLs, Facebook/X/Apple OAuth app credentials, deferred deep-linking providers and analytics dashboards remain gated on owner confirmation. |
+
 ## Source conflicts, gaps and unclear items
 
 | ID | Finding | Treatment |

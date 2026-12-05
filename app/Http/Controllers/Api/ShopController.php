@@ -55,23 +55,38 @@ class ShopController extends Controller
         $products = $business->products()
             ->where('is_published', true)
             ->where('is_draft', false)
-            ->where('quantity', '>', 0)
-            ->with('category');
+            ->when(! $request->boolean('include_out_of_stock'), function ($q) {
+                $q->where('quantity', '>', 0);
+            })
+            ->with(['category', 'images']);
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $products->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
                   ->orWhere('description', 'like', "%{$request->search}%");
             });
         }
 
-        if ($request->has('category_id')) {
+        if ($request->filled('category_id')) {
             $products->where('category_id', $request->category_id);
+        } elseif ($request->filled('category')) {
+            $cat = $request->category;
+            $products->whereHas('category', function ($q) use ($cat) {
+                $q->where('id', $cat)->orWhere('slug', $cat);
+            });
         }
 
-        $products = $products->orderBy('name')->paginate(20);
+        $categories = $business->categories()
+            ->select('id', 'name', 'slug')
+            ->orderBy('name')
+            ->get();
 
-        return PublicProductResource::collection($products);
+        $perPage = min(50, max(1, (int) $request->integer('per_page', 20)));
+        $products = $products->orderBy('name')->paginate($perPage);
+
+        return PublicProductResource::collection($products)->additional([
+            'categories' => $categories,
+        ]);
     }
 
     /**

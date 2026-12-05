@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>M-TAI - Smart Business Platform</title>
+    <title>{{ $og['title'] ?? 'M-TAI - Smart Business Platform' }}</title>
 
     <!-- Poppins Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,17 +18,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="M-TAI">
     <meta name="application-name" content="M-TAI">
-    <meta name="description" content="Buy, sell, and manage your business from your phone. Shop from local businesses, track orders, and pay with M-Pesa.">
+    <meta name="description" content="{{ $og['description'] ?? 'Buy, sell, and manage your business from your phone. Shop from local businesses, track orders, and pay with M-Pesa.' }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="msapplication-TileColor" content="#00D4AA">
     <meta name="msapplication-tap-highlight" content="no">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="M-TAI - Smart Business Platform">
-    <meta property="og:description" content="Buy, sell, and manage your business from your phone.">
-    <meta property="og:image" content="/icons/icon-192x192.png?v=2">
+    <meta property="og:title" content="{{ $og['title'] ?? 'M-TAI - Smart Business Platform' }}">
+    <meta property="og:description" content="{{ $og['description'] ?? 'Buy, sell, and manage your business from your phone.' }}">
+    <meta property="og:image" content="{{ $og['image'] ?? '/icons/icon-192x192.png?v=2' }}">
+    @if(!empty($og['url']))
+    <meta property="og:url" content="{{ $og['url'] }}">
+    @endif
     <meta property="og:site_name" content="M-TAI">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $og['title'] ?? 'M-TAI - Smart Business Platform' }}">
+    <meta name="twitter:description" content="{{ $og['description'] ?? 'Buy, sell, and manage your business from your phone.' }}">
+    <meta name="twitter:image" content="{{ $og['image'] ?? '/icons/icon-192x192.png?v=2' }}">
 
     <!-- Apple Touch Icons -->
     <link rel="apple-touch-icon" href="/icons/icon-152x152.png?v=2">

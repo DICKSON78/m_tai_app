@@ -142,4 +142,77 @@ class PublicMarketplaceApiTest extends TestCase
         $this->assertContains($visible->business_name, $names);
         $this->assertNotContains($hidden->business_name, $names);
     }
+
+    public function test_shared_marketplace_route_renders_public_open_graph_metadata(): void
+    {
+        $visible = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+            'business_name' => 'Kilimanjaro Wholesale',
+            'business_category' => 'Wholesale',
+            'district' => 'Ilala',
+            'region' => 'Dar es Salaam',
+            'payment_code' => 'TOP-SECRET-CODE',
+        ]);
+
+        $suspended = Business::factory()->create([
+            'status' => 'suspended',
+            'is_published' => true,
+            'business_name' => 'Secret Suspended Shop',
+        ]);
+
+        $this->get('/marketplace/'.$visible->id)
+            ->assertOk()
+            ->assertSee('Kilimanjaro Wholesale — M-TAI', false)
+            ->assertSee('Wholesale · Ilala · Dar es Salaam', false)
+            ->assertDontSee('TOP-SECRET-CODE');
+
+        $this->get('/marketplace/'.$suspended->id)
+            ->assertOk()
+            ->assertSee('Shop Unavailable — M-TAI', false)
+            ->assertDontSee('Secret Suspended Shop');
+    }
+
+    public function test_store_products_include_out_of_stock_only_when_requested_for_create_order(): void
+    {
+        $shop = Business::factory()->create([
+            'status' => 'active',
+            'is_published' => true,
+        ]);
+
+        $inStock = Product::factory()->create([
+            'business_id' => $shop->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 10,
+            'name' => 'Rice 5kg',
+        ]);
+        $zeroStock = Product::factory()->create([
+            'business_id' => $shop->id,
+            'is_published' => true,
+            'is_draft' => false,
+            'quantity' => 0,
+            'name' => 'Sugar 2kg',
+        ]);
+        $draft = Product::factory()->create([
+            'business_id' => $shop->id,
+            'is_published' => true,
+            'is_draft' => true,
+            'quantity' => 5,
+            'name' => 'Hidden Draft',
+        ]);
+
+        $defaultIds = collect($this->getJson("/api/public/shops/{$shop->id}/products")->assertOk()->json('data'))
+            ->pluck('id')->all();
+        $this->assertContains($inStock->id, $defaultIds);
+        $this->assertNotContains($zeroStock->id, $defaultIds);
+        $this->assertNotContains($draft->id, $defaultIds);
+
+        $createOrderRes = $this->getJson("/api/public/shops/{$shop->id}/products?include_out_of_stock=1&search=Sugar")
+            ->assertOk();
+        $createOrderIds = collect($createOrderRes->json('data'))->pluck('id')->all();
+        $this->assertContains($zeroStock->id, $createOrderIds);
+        $this->assertNotContains($draft->id, $createOrderIds);
+        $createOrderRes->assertJsonStructure(['data', 'categories']);
+    }
 }

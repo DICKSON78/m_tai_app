@@ -13,15 +13,36 @@ export interface Product {
   id: number;
   name: string;
   description?: string;
+  unit?: string;
   price: number;
+  selling_price?: number;
   compare_at_price?: number;
   sku?: string;
   barcode?: string;
   quantity: number;
+  in_stock?: boolean;
   images?: { id: number; url: string }[];
+  image_url?: string | null;
   category?: { id: number; name: string };
-  business?: { id: number; name: string };
+  business?: { id: number; name: string; business_name?: string; code?: string };
   is_active: boolean;
+}
+
+export interface Shop {
+  id: number;
+  business_name: string;
+  name?: string;
+  business_code?: string;
+  code?: string;
+  business_type?: string;
+  business_category?: string;
+  region?: string;
+  district?: string;
+  ward?: string;
+  logo?: string | null;
+  logo_url?: string | null;
+  products_count?: number;
+  products?: Product[];
 }
 
 export interface Order {

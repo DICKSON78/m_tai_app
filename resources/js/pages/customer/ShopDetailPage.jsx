@@ -4,7 +4,8 @@ import api from '../../services/api';
 import { personalBase } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
-import { Store } from 'lucide-react';
+import StoreCreateOrderPanel from '../../components/StoreCreateOrderPanel';
+import { Store, ShoppingBag, ClipboardList } from 'lucide-react';
 
 export default function ShopDetailPage() {
     const { id } = useParams();
@@ -12,6 +13,7 @@ export default function ShopDetailPage() {
     const base = personalBase();
 
     const [shop, setShop] = useState(null);
+    const [activeMode, setActiveMode] = useState('browse'); // 'browse' | 'create_order'
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -194,6 +196,44 @@ export default function ShopDetailPage() {
                 </div>
             </div>
 
+            <div className="flex items-center space-x-2 bg-white rounded-xl border border-gray-200 shadow-sm p-1.5 mb-6">
+                <button
+                    type="button"
+                    onClick={() => setActiveMode('browse')}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                        activeMode === 'browse'
+                            ? 'bg-[#00D4AA] text-white shadow-md'
+                            : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                >
+                    <ShoppingBag size={16} /> Browse & Add to Cart
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveMode('create_order')}
+                    className={`flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                        activeMode === 'create_order'
+                            ? 'bg-[#00D4AA] text-white shadow-md'
+                            : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                >
+                    <ClipboardList size={16} /> Create Order
+                </button>
+            </div>
+
+            {activeMode === 'create_order' ? (
+                <div className="pb-6">
+                    <StoreCreateOrderPanel
+                        shop={shop}
+                        onOrderCreated={(order) => {
+                            if (order?.id) {
+                                setToast('Order submitted to store');
+                                setTimeout(() => navigate(`${base}/orders/${order.id}`), 900);
+                            }
+                        }}
+                    />
+                </div>
+            ) : (
             <div className="pb-6">
                 <div className="flex flex-col lg:flex-row gap-8">
                     <div className="lg:w-64 shrink-0">
@@ -318,13 +358,15 @@ export default function ShopDetailPage() {
                                                             </button>
                                                         </div>
                                                         <span className="text-xs text-gray-500">
-                                                            {product.quantity > 0 ? `${product.quantity} available` : 'Out of Stock'}
+                                                            {(product.in_stock ?? (Number(product.quantity) > 0))
+                                                                ? (typeof product.quantity === 'number' ? `${product.quantity} available` : 'In Stock')
+                                                                : 'Out of Stock'}
                                                         </span>
                                                     </div>
 
                                                     <button
                                                         onClick={() => handleAddToCart(product)}
-                                                        disabled={isAdding || product.quantity <= 0}
+                                                        disabled={isAdding || !(product.in_stock ?? (Number(product.quantity) > 0))}
                                                         className="w-full btn-primary justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                                                     >
                                                         {isAdding ? (
@@ -354,6 +396,7 @@ export default function ShopDetailPage() {
                     </div>
                 </div>
             </div>
+            )}
         </div>
     );
 }
