@@ -38,6 +38,12 @@ class SupplierPriceListController extends Controller
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
 
+        $supplierExists = \App\Models\Supplier::where('business_id', $businessId)->where('id', $validated['supplier_id'])->exists();
+        $productExists = \App\Models\Product::where('business_id', $businessId)->where('id', $validated['product_id'])->exists();
+        if (!$supplierExists || !$productExists) {
+            return response()->json(['message' => 'Supplier or product not found for this business'], 422);
+        }
+
         $exists = SupplierPriceList::where('business_id', $businessId)
             ->where('supplier_id', $validated['supplier_id'])
             ->where('product_id', $validated['product_id'])

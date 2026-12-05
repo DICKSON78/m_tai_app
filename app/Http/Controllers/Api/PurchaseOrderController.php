@@ -57,6 +57,19 @@ class PurchaseOrderController extends Controller
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
 
+        $supplier = \App\Models\Supplier::where('business_id', $businessId)->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json(['message' => 'Supplier not found for this business'], 422);
+        }
+
+        $productIds = collect($validated['items'])->pluck('product_id')->unique()->values();
+        $validProductCount = \App\Models\Product::where('business_id', $businessId)
+            ->whereIn('id', $productIds)
+            ->count();
+        if ($validProductCount !== $productIds->count()) {
+            return response()->json(['message' => 'One or more products do not belong to this business'], 422);
+        }
+
         $order = DB::transaction(function () use ($validated, $businessId, $request) {
             $po = PurchaseOrder::create([
                 'business_id' => $businessId,
@@ -151,6 +164,13 @@ class PurchaseOrderController extends Controller
             'notes' => 'nullable|string',
             'terms_conditions' => 'nullable|string',
         ]);
+
+        if (!empty($validated['supplier_id'])) {
+            $supplier = \App\Models\Supplier::where('business_id', $businessId)->find($validated['supplier_id']);
+            if (!$supplier) {
+                return response()->json(['message' => 'Supplier not found for this business'], 422);
+            }
+        }
 
         $purchaseOrder->update($validated);
         return response()->json($purchaseOrder->load('items.product', 'supplier'));

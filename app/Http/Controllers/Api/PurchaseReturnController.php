@@ -49,6 +49,26 @@ class PurchaseReturnController extends Controller
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
 
+        $supplier = \App\Models\Supplier::where('business_id', $businessId)->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json(['message' => 'Supplier not found for this business'], 422);
+        }
+
+        if (!empty($validated['purchase_order_id'])) {
+            $po = PurchaseOrder::where('business_id', $businessId)
+                ->where('supplier_id', $supplier->id)
+                ->find($validated['purchase_order_id']);
+            if (!$po) {
+                return response()->json(['message' => 'Purchase order not found for this business/supplier'], 422);
+            }
+        }
+
+        $productIds = collect($validated['items'])->pluck('product_id')->unique()->values();
+        $validProductCount = Product::where('business_id', $businessId)->whereIn('id', $productIds)->count();
+        if ($validProductCount !== $productIds->count()) {
+            return response()->json(['message' => 'One or more products do not belong to this business'], 422);
+        }
+
         $return = DB::transaction(function () use ($validated, $businessId, $request) {
             $totalAmount = collect($validated['items'])->sum(fn ($item) => $item['quantity'] * $item['unit_price']);
 

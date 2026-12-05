@@ -69,12 +69,34 @@ class PurchaseReceptionController extends Controller
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
-        $po = PurchaseOrder::findOrFail($validated['purchase_order_id']);
-        if ($po->business_id !== $businessId) {
-            abort(403);
+        $po = PurchaseOrder::where('business_id', $businessId)->find($validated['purchase_order_id']);
+        if (!$po) {
+            return response()->json(['message' => 'Purchase order not found for this business'], 422);
         }
 
-        $reception = DB::transaction(function () use ($validated, $businessId, $po, $request) {
+        $poItemIds = collect($validated['items'])->pluck('purchase_order_item_id')->unique()->values();
+        $poItems = PurchaseOrderItem::where('purchase_order_id', $po->id)
+            ->whereIn('id', $poItemIds)
+            ->get()
+            ->keyBy('id');
+        if ($poItems->count() !== $poItemIds->count()) {
+            return response()->json(['message' => 'One or more purchase order items do not belong to this purchase order'], 422);
+        }
+
+        $productIds = collect($validated['items'])->pluck('product_id')->unique()->values();
+        $validProductCount = Product::where('business_id', $businessId)->whereIn('id', $productIds)->count();
+        if ($validProductCount !== $productIds->count()) {
+            return response()->json(['message' => 'One or more products do not belong to this business'], 422);
+        }
+
+        foreach ($validated['items'] as $item) {
+            $poItem = $poItems->get($item['purchase_order_item_id']);
+            if ((int) $poItem->product_id !== (int) $item['product_id']) {
+                return response()->json(['message' => 'Product does not match purchase order item'], 422);
+            }
+        }
+
+        $reception = DB::transaction(function () use ($validated, $businessId, $po, $request, $poItems) {
             $grn = PurchaseReception::create([
                 'business_id' => $businessId,
                 'purchase_order_id' => $validated['purchase_order_id'],
@@ -95,11 +117,13 @@ class PurchaseReceptionController extends Controller
                     $rejected > 0 ? 'partial' : 'passed'
                 );
 
+                $poItem = $poItems->get($item['purchase_order_item_id']);
+
                 $grn->items()->create([
                     'business_id' => $businessId,
                     'purchase_order_item_id' => $item['purchase_order_item_id'],
                     'product_id' => $item['product_id'],
-                    'ordered_quantity' => PurchaseOrderItem::find($item['purchase_order_item_id'])->quantity,
+                    'ordered_quantity' => $poItem->quantity,
                     'received_quantity' => $item['received_quantity'],
                     'accepted_quantity' => $item['accepted_quantity'],
                     'rejected_quantity' => $rejected,
@@ -111,12 +135,13 @@ class PurchaseReceptionController extends Controller
                 ]);
 
                 // Update PO item received quantity
-                $poItem = PurchaseOrderItem::find($item['purchase_order_item_id']);
                 $poItem->increment('received_quantity', $item['received_quantity']);
 
                 // Update product stock
-                $product = Product::find($item['product_id']);
-                $product->increment('quantity', $item['accepted_quantity']);
+                $product = Product::where('business_id', $businessId)->find($item['product_id']);
+                if ($product) {
+                    $product->increment('quantity', $item['accepted_quantity']);
+                }
 
                 // Create batch if provided
                 $batchId = null;

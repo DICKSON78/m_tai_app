@@ -49,6 +49,20 @@ class SupplierInvoiceController extends Controller
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
 
+        $supplier = Supplier::where('business_id', $businessId)->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json(['message' => 'Supplier not found for this business'], 422);
+        }
+
+        if (!empty($validated['purchase_order_id'])) {
+            $po = \App\Models\PurchaseOrder::where('business_id', $businessId)
+                ->where('supplier_id', $supplier->id)
+                ->find($validated['purchase_order_id']);
+            if (!$po) {
+                return response()->json(['message' => 'Purchase order not found for this business/supplier'], 422);
+            }
+        }
+
         $validated['due_date'] = $validated['due_date'] ?? $validated['invoice_date'];
         $validated['business_id'] = $businessId;
         $validated['invoice_number'] = $this->generateInvoiceNumber($businessId);
@@ -57,7 +71,6 @@ class SupplierInvoiceController extends Controller
         $invoice = SupplierInvoice::create($validated);
 
         // Update supplier outstanding balance
-        $supplier = Supplier::find($validated['supplier_id']);
         $supplier->increment('outstanding_balance', $validated['total']);
 
         return response()->json($invoice->load('supplier'), 201);
