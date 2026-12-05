@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -96,6 +98,18 @@ function statusMeta(status: string): { label: string; color: string } {
   };
 }
 
+function ButtonWrap({ label, onPress, disabled, outline }: { label: string; onPress: () => void; disabled?: boolean; outline?: boolean }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      style={{ backgroundColor: outline ? 'transparent' : COLORS.primary, borderWidth: 1, borderColor: COLORS.primary, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center', opacity: disabled ? 0.6 : 1 }}
+    >
+      <Text style={{ color: outline ? COLORS.primary : '#fff', fontFamily: FONTS.bold, fontSize: FONTS.size.sm }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
   if (value == null || value === '') return null;
   return (
@@ -114,6 +128,12 @@ export default function DeliveryDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmCode, setConfirmCode] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [incidentType, setIncidentType] = useState('damage');
+  const [incidentDescription, setIncidentDescription] = useState('');
+  const [submittingIncident, setSubmittingIncident] = useState(false);
 
   const fetchDelivery = useCallback(async () => {
     if (!Number.isFinite(deliveryId)) {
@@ -143,6 +163,47 @@ export default function DeliveryDetailScreen() {
     await fetchDelivery();
     setRefreshing(false);
   }, [fetchDelivery]);
+
+  const handleConfirmCompletion = useCallback(async () => {
+    if (!delivery || confirming) return;
+    if (!confirmCode.trim()) {
+      Alert.alert('Completion code required', 'Enter the code from the transporter/receiver handover.');
+      return;
+    }
+    setConfirming(true);
+    try {
+      await api.post(`/deliveries/${delivery.id}/confirm-completion`, { completion_code: confirmCode.trim() });
+      setConfirmCode('');
+      await fetchDelivery();
+      Alert.alert('Delivery confirmed', 'Thank you. Delivery has been marked as completed.');
+    } catch (error: any) {
+      Alert.alert('Could not confirm', error?.response?.data?.message || 'Please check the code and try again.');
+    } finally {
+      setConfirming(false);
+    }
+  }, [delivery, confirming, confirmCode, fetchDelivery]);
+
+  const handleSubmitIncident = useCallback(async () => {
+    if (!delivery || submittingIncident) return;
+    if (!incidentDescription.trim()) {
+      Alert.alert('Missing details', 'Please describe the incident.');
+      return;
+    }
+    setSubmittingIncident(true);
+    try {
+      await api.post(`/deliveries/${delivery.id}/incidents`, {
+        incident_type: incidentType,
+        description: incidentDescription.trim(),
+      });
+      setIncidentDescription('');
+      setShowIncidentForm(false);
+      Alert.alert('Incident reported', 'The incident was recorded. No automatic action was taken.');
+    } catch (error: any) {
+      Alert.alert('Could not report incident', error?.response?.data?.message || 'Please try again.');
+    } finally {
+      setSubmittingIncident(false);
+    }
+  }, [delivery, submittingIncident, incidentType, incidentDescription]);
 
   if (loading && !delivery) {
     return <LoadingScreen />;
@@ -308,6 +369,59 @@ export default function DeliveryDetailScreen() {
             </View>
           </Card>
         ) : null}
+
+        {normalizedStatus !== 'cancelled' ? (
+          <Card style={styles.section}>
+            <Text style={styles.sectionTitle}>Confirm Delivery / Incident</Text>
+            {delivery.status === 'delivered' ? (
+              <Text style={styles.confirmedText}>Delivery completed.</Text>
+            ) : (
+              <>
+                <Text style={styles.helperText}>When you receive goods, enter the one-time completion code from the transporter.</Text>
+                <View style={styles.inputLike}>
+                  <TextInput
+                    value={confirmCode}
+                    onChangeText={setConfirmCode}
+                    placeholder="Enter completion code"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={styles.textInput}
+                    keyboardType="number-pad"
+                  />
+                </View>
+                <View style={{ marginTop: SPACING.sm }}>
+                  <ButtonWrap label={confirming ? 'Confirming...' : 'Confirm Completion'} onPress={handleConfirmCompletion} disabled={confirming} />
+                </View>
+              </>
+            )}
+            <View style={{ marginTop: SPACING.md }}>
+              <ButtonWrap label={showIncidentForm ? 'Cancel Incident Report' : 'Report Incident'} onPress={() => setShowIncidentForm((v) => !v)} outline />
+            </View>
+            {showIncidentForm ? (
+              <View style={{ marginTop: SPACING.md, gap: SPACING.sm }}>
+                <Text style={styles.infoLabel}>Incident type</Text>
+                <View style={styles.incidentTypeRow}>
+                  {['damage', 'delay', 'missing_item', 'other'].map((t) => (
+                    <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.typeChipActive]} onPress={() => setIncidentType(t)}>
+                      <Text style={[styles.typeChipText, incidentType === t && styles.typeChipTextActive]}>{t.replace('_', ' ')}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={styles.inputLike}>
+                  <TextInput
+                    value={incidentDescription}
+                    onChangeText={setIncidentDescription}
+                    placeholder="Describe incident (manual record, no automatic action)"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={[styles.textInput, { minHeight: 60 }]}
+                    multiline
+                  />
+                </View>
+                <ButtonWrap label={submittingIncident ? 'Submitting...' : 'Submit Incident Report'} onPress={handleSubmitIncident} disabled={submittingIncident} />
+                <Text style={styles.helperText}>Manual record only. No auto-fault, no auto-deduction.</Text>
+              </View>
+            ) : null}
+          </Card>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -400,6 +514,15 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     fontFamily: FONTS.bold,
   },
+  helperText: { fontSize: FONTS.size.sm, color: COLORS.textLight, marginBottom: SPACING.sm },
+  confirmedText: { fontSize: FONTS.size.sm, color: COLORS.success, fontFamily: FONTS.semibold },
+  inputLike: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.sm, paddingVertical: 6, backgroundColor: '#fff' },
+  textInput: { fontSize: FONTS.size.sm, color: COLORS.text, minHeight: 36 },
+  incidentTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  typeChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: COLORS.gray[100] },
+  typeChipActive: { backgroundColor: COLORS.primary },
+  typeChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium, textTransform: 'capitalize' },
+  typeChipTextActive: { color: '#fff' },
   mapPreview: {
     alignItems: 'center',
     backgroundColor: COLORS.gray[50],

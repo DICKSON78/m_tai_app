@@ -85,6 +85,24 @@ export interface DeliveryCustomer {
   user_id?: number;
 }
 
+export interface DeliveryIncident {
+  id: number;
+  delivery_id: number;
+  reported_by?: number | null;
+  reporter_role?: string | null;
+  incident_type: string;
+  status: 'reported' | 'reviewing' | 'resolved' | 'disputed' | string;
+  vehicle_condition_percent?: number | null;
+  cargo_condition_percent?: number | null;
+  description?: string | null;
+  location?: string | null;
+  police_reference?: string | null;
+  insurer_reference?: string | null;
+  evidence_photos?: string[] | null;
+  resolution_notes?: string | null;
+  created_at?: string;
+}
+
 export interface Delivery {
   id: number;
   business_id?: number;
@@ -117,6 +135,10 @@ export interface Delivery {
   rejected_reason?: string | null;
   counter_price?: number | string | null;
   counter_status?: string | null;
+  completion_code?: string | null;
+  completion_code_expires_at?: string | null;
+  completion_code_used_at?: string | null;
+  completion_confirmed_by?: number | null;
 
   status: DeliveryStatus | string;
   created_at?: string;

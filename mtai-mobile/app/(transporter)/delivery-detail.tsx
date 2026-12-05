@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -145,6 +146,13 @@ export default function DeliveryDetailScreen() {
   const [accepting, setAccepting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [issuingCode, setIssuingCode] = useState(false);
+  const [issuedCode, setIssuedCode] = useState<string | null>(null);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [incidentType, setIncidentType] = useState('damage');
+  const [incidentDescription, setIncidentDescription] = useState('');
+  const [incidentLocation, setIncidentLocation] = useState('');
+  const [submittingIncident, setSubmittingIncident] = useState(false);
 
   const fetchDelivery = useCallback(async () => {
     if (!Number.isFinite(deliveryId)) {
@@ -240,6 +248,51 @@ export default function DeliveryDetailScreen() {
       ]
     );
   }, [delivery, rejecting, fetchDelivery]);
+
+  const handleIssueCompletionCode = useCallback(async () => {
+    if (!delivery || issuingCode) return;
+    setIssuingCode(true);
+    try {
+      const res = await api.post(`/deliveries/${delivery.id}/completion-code`);
+      const code = res.data?.completion_code ?? null;
+      setIssuedCode(code);
+      await fetchDelivery();
+      Alert.alert(
+        'Completion code issued',
+        code
+          ? `Share this code with the receiver to confirm delivery: ${code}. It expires in 24 hours.`
+          : 'Completion code issued.'
+      );
+    } catch (error) {
+      Alert.alert('Could not issue code', extractErrorMessage(error, 'Please try again.'));
+    } finally {
+      setIssuingCode(false);
+    }
+  }, [delivery, issuingCode, fetchDelivery]);
+
+  const handleSubmitIncident = useCallback(async () => {
+    if (!delivery || submittingIncident) return;
+    if (!incidentDescription.trim()) {
+      Alert.alert('Missing details', 'Please describe the incident.');
+      return;
+    }
+    setSubmittingIncident(true);
+    try {
+      await api.post(`/deliveries/${delivery.id}/incidents`, {
+        incident_type: incidentType,
+        description: incidentDescription.trim(),
+        location: incidentLocation.trim() || undefined,
+      });
+      setIncidentDescription('');
+      setIncidentLocation('');
+      setShowIncidentForm(false);
+      Alert.alert('Incident reported', 'The incident was recorded. No automatic action was taken.');
+    } catch (error) {
+      Alert.alert('Could not report incident', extractErrorMessage(error, 'Please try again.'));
+    } finally {
+      setSubmittingIncident(false);
+    }
+  }, [delivery, submittingIncident, incidentType, incidentDescription, incidentLocation]);
 
   const openDirections = useCallback((latitude: number, longitude: number) => {
     const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
@@ -428,6 +481,75 @@ export default function DeliveryDetailScreen() {
                 <Button title="Call" variant="outline" size="sm" onPress={callCustomer} />
               ) : null}
             </View>
+          </Card>
+        ) : null}
+
+        {!isCancelled ? (
+          <Card style={styles.section}>
+            <Text style={styles.sectionTitle}>Completion & Incident</Text>
+            {delivery.completion_code_used_at ? (
+              <Text style={styles.completedNoteText}>Delivery confirmed by receiver.</Text>
+            ) : delivery.completion_code ? (
+              <View style={styles.codeBox}>
+                <Text style={styles.codeLabel}>Completion code (share with receiver)</Text>
+                <Text style={styles.codeValue}>{issuedCode ?? delivery.completion_code}</Text>
+                {delivery.completion_code_expires_at ? (
+                  <Text style={styles.codeHint}>Expires: {formatDateTime(delivery.completion_code_expires_at)}</Text>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={styles.mapPreviewHint}>Issue a one-time code when handing over. Receiver confirms to complete delivery.</Text>
+            )}
+            <View style={{ gap: SPACING.sm, marginTop: SPACING.md }}>
+              {!delivery.completion_code_used_at && (delivery.status === 'accepted' || delivery.status === 'in_transit') ? (
+                <Button
+                  title={delivery.completion_code ? 'Reissue Completion Code' : 'Issue Completion Code'}
+                  variant="outline"
+                  onPress={handleIssueCompletionCode}
+                  loading={issuingCode}
+                />
+              ) : null}
+              <Button
+                title={showIncidentForm ? 'Cancel Incident Report' : 'Report Incident'}
+                variant="outline"
+                onPress={() => setShowIncidentForm((v) => !v)}
+              />
+            </View>
+            {showIncidentForm ? (
+              <View style={{ marginTop: SPACING.md, gap: SPACING.sm }}>
+                <Text style={styles.infoLabel}>Incident type</Text>
+                <View style={styles.incidentTypeRow}>
+                  {['damage', 'delay', 'accident', 'missing_item', 'other'].map((t) => (
+                    <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.typeChipActive]} onPress={() => setIncidentType(t)}>
+                      <Text style={[styles.typeChipText, incidentType === t && styles.typeChipTextActive]}>{t.replace('_', ' ')}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={styles.infoLabel}>What happened?</Text>
+                <View style={styles.inputLike}>
+                  <TextInput
+                    value={incidentDescription}
+                    onChangeText={setIncidentDescription}
+                    placeholder="Describe incident (manual record, no automatic action)"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={styles.textInput}
+                    multiline
+                  />
+                </View>
+                <Text style={styles.infoLabel}>Location (optional)</Text>
+                <View style={styles.inputLike}>
+                  <TextInput
+                    value={incidentLocation}
+                    onChangeText={setIncidentLocation}
+                    placeholder="Location"
+                    placeholderTextColor={COLORS.textMuted}
+                    style={styles.textInput}
+                  />
+                </View>
+                <Button title="Submit Incident Report" onPress={handleSubmitIncident} loading={submittingIncident} />
+                <Text style={styles.codeHint}>Manual record only. No auto-fault, no auto-deduction.</Text>
+              </View>
+            ) : null}
           </Card>
         ) : null}
       </ScrollView>
@@ -737,4 +859,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: SPACING.sm,
   },
+  codeBox: { backgroundColor: COLORS.green[50], borderRadius: RADIUS.md, padding: SPACING.md, marginTop: SPACING.xs },
+  codeLabel: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium },
+  codeValue: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.primaryDark, letterSpacing: 4, marginTop: 4 },
+  codeHint: { fontSize: FONTS.size.xs, color: COLORS.textMuted, marginTop: 4 },
+  incidentTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  typeChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: COLORS.gray[100] },
+  typeChipActive: { backgroundColor: COLORS.primary },
+  typeChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium, textTransform: 'capitalize' },
+  typeChipTextActive: { color: '#fff' },
+  inputLike: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.sm, paddingVertical: 6, backgroundColor: '#fff' },
+  textInput: { fontSize: FONTS.size.sm, color: COLORS.text, minHeight: 36 },
 });
