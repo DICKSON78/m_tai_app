@@ -845,7 +845,7 @@ class OrderController extends Controller
 
         $base = Order::whereIn('business_id', $businessIds);
         if (! empty($validated['business_id'])) {
-            $base = Order::where('business_id', $validated['business_id']);
+            $base->where('business_id', $validated['business_id']);
         }
 
         return response()->json([

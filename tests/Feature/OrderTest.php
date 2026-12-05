@@ -387,4 +387,35 @@ class OrderTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_owner_order_stats_does_not_leak_other_business(): void
+    {
+        Order::create([
+            'business_id' => $this->business->id,
+            'transaction_code' => Order::generateTransactionCode(),
+            'subtotal' => 5000,
+            'total' => 5000,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $otherOwner = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $otherBusiness = Business::factory()->create(['user_id' => $otherOwner->id]);
+
+        Order::create([
+            'business_id' => $otherBusiness->id,
+            'transaction_code' => Order::generateTransactionCode(),
+            'subtotal' => 999999,
+            'total' => 999999,
+            'status' => 'completed',
+            'payment_status' => 'paid',
+        ]);
+
+        $this->actingAs($this->owner)
+            ->getJson('/api/owner/orders/stats?business_id='.$otherBusiness->id)
+            ->assertOk()
+            ->assertJsonPath('total', 0)
+            ->assertJsonPath('completed', 0)
+            ->assertJsonPath('revenue', 0);
+    }
 }
