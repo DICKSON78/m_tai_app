@@ -88,6 +88,12 @@ export default function ProfileScreen() {
       onPress: () => router.push('/deliveries'),
     },
     {
+      icon: 'shopping-bag',
+      label: 'Du4Me',
+      subtitle: 'Ask us to buy for you',
+      onPress: () => router.push('/(customer)/du4me'),
+    },
+    {
       icon: 'settings',
       label: 'Settings',
       subtitle: 'Notifications, support, privacy & more',

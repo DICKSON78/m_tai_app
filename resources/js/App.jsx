@@ -148,6 +148,7 @@ import InvoicePage from './pages/customer/InvoicePage';
 import CustomerDeliveriesPage from './pages/customer/CustomerDeliveriesPage';
 import WishlistPage from './pages/customer/WishlistPage';
 import Du4mePage from './pages/customer/Du4mePage';
+import OwnerDu4meListPage from './pages/owner/Du4meListPage';
 import ReviewFormPage from './pages/customer/ReviewFormPage';
 import NotFoundPage from './pages/NotFoundPage';
 

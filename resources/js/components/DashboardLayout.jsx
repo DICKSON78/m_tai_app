@@ -105,6 +105,7 @@ const navConfig = {
         ]},
         { label: 'Services', items: [
             { to: '/owner/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/owner/du4me', label: 'Du4Me', icon: 'shopping-bag' },
             { to: '/owner/coupons', label: 'Coupons', icon: 'ticket' },
         ]},
         { label: 'Reports', items: [
