@@ -13,12 +13,27 @@ export const ROLE_HOME = {
 
 export type RoleHomePath = (typeof ROLE_HOME)[keyof typeof ROLE_HOME];
 
-export function roleHomePath(role?: User['role'] | null): RoleHomePath {
-    if (role && role in ROLE_HOME) {
-        return ROLE_HOME[role];
+export function roleHomePath(role?: User['role'] | string | null): RoleHomePath {
+    switch (role) {
+        case 'customer':
+            return ROLE_HOME.customer;
+        case 'transporter':
+        case 'delivery':
+        case 'delivery_agent':
+        case 'driver':
+        case 'rider':
+            return ROLE_HOME.transporter;
+        case 'employee':
+        case 'staff':
+            return ROLE_HOME.employee;
+        case 'business_owner':
+        case 'owner':
+            return ROLE_HOME.business_owner;
+        case 'admin':
+            return ROLE_HOME.admin;
+        default:
+            return ROLE_HOME.customer;
     }
-
-    return ROLE_HOME.customer;
 }
 
 interface PersonalModeState {

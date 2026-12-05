@@ -61,21 +61,21 @@ export default function AdminLayout() {
         name="businesses"
         options={{
           title: 'Businesses',
-          tabBarIcon: ({ focused }) => <TabIcon icon="business" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
         name="users"
         options={{
           title: 'Users',
-          tabBarIcon: ({ focused }) => <TabIcon icon="group" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
         name="announcements"
         options={{
           title: 'Announce',
-          tabBarIcon: ({ focused }) => <TabIcon icon="campaign" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -89,7 +89,7 @@ export default function AdminLayout() {
         name="orders"
         options={{
           title: 'Orders',
-          tabBarButton: () => null,
+          href: null,
         }}
       />
     </Tabs>
