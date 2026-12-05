@@ -740,6 +740,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
     Route::put('/deliveries/{delivery}/status', [DeliveryController::class, 'updateStatus']);
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
+    Route::post('/deliveries/{delivery}/completion-code', [DeliveryController::class, 'issueCompletionCode']);
+    Route::post('/deliveries/{delivery}/confirm-completion', [DeliveryController::class, 'confirmCompletion']);
+    Route::post('/deliveries/{delivery}/incidents', [DeliveryController::class, 'reportIncident']);
+    Route::get('/deliveries/{delivery}/incidents', [DeliveryController::class, 'listIncidents']);
 
     // Shop browsing (public to authenticated users)
     Route::get('/shops/search', [ShopController::class, 'searchShops']);

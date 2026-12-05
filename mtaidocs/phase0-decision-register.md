@@ -176,3 +176,23 @@ Status: Phase 0 gate for the four newly supplied specifications. Confirmed decis
 - Do not erase original transport history when creating a second leg.
 - Preserve audit records: reporter/reviewer identity, timestamps, old/new values and reasons.
 - Keep detailed workflow logic in authenticated app screens, not in long public notices.
+
+## Confirmed owner defaults (2026-05-13, user-approved for implementation)
+
+User instruction: "Tumia default hizi" + "social login acha google kwanza peke yake". These defaults unblock implementation; they remain product defaults and can be revised by later owner decision.
+
+| ID | Decision | Implementation rule |
+|---|---|---|
+| D-07 | Social login scope is Google only for now. | Do not expose/enable Facebook/X/Apple login until credentials and owner approval exist. Existing non-Google social buttons/flows must be hidden or disabled safely. |
+| D-08 | Store links use normal HTTPS links; deep links/analytics deferred. | No fake Play/App Store URLs, no fake deep-link provider, no analytics provider integration until selected. Share links remain `https://www.mtai.co.tz/marketplace/{id}` (and existing web paths). |
+| D-09 | Transport selection is customer-visible. | Customer can choose an available/quoted transporter; M-TAI may rank/suggest only. No hidden reassignment. Existing auto-offer backend may remain as fallback suggestion, but UI must not claim customer had no choice when choice is shown. |
+| D-10 | Delivery completion uses one-time completion code/POD confirmation. | Completion requires receiver confirmation. System issues one-time code (OTP-style) at handover context; code expires after 24 hours, single-use, reissue/invalidate by admin/support, invalid after successful use. Optional photo/signature/GPS evidence may be attached. No unpublished active codes. |
+| D-11 | Incidents are manual records, never auto-enforced. | Incident report captures time/location, parties, vehicle/cargo condition percent (25/50/75/100 as reported values), photos, notes, police/insurer references. Statuses: reported/reviewing/resolved/disputed. No auto-fault, no auto-deduction, no auto cargo shifting. |
+| D-12 | Cargo shifting/cost responsibility is manual and evidenced. | Any cargo shift requires explicit recorded approval by responsible party. Fees/cost responsibility are recorded by support/admin after evidence/contract review; no automatic charge. |
+| D-13 | Du4Me closes on receiver confirmation. | Du4Me/requested-purchase flow closes only after customer confirms receipt/acceptance. Before that status remains in-progress. |
+| D-14 | External purchase list upload is attachment-only. | Allow PDF/image/CSV attachment for review; do not auto-import into stock/orders without explicit confirmation. |
+| D-15 | Offline approval uses recorded reference, no silent commit. | Staff may record a system-issued reference/OTP after connectivity returns; no offline silent mutation/approval. |
+| D-16 | Tablet/session isolation requires separate sessions. | Each device/session uses its own login; logout/PIN lock required before another user uses the session. No shared always-on session for sensitive actions. |
+| D-17 | Subscription defaults (TZS, mobile-money reality). | Monthly TZS whole-number plans. Renewal is a fresh approval/payment prompt. Billing anchor = subscription start date. Grace = 7 days after due date, EAT cutoff 23:59:59. Reminders before due, due day, day 2, day 6. After grace business becomes read-only (view/report/history allowed; no new order/sale/stock-changing transaction) until paid. Data retained 90 days after suspension before deletion workflow. |
+| D-18 | Multi-shop subscription default. | Each business/shop has its own subscription by default. Group billing deferred. |
+| D-19 | Create-order defaults. | No hidden pack/unit auto-conversion. Product uses registered selling unit; wholesale/retail handled as explicit price tiers/labels where configured, not silent conversion. Out-of-stock items are not auto-deleted by timer; they remain records and are hidden from public listing when stock is unavailable. Trusted-stock code and Excel bulk upload remain manual/admin-assisted until schema is finalized. |

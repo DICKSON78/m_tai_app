@@ -711,6 +711,12 @@ class DeliveryController extends Controller
             ], 422);
         }
 
+        if ($newStatus === 'delivered' && $delivery->completion_code && !$delivery->completion_code_used_at) {
+            return response()->json([
+                'message' => 'Uwasilishaji unahitaji uthibitisho wa mpokeaji kwa nambari ya kukamilisha (completion code).',
+            ], 422);
+        }
+
         $delivery->update(array_filter([
             'status' => $newStatus,
             'accepted_at' => $newStatus === 'accepted' ? now() : null,
@@ -720,5 +726,133 @@ class DeliveryController extends Controller
             'message' => 'Hali ya usafirishaji imesasishwa.',
             'delivery' => $this->loadRelations($delivery->fresh()),
         ]);
+    }
+
+    public function issueCompletionCode(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        $this->authorizeDeliveryParty($user, $delivery);
+
+        if (in_array($delivery->status, ['cancelled'])) {
+            return response()->json(['message' => 'Usafirishaji huu umefutwa.'], 422);
+        }
+        if ($delivery->status === 'delivered' && $delivery->completion_code_used_at) {
+            return response()->json(['message' => 'Usafirishaji tayari umethibitishwa.'], 422);
+        }
+
+        $code = (string) random_int(100000, 999999);
+        $delivery->update([
+            'completion_code' => $code,
+            'completion_code_expires_at' => now()->addHours(24),
+            'completion_code_used_at' => null,
+            'completion_confirmed_by' => null,
+        ]);
+
+        return response()->json([
+            'message' => 'Nambari ya uthibitisho wa kukamilisha usafirishaji imetolewa.',
+            'delivery_id' => $delivery->id,
+            'completion_code' => $code,
+            'expires_at' => $delivery->fresh()->completion_code_expires_at,
+        ]);
+    }
+
+    public function confirmCompletion(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        $this->authorizeReceiver($user, $delivery);
+
+        $validated = $request->validate([
+            'completion_code' => 'required|string|max:12',
+        ]);
+
+        if (in_array($delivery->status, ['cancelled'])) {
+            return response()->json(['message' => 'Usafirishaji huu umefutwa.'], 422);
+        }
+        if ($delivery->completion_code_used_at) {
+            return response()->json(['message' => 'Nambari hii tayari imetumika.'], 422);
+        }
+        if (!$delivery->completion_code || !$delivery->completion_code_expires_at) {
+            return response()->json(['message' => 'Nambari ya uthibitisho haijapatikana. Tafadhali omba itolewe.'], 422);
+        }
+        if (now()->greaterThan($delivery->completion_code_expires_at)) {
+            return response()->json(['message' => 'Nambari ya uthibitisho imeisha muda wake. Omba nambari mpya.'], 422);
+        }
+        if (!hash_equals((string) $delivery->completion_code, (string) $validated['completion_code'])) {
+            return response()->json(['message' => 'Nambari ya uthibitisho si sahihi.'], 422);
+        }
+
+        $delivery->update([
+            'status' => 'delivered',
+            'completion_code_used_at' => now(),
+            'completion_confirmed_by' => $user->id,
+        ]);
+
+        return response()->json([
+            'message' => 'Uwasilishaji umethibitishwa na kukamilika.',
+            'delivery' => $this->loadRelations($delivery->fresh()),
+        ]);
+    }
+
+    public function reportIncident(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        $this->authorizeDeliveryParty($user, $delivery);
+
+        $validated = $request->validate([
+            'incident_type' => 'required|string|max:50',
+            'vehicle_condition_percent' => 'nullable|integer|in:25,50,75,100',
+            'cargo_condition_percent' => 'nullable|integer|in:25,50,75,100',
+            'description' => 'nullable|string|max:2000',
+            'location' => 'nullable|string|max:255',
+            'police_reference' => 'nullable|string|max:100',
+            'insurer_reference' => 'nullable|string|max:100',
+            'evidence_photos' => 'nullable|array|max:10',
+            'evidence_photos.*' => 'string|max:500',
+        ]);
+
+        $incident = $delivery->incidents()->create([
+            ...$validated,
+            'reported_by' => $user->id,
+            'reporter_role' => $user->role,
+            'status' => 'reported',
+        ]);
+
+        return response()->json([
+            'message' => 'Ripoti ya tukio imepokelewa. Hakuna hatua ya kiotomatiki iliyochukuliwa.',
+            'incident' => $incident->load('reporter:id,name,role'),
+        ], 201);
+    }
+
+    public function listIncidents(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        $this->authorizeDeliveryParty($user, $delivery);
+
+        return response()->json([
+            'data' => $delivery->incidents()->with('reporter:id,name,role', 'reviewer:id,name,role')->latest()->get(),
+        ]);
+    }
+
+    private function authorizeDeliveryParty($user, Delivery $delivery): void
+    {
+        $isAdmin = $user->role === 'admin';
+        $isTransporter = $user->transporter && $delivery->transporter_id === $user->transporter->id;
+        $isOwner = $user->businesses()->where('id', $delivery->business_id)->exists();
+        $isCustomer = $delivery->customer && $delivery->customer->user_id === $user->id;
+
+        if (!($isAdmin || $isTransporter || $isOwner || $isCustomer)) {
+            abort(403, 'Huna ruhusa ya kuona usafirishaji huu.');
+        }
+    }
+
+    private function authorizeReceiver($user, Delivery $delivery): void
+    {
+        $isAdmin = $user->role === 'admin';
+        $isOwner = $user->businesses()->where('id', $delivery->business_id)->exists();
+        $isCustomer = $delivery->customer && $delivery->customer->user_id === $user->id;
+
+        if (!($isAdmin || $isOwner || $isCustomer)) {
+            abort(403, 'Mpokeaji tu anaweza kuthibitisha kukamilika kwa usafirishaji.');
+        }
     }
 }
