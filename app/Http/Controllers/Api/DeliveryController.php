@@ -225,6 +225,12 @@ class DeliveryController extends Controller
             ], 422);
         }
 
+        if ($newStatus === 'delivered' && $delivery->completion_code && ! $delivery->completion_code_used_at) {
+            return response()->json([
+                'message' => 'Uwasilishaji unahitaji uthibitisho wa mpokeaji kwa nambari ya kukamilisha (completion code).',
+            ], 422);
+        }
+
         $delivery->update(['status' => $newStatus]);
 
         if ($newStatus === 'in_transit' && $delivery->customer && $delivery->customer->user) {
