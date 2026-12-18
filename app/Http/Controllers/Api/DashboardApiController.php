@@ -32,7 +32,7 @@ class DashboardApiController extends Controller
         $monthlyRevenue = Order::where('status', 'completed')
             ->where('created_at', '>=', now()->subMonths(6)->startOfMonth())
             ->select(
-                DB::raw("DATE_FORMAT(created_at, '%Y-%m') as month"),
+                DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m').' as month'),
                 DB::raw('SUM(total) as revenue')
             )
             ->groupBy('month')
@@ -45,7 +45,7 @@ class DashboardApiController extends Controller
 
         $monthlyOrders = Order::where('created_at', '>=', now()->subMonths(6)->startOfMonth())
             ->select(
-                DB::raw("DATE_FORMAT(created_at, '%Y-%m') as month"),
+                DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m').' as month'),
                 DB::raw('COUNT(*) as orders')
             )
             ->groupBy('month')
@@ -100,7 +100,7 @@ class DashboardApiController extends Controller
             $driver = $business->getConnection()->getDriverName();
             $dateExpr = $driver === 'sqlite'
                 ? "strftime('%Y-%m', created_at)"
-                : "DATE_FORMAT(created_at, '%Y-%m')";
+                : \App\Support\SqlDate::format('created_at', '%Y-%m');
 
             $monthlyRevenue = $business->orders()
                 ->where('status', 'completed')

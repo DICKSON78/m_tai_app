@@ -133,11 +133,11 @@ class ExpenseController extends Controller
             ->whereDate('date', '<=', $dateTo);
 
         $periodColumn = match ($period) {
-            'daily' => DB::raw("DATE_FORMAT(date, '%Y-%m-%d') as period"),
-            'weekly' => DB::raw("DATE_FORMAT(date, '%Y-W%u') as period"),
-            'monthly' => DB::raw("DATE_FORMAT(date, '%Y-%m') as period"),
-            'yearly' => DB::raw("DATE_FORMAT(date, '%Y') as period"),
-            default => DB::raw("DATE_FORMAT(date, '%Y-%m') as period"),
+            'daily' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m-%d').' as period'),
+            'weekly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-W%u').' as period'),
+            'monthly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m').' as period'),
+            'yearly' => DB::raw(\App\Support\SqlDate::format('date', '%Y').' as period'),
+            default => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m').' as period'),
         };
 
         $byPeriod = (clone $expenses)

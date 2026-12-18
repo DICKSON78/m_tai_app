@@ -36,9 +36,10 @@ class Customer extends Model
         return $this->hasMany(Order::class);
     }
 
+    /** credit_sales are keyed by phone (no customer_id); scope by business_id when querying. */
     public function creditSales()
     {
-        return $this->hasMany(CreditSale::class);
+        return $this->hasMany(CreditSale::class, 'customer_phone', 'phone');
     }
 
     public function deliveries()

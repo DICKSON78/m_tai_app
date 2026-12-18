@@ -32,11 +32,11 @@ class ReportController extends Controller
         $dateTo = $validated['date_to'] ?? now()->toDateString();
 
         $periodColumn = match ($period) {
-            'daily' => DB::raw("DATE_FORMAT(created_at, '%Y-%m-%d') as period"),
-            'weekly' => DB::raw("DATE_FORMAT(created_at, '%Y-W%u') as period"),
-            'monthly' => DB::raw("DATE_FORMAT(created_at, '%Y-%m') as period"),
-            'yearly' => DB::raw("DATE_FORMAT(created_at, '%Y') as period"),
-            default => DB::raw("DATE_FORMAT(created_at, '%Y-%m-%d') as period"),
+            'daily' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m-%d').' as period'),
+            'weekly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-W%u').' as period'),
+            'monthly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m').' as period'),
+            'yearly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y').' as period'),
+            default => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m-%d').' as period'),
         };
 
         $orders = $business->orders()
@@ -118,11 +118,11 @@ class ReportController extends Controller
         $dateTo = $validated['date_to'] ?? now()->toDateString();
 
         $periodColumn = match ($period) {
-            'daily' => DB::raw("DATE_FORMAT(created_at, '%Y-%m-%d') as period"),
-            'weekly' => DB::raw("DATE_FORMAT(created_at, '%Y-W%u') as period"),
-            'monthly' => DB::raw("DATE_FORMAT(created_at, '%Y-%m') as period"),
-            'yearly' => DB::raw("DATE_FORMAT(created_at, '%Y') as period"),
-            default => DB::raw("DATE_FORMAT(created_at, '%Y-%m-%d') as period"),
+            'daily' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m-%d').' as period'),
+            'weekly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-W%u').' as period'),
+            'monthly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m').' as period'),
+            'yearly' => DB::raw(\App\Support\SqlDate::format('created_at', '%Y').' as period'),
+            default => DB::raw(\App\Support\SqlDate::format('created_at', '%Y-%m-%d').' as period'),
         };
 
         $orders = $business->orders()
@@ -148,11 +148,11 @@ class ReportController extends Controller
             ->join('products', 'order_items.product_id', '=', 'products.id')
             ->select(
                 match ($period) {
-                    'daily' => DB::raw("DATE_FORMAT(order_items.created_at, '%Y-%m-%d') as period"),
-                    'weekly' => DB::raw("DATE_FORMAT(order_items.created_at, '%Y-W%u') as period"),
-                    'monthly' => DB::raw("DATE_FORMAT(order_items.created_at, '%Y-%m') as period"),
-                    'yearly' => DB::raw("DATE_FORMAT(order_items.created_at, '%Y') as period"),
-                    default => DB::raw("DATE_FORMAT(order_items.created_at, '%Y-%m-%d') as period"),
+                    'daily' => DB::raw(\App\Support\SqlDate::format('order_items.created_at', '%Y-%m-%d').' as period'),
+                    'weekly' => DB::raw(\App\Support\SqlDate::format('order_items.created_at', '%Y-W%u').' as period'),
+                    'monthly' => DB::raw(\App\Support\SqlDate::format('order_items.created_at', '%Y-%m').' as period'),
+                    'yearly' => DB::raw(\App\Support\SqlDate::format('order_items.created_at', '%Y').' as period'),
+                    default => DB::raw(\App\Support\SqlDate::format('order_items.created_at', '%Y-%m-%d').' as period'),
                 },
                 DB::raw('SUM(order_items.quantity * products.buying_price) as cost_of_goods')
             )
@@ -165,11 +165,11 @@ class ReportController extends Controller
             ->whereDate('date', '<=', $dateTo)
             ->select(
                 match ($period) {
-                    'daily' => DB::raw("DATE_FORMAT(date, '%Y-%m-%d') as period"),
-                    'weekly' => DB::raw("DATE_FORMAT(date, '%Y-W%u') as period"),
-                    'monthly' => DB::raw("DATE_FORMAT(date, '%Y-%m') as period"),
-                    'yearly' => DB::raw("DATE_FORMAT(date, '%Y') as period"),
-                    default => DB::raw("DATE_FORMAT(date, '%Y-%m-%d') as period"),
+                    'daily' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m-%d').' as period'),
+                    'weekly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-W%u').' as period'),
+                    'monthly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m').' as period'),
+                    'yearly' => DB::raw(\App\Support\SqlDate::format('date', '%Y').' as period'),
+                    default => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m-%d').' as period'),
                 },
                 DB::raw('SUM(amount) as expenses')
             )
@@ -309,11 +309,11 @@ class ReportController extends Controller
         $dateTo = $validated['date_to'] ?? now()->toDateString();
 
         $periodColumn = match ($period) {
-            'daily' => DB::raw("DATE_FORMAT(date, '%Y-%m-%d') as period"),
-            'weekly' => DB::raw("DATE_FORMAT(date, '%Y-W%u') as period"),
-            'monthly' => DB::raw("DATE_FORMAT(date, '%Y-%m') as period"),
-            'yearly' => DB::raw("DATE_FORMAT(date, '%Y') as period"),
-            default => DB::raw("DATE_FORMAT(date, '%Y-%m') as period"),
+            'daily' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m-%d').' as period'),
+            'weekly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-W%u').' as period'),
+            'monthly' => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m').' as period'),
+            'yearly' => DB::raw(\App\Support\SqlDate::format('date', '%Y').' as period'),
+            default => DB::raw(\App\Support\SqlDate::format('date', '%Y-%m').' as period'),
         };
 
         $query = $business->expenses()
@@ -368,7 +368,8 @@ class ReportController extends Controller
     {
         $this->authorizeBusiness($request, $business);
 
-        $products = $business->products()->select('id', 'name', 'quantity', 'buying_price', 'selling_price');
+        // Aggregates only: no column list, so COUNT/SUM work on every driver.
+        $products = $business->products();
 
         $totalProducts = (clone $products)->count();
         $totalStockValue = (float) (clone $products)->sum(DB::raw('quantity * buying_price'));
@@ -395,7 +396,7 @@ class ReportController extends Controller
 
         $topValueProducts = $business->products()
             ->select('id', 'name', 'quantity', 'buying_price', 'selling_price')
-            ->orderByRaw('quantity * buying_price', 'desc')
+            ->orderByRaw('quantity * buying_price DESC')
             ->limit(10)
             ->get()
             ->map(function ($p) {
@@ -434,10 +435,11 @@ class ReportController extends Controller
         $dateTo = $validated['date_to'] ?? now()->toDateString();
         $limit = $validated['limit'] ?? 20;
 
-        $ordersQuery = Order::where('business_id', $business->id)
-            ->where('status', 'completed')
-            ->whereDate('created_at', '>=', $dateFrom)
-            ->whereDate('created_at', '<=', $dateTo);
+        // Qualified columns: the customers join below shares these column names.
+        $ordersQuery = Order::where('orders.business_id', $business->id)
+            ->where('orders.status', 'completed')
+            ->whereDate('orders.created_at', '>=', $dateFrom)
+            ->whereDate('orders.created_at', '<=', $dateTo);
 
         $topCustomers = (clone $ordersQuery)
             ->join('customers', 'orders.customer_id', '=', 'customers.id')
@@ -456,7 +458,7 @@ class ReportController extends Controller
             ->get();
 
         $totalCustomers = $business->customers()->count();
-        $activeCustomers = (clone $ordersQuery)->distinct('customer_id')->count('customer_id');
+        $activeCustomers = (clone $ordersQuery)->distinct()->count('orders.customer_id');
 
         $customerTypeBreakdown = $business->customers()
             ->select('is_guest', DB::raw('COUNT(*) as count'))

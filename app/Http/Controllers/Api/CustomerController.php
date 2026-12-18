@@ -116,7 +116,9 @@ class CustomerController extends Controller
             ->get();
 
         $customer->load('user:id,name,phone,email');
-        $customer->loadCount(['orders', 'deliveries', 'creditSales', 'loans']);
+        $customer->loadCount(['orders', 'deliveries', 'loans']);
+        // credit_sales has no customer_id; they belong to the customer by phone within this business.
+        $customer->setAttribute('credit_sales_count', $customer->creditSales()->where('business_id', $customer->business_id)->count());
 
         return response()->json([
             'customer' => $customer,

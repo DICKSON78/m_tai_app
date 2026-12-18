@@ -16,7 +16,13 @@ class WarehouseController extends Controller
 {
     private function businessId(Request $r): int
     {
-        return $r->user()->current_business_id ?? $r->user()->businesses()->first()?->id;
+        $id = $r->user()->current_business_id ?? $r->user()->businesses()->first()?->id;
+        if (! $id) {
+            // e.g. an admin without a shop: answer clearly instead of a TypeError (500).
+            abort(422, 'Chagua biashara kwanza ili kutumia moduli hii.');
+        }
+
+        return (int) $id;
     }
 
     // ── Warehouses ─────────────────────────────────────
