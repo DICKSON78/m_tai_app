@@ -13,6 +13,7 @@ class Order extends Model
         'business_id', 'customer_id', 'transaction_code', 'subtotal',
         'discount', 'tax', 'total', 'status', 'payment_status', 'stock_status',
         'notes', 'delivery_address', 'processed_by', 'currency_id', 'currency_code', 'exchange_rate',
+        'claimed_by', 'claimed_at', 'packaging_stage', 'stage_completed_at',
     ];
 
     protected function casts(): array
@@ -22,6 +23,8 @@ class Order extends Model
             'discount' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
+            'claimed_at' => 'datetime',
+            'stage_completed_at' => 'datetime',
         ];
     }
 
@@ -48,6 +51,11 @@ class Order extends Model
     public function payments()
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function claimer()
+    {
+        return $this->belongsTo(User::class, 'claimed_by');
     }
 
     public function processor()

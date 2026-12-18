@@ -18,6 +18,8 @@ use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\Du4meController;
 use App\Http\Controllers\Api\IncidentController;
+use App\Http\Controllers\Api\OrderClaimController;
+use App\Http\Controllers\Api\SavedOrderController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDataController;
 use App\Http\Controllers\Api\ExpenseController;
@@ -834,6 +836,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/orders/checkout', [OrderController::class, 'checkout'])->middleware($checkoutSessionMiddleware);
     Route::post('/shops/{business}/orders', [OrderController::class, 'storeCheckout'])->middleware($checkoutSessionMiddleware);
+
+    // Create Order §7: saved order templates, per customer + store
+    Route::get('/shops/{business}/saved-orders', [SavedOrderController::class, 'index']);
+    Route::post('/shops/{business}/saved-orders', [SavedOrderController::class, 'store']);
+    Route::get('/saved-orders/{savedOrder}', [SavedOrderController::class, 'show']);
+    Route::put('/saved-orders/{savedOrder}', [SavedOrderController::class, 'update']);
+    Route::delete('/saved-orders/{savedOrder}', [SavedOrderController::class, 'destroy']);
     Route::get('/orders', [OrderController::class, 'myOrders']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
 
@@ -866,6 +875,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/owner/orders/{order}/verify', [OrderController::class, 'verify']);
         Route::post('/owner/orders/{order}/status', [OrderController::class, 'updateStatus']);
         Route::post('/owner/orders/{order}/stock-confirmation', [OrderController::class, 'confirmStock']);
+        Route::post('/owner/orders/{order}/claim', [OrderClaimController::class, 'claim']);
+        Route::post('/owner/orders/{order}/release', [OrderClaimController::class, 'release']);
+        Route::post('/owner/orders/{order}/stage', [OrderClaimController::class, 'stage']);
     });
 
     // Orders - Employee
@@ -873,6 +885,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/employee/orders/{order}/verify', [OrderController::class, 'verify']);
         Route::post('/employee/orders/{order}/status', [OrderController::class, 'updateStatus']);
         Route::post('/employee/orders/{order}/stock-confirmation', [OrderController::class, 'confirmStock'])->middleware('permission:process_orders');
+        Route::post('/employee/orders/{order}/claim', [OrderClaimController::class, 'claim']);
+        Route::post('/employee/orders/{order}/release', [OrderClaimController::class, 'release']);
+        Route::post('/employee/orders/{order}/stage', [OrderClaimController::class, 'stage']);
     });
 
     // Receipt

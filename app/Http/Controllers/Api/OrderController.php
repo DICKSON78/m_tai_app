@@ -808,7 +808,7 @@ class OrderController extends Controller
         $businessIds = $user->businesses()->pluck('id');
 
         $query = Order::whereIn('business_id', $businessIds)
-            ->with(['customer', 'items.product']);
+            ->with(['customer', 'items.product', 'claimer:id,name']);
 
         if (! empty($validated['business_id'])) {
             $query->where('business_id', $validated['business_id']);
@@ -872,7 +872,7 @@ class OrderController extends Controller
         $businessIds = $user->employees()->pluck('business_id');
 
         $orders = Order::whereIn('business_id', $businessIds)
-            ->with(['customer', 'items.product'])
+            ->with(['customer', 'items.product', 'claimer:id,name'])
             ->orderBy('created_at', 'desc')
             ->paginate($request->per_page ?? 100);
 
