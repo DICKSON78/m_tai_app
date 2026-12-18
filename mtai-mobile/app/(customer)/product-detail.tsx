@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { productImageUri } from '../../src/utils/image';
 import {
   Image,
   ScrollView,
@@ -280,7 +281,7 @@ export default function ProductDetailScreen() {
     );
   }
 
-  const imageUri = product.images?.[0]?.url;
+  const imageUri = productImageUri(product as any);
 
   return (
     <View style={styles.root}>

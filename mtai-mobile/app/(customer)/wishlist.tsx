@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { productImageUri } from '../../src/utils/image';
 import {
   FlatList,
   Image,
@@ -97,7 +98,7 @@ export default function CustomerWishlistScreen() {
   const renderItem = useCallback(
     ({ item }: { item: WishlistItem }) => {
       const product = item.product;
-      const imageUri = product.images?.[0]?.url;
+      const imageUri = productImageUri(product as any);
       return (
         <View style={styles.card}>
           <View style={[styles.thumb, { backgroundColor: placeholderColor(product.id) }]}>

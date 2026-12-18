@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { productImageUri } from '../../src/utils/image';
 import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -66,7 +67,7 @@ export default function CartScreen() {
     const { product, quantity } = item;
     const outOfStock = stockOf(product) <= 0;
     const lineTotal = priceOf(product) * quantity;
-    const imageUri = product.images?.[0]?.url;
+    const imageUri = productImageUri(product as any);
 
     return (
       <Card style={styles.itemCard}>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { productImageUri } from '../../src/utils/image';
 import {
   ActivityIndicator,
   Dimensions,
@@ -330,7 +331,7 @@ export default function CustomerHomeScreen() {
   const renderProductCard = useCallback(
     ({ item }: { item: Product }) => {
       const stock = getStockStatus(stockOf(item));
-      const imageUri = item.images?.[0]?.url;
+      const imageUri = productImageUri(item as any);
       const sale = isOnSale(item);
       const shopName = item.business?.name || 'M-TAI Seller';
       return (
@@ -533,7 +534,7 @@ export default function CustomerHomeScreen() {
   const bannerSlides = useMemo(() => {
     const withImages: { url: string | null; title: string; subtitle: string }[] = [];
     for (const p of products) {
-      const url = p.images?.[0]?.url;
+      const url = productImageUri(p as any);
       if (url) {
         withImages.push({
           url,

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { productImageUri } from '../../src/utils/image';
 import {
   ActivityIndicator,
   Image,
@@ -572,7 +573,7 @@ export default function ShopDetailScreen() {
             ) : (
               products.map((product) => {
                 const inStock = product.in_stock ?? Number(product.quantity) > 0;
-                const imageUri = product.images?.[0]?.url ?? product.image_url;
+                const imageUri = productImageUri(product as any);
                 return (
                   <Card key={product.id} style={styles.productCard}>
                     <TouchableOpacity
