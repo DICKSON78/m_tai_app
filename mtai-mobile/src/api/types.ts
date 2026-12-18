@@ -68,7 +68,8 @@ export type DeliveryStatus =
   | 'accepted'
   | 'in_transit'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'transferred';
 
 export interface DeliveryBusiness {
   id: number;
@@ -85,22 +86,61 @@ export interface DeliveryCustomer {
   user_id?: number;
 }
 
+export type IncidentType = 'accident' | 'breakdown' | 'theft' | 'other';
+export type CargoStatus = 'safe' | 'damaged' | 'missing' | 'unknown';
+export type IncidentStatus =
+  | 'submitted'
+  | 'under_review'
+  | 'more_info_required'
+  | 'approved_for_shifting'
+  | 'not_approved'
+  | 'in_progress'
+  | 'resolved'
+  | 'disputed';
+
+export interface IncidentEvidence {
+  id: number;
+  url: string;
+  original_name?: string | null;
+  mime_type?: string | null;
+  uploaded_at?: string | null;
+}
+
+export interface IncidentUpdate {
+  id: number;
+  action: string;
+  note?: string | null;
+  old_values?: Record<string, unknown> | null;
+  new_values?: Record<string, unknown> | null;
+  user?: { id: number; name: string; role: string } | null;
+  created_at?: string | null;
+}
+
 export interface DeliveryIncident {
   id: number;
+  reference_no?: string | null;
   delivery_id: number;
   reported_by?: number | null;
   reporter_role?: string | null;
-  incident_type: string;
-  status: 'reported' | 'reviewing' | 'resolved' | 'disputed' | string;
+  incident_type: IncidentType | string;
+  status: IncidentStatus | string;
   vehicle_condition_percent?: number | null;
   cargo_condition_percent?: number | null;
+  cargo_status?: CargoStatus | string | null;
+  vehicle_identifier?: string | null;
   description?: string | null;
   location?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   police_reference?: string | null;
   insurer_reference?: string | null;
-  evidence_photos?: string[] | null;
   resolution_notes?: string | null;
+  evidence?: IncidentEvidence[];
+  updates?: IncidentUpdate[];
+  can_respond?: boolean;
   created_at?: string;
+  latest_update?: { action: string; note?: string | null; created_at?: string | null } | null;
+  delivery?: { id: number; pickup_location?: string; destination?: string; status?: string; leg_number?: number } | null;
 }
 
 export interface Delivery {
@@ -139,6 +179,15 @@ export interface Delivery {
   completion_code_expires_at?: string | null;
   completion_code_used_at?: string | null;
   completion_confirmed_by?: number | null;
+  /** True when the receiver holds an unused, unexpired completion code. */
+  has_active_completion_code?: boolean;
+  parent_delivery_id?: number | null;
+  incident_id?: number | null;
+  leg_number?: number;
+  transferred_at?: string | null;
+  loading_cost?: number | string | null;
+  loading_cost_verified_at?: string | null;
+  loading_cost_disputed?: boolean;
 
   status: DeliveryStatus | string;
   created_at?: string;

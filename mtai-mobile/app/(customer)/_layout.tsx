@@ -25,6 +25,10 @@ const ACTIVE_MAP: Record<string, string[]> = {
     '/terms',
     '/delete-account',
     '/about',
+    '/my-reports',
+    '/report-incident',
+    '/incident-detail',
+    '/du4me',
   ],
 };
 
@@ -161,6 +165,10 @@ export default function CustomerLayout() {
       <Tabs.Screen name="terms" options={{ title: 'Terms & Conditions', href: null }} />
       <Tabs.Screen name="delete-account" options={{ title: 'Delete Account', href: null }} />
       <Tabs.Screen name="about" options={{ title: 'About', href: null }} />
+      <Tabs.Screen name="my-reports" options={{ title: 'My Reports', href: null }} />
+      <Tabs.Screen name="report-incident" options={{ title: 'Report Incident', href: null }} />
+      <Tabs.Screen name="incident-detail" options={{ title: 'Incident', href: null }} />
+      <Tabs.Screen name="du4me" options={{ title: 'Du4Me', href: null }} />
     </Tabs>
   );
 }

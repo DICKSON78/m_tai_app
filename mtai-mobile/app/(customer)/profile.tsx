@@ -94,6 +94,12 @@ export default function ProfileScreen() {
       onPress: () => router.push('/(customer)/du4me'),
     },
     {
+      icon: 'report-problem',
+      label: 'My Incident Reports',
+      subtitle: 'Report and follow delivery incidents',
+      onPress: () => router.push('/(customer)/my-reports'),
+    },
+    {
       icon: 'settings',
       label: 'Settings',
       subtitle: 'Notifications, support, privacy & more',

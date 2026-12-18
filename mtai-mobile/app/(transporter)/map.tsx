@@ -13,6 +13,7 @@ import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import api from '../../src/api/client';
+import { showMessage } from '../../src/utils/dialog';
 import { Delivery } from '../../src/api/types';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
@@ -172,7 +173,7 @@ export default function ActiveMapScreen() {
 
   const recenter = useCallback(() => {
     if (!userCoords) {
-      Alert.alert('Location unavailable', 'We could not find your current position.');
+      showMessage('Location unavailable', 'We could not find your current position.');
       return;
     }
     mapRef.current?.animateToRegion(
@@ -276,7 +277,7 @@ export default function ActiveMapScreen() {
                   style={styles.sheetActionButton}
                   onPress={() =>
                     router.push({
-                      pathname: '/delivery-detail',
+                      pathname: '/(transporter)/delivery-detail',
                       params: { id: String(selected.id) },
                     })
                   }

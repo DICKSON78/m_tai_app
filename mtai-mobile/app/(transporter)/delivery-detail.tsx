@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Linking,
   RefreshControl,
   ScrollView,
@@ -24,6 +23,9 @@ import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
+import ChipGroup from '../../src/components/ChipGroup';
+import { confirmAction, showMessage } from '../../src/utils/dialog';
+import { CARGO_DAMAGE, CARGO_STATUSES, deliveryLabel } from '../../src/utils/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 
 // Backend statuses are accepted -> in_transit -> delivered.
@@ -38,7 +40,8 @@ const NEXT_ACTION: Record<
   { next: FlowStatus; label: string }
 > = {
   accepted: { next: 'in_transit', label: 'Start Trip' },
-  in_transit: { next: 'delivered', label: 'Mark Delivered' },
+  // Completion happens only through the receiver's code (Transport spec §7).
+  in_transit: { next: 'delivered', label: 'Enter completion code' },
 };
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
@@ -47,6 +50,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   in_transit: { label: 'In Transit', color: COLORS.warning },
   delivered: { label: 'Delivered', color: COLORS.success },
   cancelled: { label: 'Cancelled', color: COLORS.red[500] },
+  transferred: { label: 'Transferred', color: COLORS.gray[500] },
 };
 
 function normalizeDetail(payload: unknown): Delivery {
@@ -79,9 +83,7 @@ function statusMeta(status: string): { label: string; color: string } {
 }
 
 function orderLabel(delivery: Delivery): string {
-  const number = delivery.order?.order_number;
-  if (number) return number.startsWith('#') ? number : `#${number}`;
-  return `#${delivery.id}`;
+  return deliveryLabel(delivery);
 }
 
 function pickupAddress(delivery: Delivery): string {
@@ -146,13 +148,16 @@ export default function DeliveryDetailScreen() {
   const [accepting, setAccepting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [issuingCode, setIssuingCode] = useState(false);
-  const [issuedCode, setIssuedCode] = useState<string | null>(null);
-  const [showIncidentForm, setShowIncidentForm] = useState(false);
-  const [incidentType, setIncidentType] = useState('damage');
-  const [incidentDescription, setIncidentDescription] = useState('');
-  const [incidentLocation, setIncidentLocation] = useState('');
-  const [submittingIncident, setSubmittingIncident] = useState(false);
+  const [code, setCode] = useState('');
+  const [completing, setCompleting] = useState(false);
+  const [handoverDamage, setHandoverDamage] = useState<number | null>(0);
+  const [handoverStatus, setHandoverStatus] = useState<(typeof CARGO_STATUSES)[number]['key']>('safe');
+  const [handoverFee, setHandoverFee] = useState('');
+  const [handoverNotes, setHandoverNotes] = useState('');
+  const [handoverSent, setHandoverSent] = useState(false);
+  const [sendingHandover, setSendingHandover] = useState(false);
+  const [loadingCost, setLoadingCost] = useState('');
+  const [sendingCost, setSendingCost] = useState(false);
 
   const fetchDelivery = useCallback(async () => {
     if (!Number.isFinite(deliveryId)) {
@@ -193,14 +198,9 @@ export default function DeliveryDetailScreen() {
         setDelivery((prev) =>
           prev ? ({ ...prev, ...updated, status: updated.status ?? next } as Delivery) : prev
         );
-        Alert.alert(
-          successTitle,
-          next === 'delivered'
-            ? `Order ${orderLabel(delivery)} has been completed. Great job!`
-            : `Order ${orderLabel(delivery)} is now ${humanizeStatus(next).toLowerCase()}.`
-        );
+        showMessage(successTitle, `Order ${orderLabel(delivery)} is now ${humanizeStatus(next).toLowerCase()}.`);
       } catch (error) {
-        Alert.alert('Update failed', extractErrorMessage(error, 'Please try again.'));
+        showMessage('Update failed', extractErrorMessage(error, 'Please try again.'));
       } finally {
         setUpdating(false);
       }
@@ -214,9 +214,9 @@ export default function DeliveryDetailScreen() {
     try {
       await api.post(`/transporter/deliveries/${delivery.id}/accept`);
       await fetchDelivery();
-      Alert.alert('Delivery accepted', 'Head to the pickup point to begin.');
+      showMessage('Delivery accepted', 'Head to the pickup point to begin.');
     } catch (error) {
-      Alert.alert('Could not accept', extractErrorMessage(error, 'Please try again.'));
+      showMessage('Could not accept', extractErrorMessage(error, 'Please try again.'));
     } finally {
       setAccepting(false);
     }
@@ -224,80 +224,79 @@ export default function DeliveryDetailScreen() {
 
   const handleReject = useCallback(async () => {
     if (!delivery || rejecting) return;
-    Alert.alert(
+    confirmAction(
       'Reject this delivery?',
       `You will no longer be offered order ${orderLabel(delivery)}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
+      async () => {
             setRejecting(true);
             try {
               await api.post(`/transporter/deliveries/${delivery.id}/reject`);
               await fetchDelivery();
-              Alert.alert('Delivery rejected', 'This delivery has been released back to the pool.');
+              showMessage('Delivery rejected', 'This delivery has been released back to the pool.');
             } catch (error) {
-              Alert.alert('Could not reject', extractErrorMessage(error, 'Please try again.'));
+              showMessage('Could not reject', extractErrorMessage(error, 'Please try again.'));
             } finally {
               setRejecting(false);
             }
-          },
-        },
-      ]
+      },
+      'Reject',
+      true,
     );
   }, [delivery, rejecting, fetchDelivery]);
 
-  const handleIssueCompletionCode = useCallback(async () => {
-    if (!delivery || issuingCode) return;
-    setIssuingCode(true);
+  const handleComplete = useCallback(async () => {
+    if (!delivery || completing || !code.trim()) return;
+    setCompleting(true);
     try {
-      const res = await api.post(`/deliveries/${delivery.id}/completion-code`);
-      const code = res.data?.completion_code ?? null;
-      setIssuedCode(code);
+      await api.post(`/deliveries/${delivery.id}/confirm-completion`, { completion_code: code.trim() });
+      setCode('');
       await fetchDelivery();
-      Alert.alert(
-        'Completion code issued',
-        code
-          ? `Share this code with the receiver to confirm delivery: ${code}. It expires in 24 hours.`
-          : 'Completion code issued.'
-      );
+      showMessage('Delivery completed', `Order ${orderLabel(delivery)} was confirmed by the receiver.`);
     } catch (error) {
-      Alert.alert('Could not issue code', extractErrorMessage(error, 'Please try again.'));
+      showMessage('Code not accepted', extractErrorMessage(error, 'Check the code with the receiver and try again.'));
     } finally {
-      setIssuingCode(false);
+      setCompleting(false);
     }
-  }, [delivery, issuingCode, fetchDelivery]);
+  }, [delivery, completing, code, fetchDelivery]);
 
-  const handleSubmitIncident = useCallback(async () => {
-    if (!delivery || submittingIncident) return;
-    if (!incidentDescription.trim()) {
-      Alert.alert('Missing details', 'Please describe the incident.');
-      return;
-    }
-    setSubmittingIncident(true);
+  const handleHandover = useCallback(async () => {
+    if (!delivery || sendingHandover) return;
+    setSendingHandover(true);
     try {
-      await api.post(`/deliveries/${delivery.id}/incidents`, {
-        incident_type: incidentType,
-        description: incidentDescription.trim(),
-        location: incidentLocation.trim() || undefined,
+      await api.post(`/deliveries/${delivery.id}/handover-report`, {
+        cargo_condition_percent: handoverDamage ?? 0,
+        cargo_status: handoverStatus,
+        shifting_fee: handoverFee.trim() ? Number(handoverFee) : undefined,
+        notes: handoverNotes.trim() || undefined,
       });
-      setIncidentDescription('');
-      setIncidentLocation('');
-      setShowIncidentForm(false);
-      Alert.alert('Incident reported', 'The incident was recorded. No automatic action was taken.');
+      setHandoverSent(true);
+      showMessage('Handover recorded', 'Cargo condition and shifting cost were sent to M TAI for review.');
     } catch (error) {
-      Alert.alert('Could not report incident', extractErrorMessage(error, 'Please try again.'));
+      showMessage('Could not send handover report', extractErrorMessage(error, 'Please try again.'));
     } finally {
-      setSubmittingIncident(false);
+      setSendingHandover(false);
     }
-  }, [delivery, submittingIncident, incidentType, incidentDescription, incidentLocation]);
+  }, [delivery, sendingHandover, handoverDamage, handoverStatus, handoverFee, handoverNotes]);
+
+  const handleLoadingCost = useCallback(async () => {
+    if (!delivery || sendingCost || !loadingCost.trim()) return;
+    setSendingCost(true);
+    try {
+      await api.post(`/deliveries/${delivery.id}/loading-cost`, { amount: Number(loadingCost) });
+      setLoadingCost('');
+      await fetchDelivery();
+      showMessage('Loading cost sent', 'The customer will verify the amount.');
+    } catch (error) {
+      showMessage('Could not send loading cost', extractErrorMessage(error, 'Please try again.'));
+    } finally {
+      setSendingCost(false);
+    }
+  }, [delivery, sendingCost, loadingCost, fetchDelivery]);
 
   const openDirections = useCallback((latitude: number, longitude: number) => {
     const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
     Linking.openURL(url).catch(() =>
-      Alert.alert('Navigation unavailable', 'Could not open maps on this device.')
+      showMessage('Navigation unavailable', 'Could not open maps on this device.')
     );
   }, []);
 
@@ -305,7 +304,7 @@ export default function DeliveryDetailScreen() {
     const phone = delivery?.customer?.phone ?? delivery?.order?.customer?.phone;
     if (!phone) return;
     Linking.openURL(`tel:${phone}`).catch(() =>
-      Alert.alert('Call failed', 'Could not place the call on this device.')
+      showMessage('Call failed', 'Could not place the call on this device.')
     );
   }, [delivery]);
 
@@ -336,7 +335,7 @@ export default function DeliveryDetailScreen() {
   const order = delivery.order;
   const flowIndex = (STATUS_FLOW as readonly string[]).indexOf(delivery.status);
   const isCompleted = delivery.status === 'delivered';
-  const isCancelled = delivery.status === 'cancelled';
+  const isCancelled = delivery.status === 'cancelled' || delivery.status === 'transferred';
   const isPendingLike = delivery.status === 'pending';
   const nextAction =
     flowIndex >= 0 && flowIndex < STATUS_FLOW.length - 1
@@ -484,72 +483,106 @@ export default function DeliveryDetailScreen() {
           </Card>
         ) : null}
 
-        {!isCancelled ? (
+        {delivery.status === 'in_transit' ? (
           <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Completion & Incident</Text>
-            {delivery.completion_code_used_at ? (
-              <Text style={styles.completedNoteText}>Delivery confirmed by receiver.</Text>
-            ) : delivery.completion_code ? (
-              <View style={styles.codeBox}>
-                <Text style={styles.codeLabel}>Completion code (share with receiver)</Text>
-                <Text style={styles.codeValue}>{issuedCode ?? delivery.completion_code}</Text>
-                {delivery.completion_code_expires_at ? (
-                  <Text style={styles.codeHint}>Expires: {formatDateTime(delivery.completion_code_expires_at)}</Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={styles.mapPreviewHint}>Issue a one-time code when handing over. Receiver confirms to complete delivery.</Text>
-            )}
-            <View style={{ gap: SPACING.sm, marginTop: SPACING.md }}>
-              {!delivery.completion_code_used_at && (delivery.status === 'accepted' || delivery.status === 'in_transit') ? (
-                <Button
-                  title={delivery.completion_code ? 'Reissue Completion Code' : 'Issue Completion Code'}
-                  variant="outline"
-                  onPress={handleIssueCompletionCode}
-                  loading={issuingCode}
-                />
-              ) : null}
-              <Button
-                title={showIncidentForm ? 'Cancel Incident Report' : 'Report Incident'}
-                variant="outline"
-                onPress={() => setShowIncidentForm((v) => !v)}
+            <Text style={styles.sectionTitle}>Complete delivery</Text>
+            <View style={styles.inspectNotice}>
+              <MaterialIcons name="fact-check" size={18} color={COLORS.primaryDark} />
+              <Text style={styles.inspectText}>
+                Let the receiver inspect the goods first. They then give you their Delivery Completion Code.
+              </Text>
+            </View>
+            {delivery.has_active_completion_code === false ? (
+              <Text style={styles.codeHint}>The receiver has not generated a code yet. Ask them to open the delivery in their M-TAI app.</Text>
+            ) : null}
+            <View style={styles.inputLike}>
+              <TextInput
+                testID="completion-code-input"
+                value={code}
+                onChangeText={(v) => setCode(v.replace(/[^0-9]/g, '').slice(0, 6))}
+                placeholder="6-digit code from the receiver"
+                placeholderTextColor={COLORS.textMuted}
+                keyboardType="number-pad"
+                style={[styles.textInput, styles.codeInput]}
               />
             </View>
-            {showIncidentForm ? (
-              <View style={{ marginTop: SPACING.md, gap: SPACING.sm }}>
-                <Text style={styles.infoLabel}>Incident type</Text>
-                <View style={styles.incidentTypeRow}>
-                  {['damage', 'delay', 'accident', 'missing_item', 'other'].map((t) => (
-                    <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.typeChipActive]} onPress={() => setIncidentType(t)}>
-                      <Text style={[styles.typeChipText, incidentType === t && styles.typeChipTextActive]}>{t.replace('_', ' ')}</Text>
-                    </TouchableOpacity>
-                  ))}
+            <Button
+              testID="completion-submit"
+              title="Confirm delivery"
+              onPress={handleComplete}
+              loading={completing}
+              disabled={code.length !== 6}
+              style={{ marginTop: SPACING.sm }}
+            />
+          </Card>
+        ) : null}
+
+        {delivery.completion_code_used_at ? (
+          <Card style={styles.section}>
+            <View style={styles.doneRow}>
+              <MaterialIcons name="verified" size={22} color={COLORS.success} />
+              <Text style={styles.completedNoteText}>Receiver confirmed with their completion code · {formatDateTime(delivery.completion_code_used_at)}</Text>
+            </View>
+          </Card>
+        ) : null}
+
+        {(delivery.leg_number ?? 1) > 1 && (delivery.status === 'accepted' || delivery.status === 'in_transit') && !handoverSent ? (
+          <Card style={styles.section}>
+            <Text style={styles.sectionTitle}>Handover report (leg {delivery.leg_number})</Text>
+            <Text style={styles.codeHint}>This job continues an approved cargo shift. Record what you received.</Text>
+            <Text style={styles.infoLabel}>Cargo status on receipt</Text>
+            <ChipGroup options={CARGO_STATUSES} value={handoverStatus} onChange={setHandoverStatus} />
+            <Text style={[styles.infoLabel, { marginTop: SPACING.sm }]}>Cargo damage observed</Text>
+            <ChipGroup options={CARGO_DAMAGE.map((v) => ({ key: v, label: `${v}%` }))} value={handoverDamage} onChange={setHandoverDamage} />
+            <View style={[styles.inputLike, { marginTop: SPACING.sm }]}>
+              <TextInput value={handoverFee} onChangeText={(v) => setHandoverFee(v.replace(/[^0-9]/g, ''))} placeholder="Shifting / handling cost (TZS)" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" style={styles.textInput} />
+            </View>
+            <View style={[styles.inputLike, { marginTop: SPACING.sm }]}>
+              <TextInput value={handoverNotes} onChangeText={setHandoverNotes} placeholder="Damage or missing items observed" placeholderTextColor={COLORS.textMuted} style={styles.textInput} multiline />
+            </View>
+            <Button title="Send handover report" onPress={handleHandover} loading={sendingHandover} style={{ marginTop: SPACING.sm }} />
+            <Text style={styles.codeHint}>Costs are reviewed by M TAI before they count. Nothing is charged automatically.</Text>
+          </Card>
+        ) : null}
+
+        {(delivery.status === 'accepted' || delivery.status === 'in_transit') ? (
+          <Card style={styles.section}>
+            <Text style={styles.sectionTitle}>Initial loading cost</Text>
+            {delivery.loading_cost != null ? (
+              <View style={styles.costRow}>
+                <PriceTag price={Number(delivery.loading_cost)} />
+                <Badge
+                  label={delivery.loading_cost_verified_at ? 'Verified by customer' : delivery.loading_cost_disputed ? 'Disputed' : 'Awaiting customer'}
+                  color={delivery.loading_cost_verified_at ? COLORS.success : delivery.loading_cost_disputed ? COLORS.red[500] : COLORS.warning}
+                  size="sm"
+                />
+              </View>
+            ) : (
+              <Text style={styles.codeHint}>If loading cost applies, record it for the customer to verify.</Text>
+            )}
+            {!delivery.loading_cost_verified_at ? (
+              <View style={styles.costInputRow}>
+                <View style={[styles.inputLike, { flex: 1 }]}>
+                  <TextInput value={loadingCost} onChangeText={(v) => setLoadingCost(v.replace(/[^0-9]/g, ''))} placeholder="Amount (TZS)" placeholderTextColor={COLORS.textMuted} keyboardType="number-pad" style={styles.textInput} />
                 </View>
-                <Text style={styles.infoLabel}>What happened?</Text>
-                <View style={styles.inputLike}>
-                  <TextInput
-                    value={incidentDescription}
-                    onChangeText={setIncidentDescription}
-                    placeholder="Describe incident (manual record, no automatic action)"
-                    placeholderTextColor={COLORS.textMuted}
-                    style={styles.textInput}
-                    multiline
-                  />
-                </View>
-                <Text style={styles.infoLabel}>Location (optional)</Text>
-                <View style={styles.inputLike}>
-                  <TextInput
-                    value={incidentLocation}
-                    onChangeText={setIncidentLocation}
-                    placeholder="Location"
-                    placeholderTextColor={COLORS.textMuted}
-                    style={styles.textInput}
-                  />
-                </View>
-                <Button title="Submit Incident Report" onPress={handleSubmitIncident} loading={submittingIncident} />
-                <Text style={styles.codeHint}>Manual record only. No auto-fault, no auto-deduction.</Text>
+                <Button title="Send" size="sm" onPress={handleLoadingCost} loading={sendingCost} disabled={!loadingCost} />
               </View>
             ) : null}
+          </Card>
+        ) : null}
+
+        {!isCancelled && delivery.status !== 'pending' ? (
+          <Card style={styles.section} onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}>
+            <View style={styles.incidentRow}>
+              <View style={styles.incidentIcon}>
+                <MaterialIcons name="report-problem" size={20} color={COLORS.red[700]} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.customerName}>Report an incident</Text>
+                <Text style={styles.codeHint}>Accident, breakdown, theft or other. M TAI reviews before any action.</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={COLORS.gray[400]} />
+            </View>
           </Card>
         ) : null}
       </ScrollView>
@@ -557,6 +590,10 @@ export default function DeliveryDetailScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.md }]}>
         {isCancelled ? (
           <Text style={styles.footerNoteCancelled}>This delivery was cancelled.</Text>
+        ) : delivery.status === 'transferred' ? (
+          <Text style={styles.footerNoteCancelled}>Transferred to another transporter after an approved incident. Not completed by this leg.</Text>
+        ) : delivery.status === 'in_transit' ? (
+          <Text style={styles.footerHint}>Enter the receiver's completion code above to finish.</Text>
         ) : isCompleted ? (
           <View style={styles.completedNote}>
             <Text style={styles.completedNoteText}>Delivery complete — nothing more to do.</Text>
@@ -585,20 +622,6 @@ export default function DeliveryDetailScreen() {
             size="lg"
             onPress={() => {
               if (!nextAction) return;
-              if (nextAction.next === 'delivered') {
-                Alert.alert(
-                  'Complete delivery?',
-                  `Confirm that order ${orderLabel(delivery)} was handed over to the customer.`,
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                      text: 'Yes, Delivered',
-                      onPress: () => void applyStatusUpdate('delivered', 'Delivery completed'),
-                    },
-                  ]
-                );
-                return;
-              }
               void applyStatusUpdate(nextAction.next, 'Status updated');
             }}
             loading={updating}
@@ -610,6 +633,15 @@ export default function DeliveryDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  inspectNotice: { flexDirection: 'row', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2, marginBottom: SPACING.sm },
+  inspectText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text, lineHeight: 18 },
+  codeInput: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, letterSpacing: 6, textAlign: 'center' },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  costRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  costInputRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
+  incidentRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
+  footerHint: { textAlign: 'center', fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,

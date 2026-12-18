@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   RefreshControl,
   ScrollView,
@@ -12,6 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
+import { confirmAction, showMessage } from '../../src/utils/dialog';
 import api from '../../src/api/client';
 import { useAuthStore } from '../../src/store/authStore';
 import { usePersonalModeStore } from '../../src/store/personalModeStore';
@@ -22,7 +23,7 @@ import Card from '../../src/components/Card';
 import Header from '../../src/components/Header';
 import Input from '../../src/components/Input';
 import LoadingScreen from '../../src/components/LoadingScreen';
-import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
+import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 
 interface TransporterProfileResponse {
   name?: string;
@@ -111,10 +112,7 @@ export default function TransporterProfileScreen() {
         .put('/transporter/availability', { is_available: value })
         .catch(() => {
           setIsAvailable(previous);
-          Alert.alert(
-            'Could not update availability',
-            'Your online status was not saved. Please try again.'
-          );
+          showMessage('Could not update availability', 'Your online status was not saved. Please try again.');
         })
         .finally(() => setSavingAvailability(false));
     },
@@ -122,21 +120,14 @@ export default function TransporterProfileScreen() {
   );
 
   const handleLogout = useCallback(() => {
-    Alert.alert('Log out', 'Are you sure you want to log out of M-TAI?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          try {
-            router.replace('/(auth)/login');
-          } catch {
-            router.replace('/');
-          }
-        },
-      },
-    ]);
+    confirmAction('Log out', 'Are you sure you want to log out of M-TAI?', async () => {
+      await logout();
+      try {
+        router.replace('/(auth)/login');
+      } catch {
+        router.replace('/');
+      }
+    }, 'Log Out', true);
   }, [logout]);
 
   const openEditModal = useCallback(() => {
@@ -166,13 +157,10 @@ export default function TransporterProfileScreen() {
         vehicle_plate: editVehiclePlate.trim() || null,
       });
       setEditVisible(false);
-      Alert.alert('Profile updated', 'Your profile has been saved successfully.');
+      showMessage('Profile updated', 'Your profile has been saved successfully.');
       loadData();
     } catch (err: any) {
-      Alert.alert(
-        'Update failed',
-        err?.response?.data?.message || err?.message || 'Could not update profile. Please try again.'
-      );
+      showMessage('Update failed', err?.response?.data?.message || err?.message || 'Could not update profile. Please try again.');
     } finally {
       setSavingProfile(false);
     }
@@ -193,9 +181,35 @@ export default function TransporterProfileScreen() {
   const rawRate = stats.completion_rate ?? (totalDeliveries > 0 ? completedDeliveries / totalDeliveries : 0);
   const completionRate = Math.max(0, Math.min(100, rawRate <= 1 ? rawRate * 100 : rawRate));
 
+  type MenuItem = { icon: keyof typeof MaterialIcons.glyphMap; label: string; subtitle?: string; onPress: () => void; danger?: boolean; testID?: string };
+  const menu: MenuItem[] = [
+    { icon: 'local-shipping', label: 'My Jobs', subtitle: 'Active and completed deliveries', onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
+    { icon: 'map', label: 'Deliveries map', subtitle: 'Pickup points around you', onPress: () => router.push('/map') },
+    { icon: 'report-problem', label: 'My Reports', subtitle: 'Incident reports and their status', onPress: () => router.push('/(transporter)/reports') },
+    { icon: 'add-alert', label: 'Report an incident', subtitle: 'Accident, breakdown, theft or other', onPress: () => router.push('/(transporter)/report-incident'), testID: 'menu-report' },
+    { icon: 'shopping-bag', label: 'Personal Shop', subtitle: 'Buy for yourself', onPress: () => { enterPersonalMode(); router.replace('/(customer)'); } },
+  ];
+  const account: MenuItem[] = [
+    { icon: 'directions-car', label: 'Vehicle & profile', subtitle: [profile.vehicle_type, profile.vehicle_plate].filter(Boolean).join(' · ') || 'Add your vehicle details', onPress: openEditModal, testID: 'menu-edit-profile' },
+    { icon: 'logout', label: 'Log out', onPress: handleLogout, danger: true, testID: 'menu-logout' },
+  ];
+
+  const renderRow = (item: MenuItem, last: boolean) => (
+    <TouchableOpacity key={item.label} testID={item.testID} activeOpacity={0.7} onPress={item.onPress} style={[styles.row, !last && styles.rowBorder]}>
+      <View style={[styles.rowIcon, item.danger && { backgroundColor: COLORS.red[50] }]}>
+        <MaterialIcons name={item.icon} size={20} color={item.danger ? COLORS.red[700] : COLORS.primaryDark} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowLabel, item.danger && { color: COLORS.red[700] }]}>{item.label}</Text>
+        {item.subtitle ? <Text style={styles.rowSubtitle}>{item.subtitle}</Text> : null}
+      </View>
+      {!item.danger ? <MaterialIcons name="chevron-right" size={22} color={COLORS.gray[400]} /> : null}
+    </TouchableOpacity>
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header title="Profile" subtitle="Transporter" />
+      <Header title="Profile" />
       {loadError ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{loadError}</Text>
@@ -204,48 +218,55 @@ export default function TransporterProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       >
-        <Card style={styles.section}>
-          <View style={styles.identityRow}>
-            <Avatar uri={avatarUri} name={name} size={64} />
-            <View style={styles.identityInfo}>
-              <Text style={styles.name} numberOfLines={1}>
-                {name}
-              </Text>
-              {email ? (
-                <Text style={styles.contactLine} numberOfLines={1}>
-                  {email}
-                </Text>
-              ) : null}
-              {phone ? (
-                <Text style={styles.contactLine} numberOfLines={1}>
-                  {phone}
-                </Text>
-              ) : null}
+        <View style={styles.userCard}>
+          {avatarUri ? (
+            <Avatar uri={avatarUri} name={name} size={60} />
+          ) : (
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarInitial}>{name.trim().charAt(0).toUpperCase()}</Text>
             </View>
-            <Badge label="Transporter" color={COLORS.primaryDark} size="sm" />
+          )}
+          <View style={{ flex: 1 }}>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>{name}</Text>
+              <MaterialIcons name="verified" size={16} color="#1D9BF0" />
+            </View>
+            <Text style={styles.roleText}>Transporter</Text>
+            {phone || email ? <Text style={styles.contactLine} numberOfLines={1}>{phone || email}</Text> : null}
           </View>
-        </Card>
+        </View>
 
-        <Card style={styles.section}>
-          <View style={styles.availabilityRow}>
-            <View style={styles.availabilityInfo}>
-              <Text style={styles.availabilityTitle}>Available for deliveries</Text>
-              <Text style={styles.availabilitySubtitle}>
-                {isAvailable
-                  ? 'You are online and receiving new delivery offers.'
-                  : 'Go online to start receiving delivery offers.'}
-              </Text>
+        <View style={styles.statsCard}>
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{totalDeliveries}</Text>
+            <Text style={styles.statLabel}>Total</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{activeDeliveries}</Text>
+            <Text style={styles.statLabel}>Active</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statValue}>{completionRate.toFixed(0)}%</Text>
+            <Text style={styles.statLabel}>Completion</Text>
+          </View>
+        </View>
+
+        <Text style={styles.groupTitle}>Availability</Text>
+        <View style={styles.group}>
+          <View style={styles.row}>
+            <View style={styles.rowIcon}>
+              <MaterialIcons name={isAvailable ? 'wifi-tethering' : 'portable-wifi-off'} size={20} color={COLORS.primaryDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>{isAvailable ? 'Online' : 'Offline'}</Text>
+              <Text style={styles.rowSubtitle}>{isAvailable ? 'Receiving new load offers' : 'Go online to receive offers'}</Text>
             </View>
             <Switch
+              testID="profile-online-switch"
               value={isAvailable}
               onValueChange={toggleAvailability}
               disabled={savingAvailability}
@@ -254,97 +275,15 @@ export default function TransporterProfileScreen() {
               ios_backgroundColor={COLORS.gray[300]}
             />
           </View>
-        </Card>
+        </View>
 
-        <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Performance</Text>
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: COLORS.primaryDark }]}>
-                {totalDeliveries}
-              </Text>
-              <Text style={styles.statLabel}>Total</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: COLORS.info }]}>{activeDeliveries}</Text>
-              <Text style={styles.statLabel}>Active</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: COLORS.success }]}>
-                {completionRate.toFixed(0)}%
-              </Text>
-              <Text style={styles.statLabel}>Completion</Text>
-            </View>
-          </View>
-        </Card>
+        <Text style={styles.groupTitle}>Menu</Text>
+        <View style={styles.group}>{menu.map((m, i) => renderRow(m, i === menu.length - 1))}</View>
 
-        {profile.vehicle_type || profile.vehicle_plate ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Vehicle</Text>
-            {profile.vehicle_type ? (
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Type</Text>
-                <Text style={styles.detailValue}>{profile.vehicle_type}</Text>
-              </View>
-            ) : null}
-            {profile.vehicle_plate ? (
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Plate</Text>
-                <Text style={styles.detailValue}>{profile.vehicle_plate}</Text>
-              </View>
-            ) : null}
-          </Card>
-        ) : null}
+        <Text style={styles.groupTitle}>Account</Text>
+        <View style={styles.group}>{account.map((m, i) => renderRow(m, i === account.length - 1))}</View>
 
-        <Button
-          title="Edit Profile"
-          variant="outline"
-          size="md"
-          onPress={openEditModal}
-          style={styles.editButton}
-        />
-
-        <Card style={[styles.section, styles.linksCard]}>
-          <TouchableOpacity
-            style={styles.linkRow}
-            activeOpacity={0.7}
-            onPress={() => router.push({ pathname: '/map' })}
-          >
-            <Text style={styles.linkText}>Active Deliveries Map</Text>
-            <Text style={styles.linkChevron}>{'>'}</Text>
-          </TouchableOpacity>
-          <View style={styles.linkDivider} />
-          <TouchableOpacity
-            style={styles.linkRow}
-            activeOpacity={0.7}
-            onPress={() => router.replace({ pathname: '/' })}
-          >
-            <Text style={styles.linkText}>My Deliveries</Text>
-            <Text style={styles.linkChevron}>{'>'}</Text>
-          </TouchableOpacity>
-          <View style={styles.linkDivider} />
-          <TouchableOpacity
-            style={styles.linkRow}
-            activeOpacity={0.7}
-            onPress={() => {
-              enterPersonalMode();
-              router.replace('/(customer)');
-            }}
-          >
-            <Text style={styles.linkText}>Personal Shop</Text>
-            <Text style={styles.linkChevron}>{'>'}</Text>
-          </TouchableOpacity>
-        </Card>
-
-        <Button
-          title="Log Out"
-          variant="danger"
-          size="lg"
-          onPress={handleLogout}
-          style={styles.logoutButton}
-        />
+        <Text style={styles.version}>M-TAI v1.0.0</Text>
       </ScrollView>
 
       <Modal visible={editVisible} transparent animationType="fade" onRequestClose={() => setEditVisible(false)}>
@@ -398,6 +337,20 @@ export default function TransporterProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  userCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, ...SHADOWS.md },
+  avatarCircle: { width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.primaryDark },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  roleText: { fontSize: FONTS.size.sm, fontFamily: FONTS.semibold, color: COLORS.primaryDark, marginTop: 2 },
+  statsCard: { flexDirection: 'row', marginTop: SPACING.md, paddingVertical: SPACING.md, backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, ...SHADOWS.md },
+  groupTitle: { fontSize: FONTS.size.xs, fontFamily: FONTS.bold, color: COLORS.textLight, marginTop: SPACING.lg, marginBottom: SPACING.sm, textTransform: 'uppercase', letterSpacing: 1 },
+  group: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: 'hidden', ...SHADOWS.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.md },
+  rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.gray[200] },
+  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
+  rowSubtitle: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight, marginTop: 2 },
+  version: { textAlign: 'center', fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight, marginTop: SPACING.lg },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -477,11 +430,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: FONTS.size.xxl,
     fontFamily: FONTS.bold,
+    color: COLORS.white,
   },
   statLabel: {
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.semibold,
-    color: COLORS.textLight,
+    color: 'rgba(255,255,255,0.88)',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: SPACING.xs,
@@ -489,7 +443,7 @@ const styles = StyleSheet.create({
   statDivider: {
     width: StyleSheet.hairlineWidth,
     height: 40,
-    backgroundColor: COLORS.gray[200],
+    backgroundColor: 'rgba(255,255,255,0.3)',
   },
   detailRow: {
     flexDirection: 'row',

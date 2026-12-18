@@ -18,6 +18,8 @@ export const COLORS = {
   surface: '#FFFFFF',
   text: '#0F172A',
   textLight: '#64748B',
+  textMuted: '#94A3B8',
+  primarySurface: '#E6FBF6',
   border: '#E2E8F0',
   success: '#16A34A',
   warning: '#F59E0B',

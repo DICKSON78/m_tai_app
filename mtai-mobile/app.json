@@ -47,6 +47,13 @@
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow M-TAI to attach photos to incident reports.",
+          "cameraPermission": "Allow M-TAI to take photos for incident reports."
+        }
       ]
     ],
     "extra": {

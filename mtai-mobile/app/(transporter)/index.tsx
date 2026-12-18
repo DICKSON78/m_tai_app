@@ -1,692 +1,357 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import api from '../../src/api/client';
 import { Delivery } from '../../src/api/types';
-import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
-import Card from '../../src/components/Card';
 import EmptyState from '../../src/components/EmptyState';
-import Header from '../../src/components/Header';
+import JobCard from '../../src/components/JobCard';
 import LoadingScreen from '../../src/components/LoadingScreen';
-import PriceTag from '../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import { useAuthStore } from '../../src/store/authStore';
+import { confirmAction, showMessage } from '../../src/utils/dialog';
+import {
+  destinationOf,
+  extractErrorMessage,
+  formatMoney,
+  normalizeList,
+  pickupOf,
+} from '../../src/utils/transport';
 
-type TabKey = 'available' | 'mine';
+// D-16: offers are polled every 5s and the driver location is reported every 15s.
+const OFFER_POLL_MS = 5000;
+const LOCATION_REPORT_MS = 15000;
+const ACTIVE = new Set(['accepted', 'in_transit']);
 
-interface Coordinates {
+interface Coords {
   latitude: number;
   longitude: number;
 }
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'available', label: 'Available' },
-  { key: 'mine', label: 'My Deliveries' },
-];
-
-const ACTIVE_STATUSES = new Set(['accepted', 'in_transit']);
-
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  pending: { label: 'Offer Pending', color: COLORS.warning },
-  accepted: { label: 'Accepted', color: COLORS.info },
-  in_transit: { label: 'In Transit', color: COLORS.warning },
-  delivered: { label: 'Delivered', color: COLORS.success },
-  cancelled: { label: 'Cancelled', color: COLORS.red[500] },
-};
-
-const OFFER_POLL_MS = 5000;
-const LOCATION_REPORT_MS = 15000;
-
-function normalizeList(payload: unknown): Delivery[] {
-  if (Array.isArray(payload)) return payload as Delivery[];
-  const data = (payload as { data?: unknown })?.data;
-  if (Array.isArray(data)) return data as Delivery[];
-  const nested = (data as { data?: unknown })?.data;
-  if (Array.isArray(nested)) return nested as Delivery[];
-  return [];
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object') {
-    const response = (error as { response?: { data?: unknown } }).response;
-    const data = response?.data;
-    if (typeof data === 'string' && data.length > 0) return data;
-    const message = (data as { message?: string } | undefined)?.message;
-    if (message) return message;
-  }
-  return fallback;
-}
-
-function humanizeStatus(status: string): string {
-  return status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ');
-}
-
-function statusMeta(status: string): { label: string; color: string } {
-  return STATUS_META[status] ?? { label: humanizeStatus(status), color: COLORS.gray[400] };
-}
-
-function orderLabel(delivery: Delivery): string {
-  const number = delivery.order?.order_number;
-  if (number) return number.startsWith('#') ? number : `#${number}`;
-  return `#${delivery.id}`;
-}
-
-function formatDateTime(iso?: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  const day = date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  return `${day}, ${time}`;
-}
-
-function haversineKm(a: Coordinates, b: Coordinates): number {
-  const earthRadius = 6371;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
+function kmBetween(a: Coords, b: Coords): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(b.latitude - a.latitude);
   const dLon = toRad(b.longitude - a.longitude);
-  const lat1 = toRad(a.latitude);
-  const lat2 = toRad(b.latitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * earthRadius * Math.asin(Math.sqrt(h));
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
-function getDistanceLabel(delivery: Delivery, userLocation: Coordinates | null): string {
-  if (
-    userLocation &&
-    delivery.pickup_latitude != null &&
-    delivery.pickup_longitude != null
-  ) {
-    const km = haversineKm(userLocation, {
-      latitude: delivery.pickup_latitude,
-      longitude: delivery.pickup_longitude,
-    });
-    return `${km.toFixed(1)} km away`;
-  }
-  return 'Pickup nearby';
+function greetingFor(date = new Date()): string {
+  const h = date.getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
-function pickupAddress(delivery: Delivery): string {
-  return delivery.pickup_location ?? delivery.pickup_address ?? 'Pickup point';
-}
-
-function dropoffAddress(delivery: Delivery): string {
-  return delivery.destination ?? delivery.delivery_address ?? 'Destination';
-}
-
-function fare(delivery: Delivery): number {
-  return Number(delivery.offered_price ?? 0);
-}
-
-function formatMoney(value: number): string {
-  return `TZS ${value.toLocaleString('en-TZ')}`;
-}
-
-function sortNewestFirst(list: Delivery[]): Delivery[] {
-  return [...list].sort((a, b) => b.id - a.id);
-}
-
-function sortActiveFirst(list: Delivery[]): Delivery[] {
-  return [...list].sort((a, b) => {
-    const aActive = ACTIVE_STATUSES.has(a.status) ? 0 : 1;
-    const bActive = ACTIVE_STATUSES.has(b.status) ? 0 : 1;
-    if (aActive !== bActive) return aActive - bActive;
-    return b.id - a.id;
-  });
-}
-
-function AddressRow({ dotColor, address }: { dotColor: string; address: string }) {
-  return (
-    <View style={styles.addressRow}>
-      <View style={[styles.addressDot, { backgroundColor: dotColor }]} />
-      <Text style={styles.addressText} numberOfLines={2}>
-        {address}
-      </Text>
-    </View>
-  );
-}
-
-export default function DeliveriesScreen() {
-  const [tab, setTab] = useState<TabKey>('available');
+export default function TransporterHome() {
+  const user = useAuthStore((s) => s.user);
   const [available, setAvailable] = useState<Delivery[]>([]);
   const [mine, setMine] = useState<Delivery[]>([]);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [acceptingId, setAcceptingId] = useState<number | null>(null);
-  const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [offers, setOffers] = useState<Delivery[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const seenOffersRef = useRef<Set<number>>(new Set());
-  const offersInitializedRef = useRef(false);
+  const [unread, setUnread] = useState(0);
+  const [online, setOnline] = useState(false);
+  const [savingOnline, setSavingOnline] = useState(false);
+  const [completed, setCompleted] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [myCoords, setMyCoords] = useState<Coords | null>(null);
+  const seenOffers = useRef<Set<number>>(new Set());
+  const offersReady = useRef(false);
 
-  // Share live location so dispatch can pick the driver closest to a new load.
+  // Share live location so dispatch can offer loads to the closest driver.
   useEffect(() => {
     let cancelled = false;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
     const report = async () => {
       try {
-        const permission = await Location.getForegroundPermissionsAsync();
-        const granted = permission.granted || (await Location.requestForegroundPermissionsAsync()).granted;
+        const perm = await Location.getForegroundPermissionsAsync();
+        const granted = perm.granted || (await Location.requestForegroundPermissionsAsync()).granted;
         if (!granted || cancelled) return;
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        const coords = {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        };
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
         if (cancelled) return;
-        setUserLocation(coords);
+        setMyCoords(coords);
         await api.post('/transporter/location', coords);
       } catch {
-        // Location reporting is best effort; dispatch will use the last known point.
+        // Best effort; dispatch falls back to the last known point.
       }
     };
-
     void report();
-    interval = setInterval(() => void report(), LOCATION_REPORT_MS);
-
+    const t = setInterval(() => void report(), LOCATION_REPORT_MS);
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      clearInterval(t);
     };
   }, []);
 
-  const loadDeliveries = useCallback(async () => {
-    setLoadError(null);
-    const [availableRes, mineRes, offersRes, unreadRes] = await Promise.allSettled([
+  const load = useCallback(async () => {
+    const [avail, my, off, unreadRes, profile, stats] = await Promise.allSettled([
       api.get('/transporter/deliveries/available'),
       api.get('/transporter/deliveries'),
       api.get('/transporter/deliveries/offers'),
       api.get('/notifications/unread-count'),
+      api.get('/transporter/profile'),
+      api.get('/transporter/stats'),
     ]);
-    if (availableRes.status === 'fulfilled') {
-      setAvailable(sortNewestFirst(normalizeList(availableRes.value.data)));
-    } else {
-      setAvailable([]);
-    }
-    if (mineRes.status === 'fulfilled') {
-      setMine(sortActiveFirst(normalizeList(mineRes.value.data)));
-    } else {
-      setMine([]);
-    }
-    if (offersRes.status === 'fulfilled') {
-      const incoming = normalizeList(offersRes.value.data);
+    setAvailable(avail.status === 'fulfilled' ? normalizeList<Delivery>(avail.value.data) : []);
+    setMine(my.status === 'fulfilled' ? normalizeList<Delivery>(my.value.data) : []);
+    if (off.status === 'fulfilled') {
+      const incoming = normalizeList<Delivery>(off.value.data);
       setOffers(incoming);
-      const unseen = incoming.filter((offer) => !seenOffersRef.current.has(offer.id));
-      incoming.forEach((offer) => seenOffersRef.current.add(offer.id));
-      if (unseen.length > 0 && offersInitializedRef.current) {
-        const offer = unseen[0];
-        Alert.alert(
-          'New delivery request',
-          `${pickupAddress(offer)} → ${dropoffAddress(offer)}\nFare ${formatMoney(fare(offer))}`,
-          [
-            {
-              text: 'View Request',
-              onPress: () =>
-                router.push({
-                  pathname: '/delivery-request',
-                  params: { id: String(offer.id) },
-                }),
-            },
-            { text: 'Later', style: 'cancel' },
-          ]
-        );
+      const fresh = incoming.filter((o) => !seenOffers.current.has(o.id));
+      incoming.forEach((o) => seenOffers.current.add(o.id));
+      if (fresh.length > 0 && offersReady.current) {
+        router.push({ pathname: '/delivery-request', params: { id: String(fresh[0].id) } });
       }
-      offersInitializedRef.current = true;
-    } else {
-      setOffers([]);
+      offersReady.current = true;
     }
     if (unreadRes.status === 'fulfilled') {
-      const body = unreadRes.value.data as { unread_count?: number; count?: number } | number;
-      const count =
-        typeof body === 'number'
-          ? body
-          : (body?.unread_count ?? body?.count ?? 0);
-      setUnreadCount(count);
+      const b = unreadRes.value.data as { unread_count?: number; count?: number } | number;
+      setUnread(typeof b === 'number' ? b : b?.unread_count ?? b?.count ?? 0);
     }
-    if (availableRes.status === 'rejected' && mineRes.status === 'rejected') {
-      setLoadError(extractErrorMessage(availableRes.reason, 'Could not load deliveries.'));
-    }
+    if (profile.status === 'fulfilled') setOnline(Boolean(profile.value.data?.is_online));
+    if (stats.status === 'fulfilled') setCompleted(Number(stats.value.data?.completed ?? 0));
+    setError(avail.status === 'rejected' && my.status === 'rejected' ? extractErrorMessage(avail.reason, 'Could not load deliveries.') : null);
   }, []);
 
   useEffect(() => {
-    loadDeliveries().finally(() => setInitialLoading(false));
-  }, [loadDeliveries]);
+    load().finally(() => setLoading(false));
+    const t = setInterval(() => void load(), OFFER_POLL_MS);
+    return () => clearInterval(t);
+  }, [load]);
 
-  // Poll for new Uber/Bolt style load requests while the app is open.
-  useEffect(() => {
-    const interval = setInterval(() => void loadDeliveries(), OFFER_POLL_MS);
-    return () => clearInterval(interval);
-  }, [loadDeliveries]);
-
-  const handleRefresh = useCallback(async () => {
+  const refresh = async () => {
     setRefreshing(true);
-    await loadDeliveries();
+    await load();
     setRefreshing(false);
-  }, [loadDeliveries]);
+  };
 
-  const openDetail = useCallback((delivery: Delivery) => {
-    router.push({ pathname: '/delivery-detail', params: { id: String(delivery.id) } });
-  }, []);
+  const toggleOnline = async (value: boolean) => {
+    setSavingOnline(true);
+    setOnline(value);
+    try {
+      await api.put('/transporter/availability', { is_online: value });
+      await load();
+    } catch (e) {
+      setOnline(!value);
+      showMessage('Could not update status', extractErrorMessage(e, 'Please try again.'));
+    } finally {
+      setSavingOnline(false);
+    }
+  };
 
-  const handleAccept = useCallback(
-    async (delivery: Delivery) => {
-      if (acceptingId != null) return;
-      setAcceptingId(delivery.id);
+  const accept = (d: Delivery) => {
+    confirmAction('Accept this load?', `${pickupOf(d)} → ${destinationOf(d)}\n${formatMoney(d.offered_price)}`, async () => {
+      setAcceptingId(d.id);
       try {
-        await api.post(`/transporter/deliveries/${delivery.id}/accept`);
-        Alert.alert(
-          'Delivery accepted',
-          `Order ${orderLabel(delivery)} is now yours. Head to the pickup point to begin.`,
-          [
-            {
-              text: 'View Details',
-              onPress: () => openDetail(delivery),
-            },
-            { text: 'Later', style: 'cancel' },
-          ]
-        );
-        await loadDeliveries();
-      } catch (error) {
-        Alert.alert('Could not accept', extractErrorMessage(error, 'Please try again.'));
+        await api.post(`/transporter/deliveries/${d.id}/accept`);
+        await load();
+        router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } });
+      } catch (e) {
+        showMessage('Could not accept', extractErrorMessage(e, 'Please try again.'));
       } finally {
         setAcceptingId(null);
       }
-    },
-    [acceptingId, loadDeliveries, openDetail]
-  );
-
-  const renderCard = ({ item }: { item: Delivery }) => {
-    const meta = statusMeta(item.status);
-    const posted = formatDateTime(item.created_at ?? item.offered_at);
-    return (
-      <Card style={styles.card}>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => openDetail(item)}>
-          <View style={styles.cardTopRow}>
-            <Badge label={meta.label} color={meta.color} size="sm" />
-            <PriceTag price={fare(item)} size="sm" />
-          </View>
-          <Text style={styles.orderNumber}>{orderLabel(item)}</Text>
-          {item.order?.business?.name ? (
-            <Text style={styles.businessName}>{item.order.business.name}</Text>
-          ) : null}
-          <View style={styles.addressBlock}>
-            <AddressRow dotColor={COLORS.green[500]} address={pickupAddress(item)} />
-            <AddressRow dotColor={COLORS.red[500]} address={dropoffAddress(item)} />
-          </View>
-          <View style={styles.metaRow}>
-            <View style={styles.distanceChip}>
-              <Text style={styles.distanceText}>{getDistanceLabel(item, userLocation)}</Text>
-            </View>
-            {posted ? <Text style={styles.metaText}>Posted {posted}</Text> : null}
-          </View>
-        </TouchableOpacity>
-        {tab === 'available' ? (
-          <Button
-            title="Accept Delivery"
-            onPress={() => handleAccept(item)}
-            loading={acceptingId === item.id}
-            disabled={acceptingId != null && acceptingId !== item.id}
-            style={styles.acceptButton}
-          />
-        ) : null}
-      </Card>
-    );
+    }, 'Accept');
   };
 
-  const renderSegmentedControl = () => (
-    <View style={styles.segmentWrap}>
-      <View style={styles.segment}>
-        {TABS.map(({ key, label }) => {
-          const isActive = tab === key;
-          const count = key === 'available' ? available.length : mine.length;
-          return (
-            <TouchableOpacity
-              key={key}
-              onPress={() => setTab(key)}
-              activeOpacity={0.8}
-              style={[styles.segmentButton, isActive && styles.segmentButtonActive]}
-            >
-              <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
-                {label}
-                {count > 0 ? ` (${count})` : ''}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
-  );
+  if (loading) return <LoadingScreen />;
 
-  const listData = tab === 'available' ? available : mine;
-
-  if (initialLoading) {
-    return <LoadingScreen />;
-  }
+  const active = mine.filter((d) => ACTIVE.has(d.status));
+  const name = user?.name?.trim() || 'Driver';
+  const initial = name.charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header
-        title="Deliveries"
-        subtitle={`${mine.filter((d) => ACTIVE_STATUSES.has(d.status)).length} active · ${available.length} available`}
-        rightAction={
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              onPress={() => router.push({ pathname: '/notifications' })}
-              activeOpacity={0.7}
-              style={styles.notificationLink}
-            >
-              <Text style={styles.mapLinkText}>Alerts</Text>
-              {unreadCount > 0 ? (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => router.push({ pathname: '/map' })}
-              activeOpacity={0.7}
-              style={styles.mapLink}
-            >
-              <Text style={styles.mapLinkText}>Map</Text>
-            </TouchableOpacity>
-          </View>
-        }
-      />
-      {loadError ? (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{loadError}</Text>
-          <TouchableOpacity onPress={handleRefresh} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.retryText}>Retry</Text>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <View style={styles.header}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initial}</Text>
+        </View>
+        <View style={styles.headerText}>
+          <Text style={styles.greeting}>{greetingFor()}</Text>
+          <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+          <Text style={styles.tagline}>Move cargo, get paid</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity testID="open-map" style={styles.roundButton} onPress={() => router.push('/map')}>
+            <MaterialIcons name="map" size={20} color={COLORS.primaryDark} />
+          </TouchableOpacity>
+          <TouchableOpacity testID="open-notifications" style={styles.roundButton} onPress={() => router.push('/(transporter)/notifications')}>
+            <MaterialIcons name="notifications-none" size={22} color={COLORS.primaryDark} />
+            {unread > 0 ? (
+              <View style={styles.dot}>
+                <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         </View>
-      ) : null}
-      {offers.length > 0 ? (
-        <TouchableOpacity
-          style={styles.offerBanner}
-          activeOpacity={0.85}
-          onPress={() =>
-            router.push({
-              pathname: '/delivery-request',
-              params: { id: String(offers[0].id) },
-            })
-          }
-        >
-          <View style={styles.offerIconRing}>
-            <Text style={styles.offerIcon}>!</Text>
-          </View>
-          <View style={styles.offerText}>
-            <Text style={styles.offerTitle}>
-              {offers.length === 1 ? 'New load request' : `${offers.length} load requests`}
-            </Text>
-            <Text style={styles.offerSubtitle} numberOfLines={1}>
-              {pickupAddress(offers[0])} → {dropoffAddress(offers[0])}
-            </Text>
-            <Text style={styles.offerFare}>{formatMoney(fare(offers[0]))}</Text>
-          </View>
-          <Text style={styles.offerChevron}>{'>'}</Text>
-        </TouchableOpacity>
-      ) : null}
-      <FlatList
-        data={listData}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={renderCard}
-        ListHeaderComponent={renderSegmentedControl}
-        ListEmptyComponent={
-          tab === 'available' ? (
-            <EmptyState
-              title="No available deliveries"
-              subtitle="New orders will appear here. Pull down to refresh."
-            />
-          ) : (
-            <EmptyState
-              title="No deliveries yet"
-              subtitle="Accept an available delivery to get started."
-              actionTitle="Browse Available"
-              onAction={() => setTab('available')}
-            />
-          )
-        }
-        contentContainerStyle={
-          listData.length === 0 ? styles.listContentEmpty : styles.listContent
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
-          />
-        }
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
         showsVerticalScrollIndicator={false}
-      />
+      >
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroEyebrow}>M-TAI • TRANSPORT</Text>
+              <Text style={styles.heroTitle}>{online ? 'You are online' : 'You are offline'}</Text>
+              <Text style={styles.heroSub}>
+                {online ? 'Nearby loads will be offered to you.' : 'Go online to receive load requests.'}
+              </Text>
+            </View>
+            <Switch
+              testID="online-switch"
+              value={online}
+              disabled={savingOnline}
+              onValueChange={toggleOnline}
+              trackColor={{ false: 'rgba(255,255,255,0.35)', true: COLORS.white }}
+              thumbColor={online ? COLORS.primary : COLORS.gray[200]}
+            />
+          </View>
+          <View style={styles.statsRow}>
+            <Stat label="Active" value={active.length} />
+            <Stat label="Available" value={available.length} />
+            <Stat label="Completed" value={completed} />
+          </View>
+        </View>
+
+        {error ? (
+          <TouchableOpacity style={styles.errorBanner} onPress={refresh}>
+            <MaterialIcons name="error-outline" size={18} color={COLORS.red[700]} />
+            <Text style={styles.errorText}>{error} Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {offers.length > 0 ? (
+          <TouchableOpacity
+            testID="offer-banner"
+            style={styles.offer}
+            activeOpacity={0.85}
+            onPress={() => router.push({ pathname: '/delivery-request', params: { id: String(offers[0].id) } })}
+          >
+            <View style={styles.offerIcon}>
+              <MaterialIcons name="notifications-active" size={22} color={COLORS.white} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.offerTitle}>{offers.length === 1 ? 'New load request' : `${offers.length} load requests`}</Text>
+              <Text style={styles.offerRoute} numberOfLines={1}>{pickupOf(offers[0])} → {destinationOf(offers[0])}</Text>
+              <Text style={styles.offerFare}>{formatMoney(offers[0].offered_price)}</Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color={COLORS.primaryDark} />
+          </TouchableOpacity>
+        ) : null}
+
+        <SectionHeader title="Current jobs" action={mine.length ? 'See all' : undefined} onAction={() => router.push('/jobs')} />
+        {active.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <MaterialIcons name="local-shipping" size={22} color={COLORS.gray[400]} />
+            <Text style={styles.emptyText}>No active job. Accept a load below to start.</Text>
+          </View>
+        ) : (
+          active.map((d) => (
+            <JobCard key={d.id} delivery={d} onPress={() => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } })} />
+          ))
+        )}
+
+        <SectionHeader title="Available loads" />
+        {available.length === 0 ? (
+          <EmptyState
+            icon={<MaterialIcons name="inventory-2" size={40} color={COLORS.primary} />}
+            title="No loads right now"
+            subtitle="New loads near you appear here. Pull down to refresh."
+          />
+        ) : (
+          available.map((d) => {
+            const km =
+              myCoords && d.pickup_latitude != null && d.pickup_longitude != null
+                ? kmBetween(myCoords, { latitude: d.pickup_latitude, longitude: d.pickup_longitude })
+                : null;
+            return (
+              <JobCard
+                key={d.id}
+                delivery={d}
+                distance={km}
+                onPress={() => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } })}
+                footer={
+                  <Button
+                    testID={`accept-${d.id}`}
+                    title="Accept load"
+                    onPress={() => accept(d)}
+                    loading={acceptingId === d.id}
+                    disabled={acceptingId !== null && acceptingId !== d.id}
+                    style={{ marginTop: SPACING.sm }}
+                  />
+                }
+              />
+            );
+          })
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action ? (
+        <TouchableOpacity onPress={onAction}>
+          <Text style={styles.sectionAction}>{action}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  mapLink: {
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm - 2,
-  },
-  notificationLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
-    backgroundColor: COLORS.gray[100],
-    borderRadius: RADIUS.full,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm - 2,
-  },
-  unreadBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  unreadBadgeText: {
-    color: COLORS.white,
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.bold,
-  },
-  mapLinkText: {
-    color: COLORS.primaryDark,
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.bold,
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.red[100],
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-  },
-  errorText: {
-    flex: 1,
-    color: COLORS.red[700],
-    fontSize: FONTS.size.sm,
-    marginRight: SPACING.sm,
-  },
-  retryText: {
-    color: COLORS.red[700],
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.bold,
-  },
-  segmentWrap: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
-  },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.gray[100],
-    borderRadius: RADIUS.full,
-    padding: 4,
-  },
-  segmentButton: {
-    flex: 1,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.full,
-    alignItems: 'center',
-  },
-  segmentButtonActive: {
-    backgroundColor: COLORS.white,
-    ...SHADOWS.sm,
-  },
-  segmentText: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.semibold,
-    color: COLORS.textLight,
-  },
-  segmentTextActive: {
-    color: COLORS.primaryDark,
-  },
-  listContent: {
-    paddingBottom: SPACING.xxl + SPACING.lg,
-  },
-  listContentEmpty: {
-    flexGrow: 1,
-  },
-  card: {
-    marginTop: SPACING.md,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
-  },
-  orderNumber: {
-    fontSize: FONTS.size.lg,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  businessName: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
-  addressBlock: {
-    marginTop: SPACING.md,
-    gap: SPACING.sm,
-  },
-  addressRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.sm,
-  },
-  addressDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginTop: 4,
-  },
-  addressText: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    color: COLORS.gray[700],
-    lineHeight: 20,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: SPACING.md,
-    gap: SPACING.sm,
-  },
-  distanceChip: {
-    backgroundColor: COLORS.gray[100],
-    borderRadius: RADIUS.full,
-    paddingVertical: SPACING.xs,
-    paddingHorizontal: SPACING.sm + 4,
-  },
-  distanceText: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.semibold,
-    color: COLORS.gray[600],
-  },
-  metaText: {
-    fontSize: FONTS.size.xs,
-    color: COLORS.textLight,
-  },
-  acceptButton: {
-    marginTop: SPACING.md,
-  },
-  offerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.secondary,
-    ...SHADOWS.md,
-  },
-  offerIconRing: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  offerIcon: {
-    color: COLORS.white,
-    fontSize: FONTS.size.xl,
-    fontFamily: FONTS.bold,
-  },
-  offerText: {
-    flex: 1,
-  },
-  offerTitle: {
-    color: COLORS.white,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-  },
-  offerSubtitle: {
-    color: COLORS.gray[300],
-    fontSize: FONTS.size.sm,
-    marginTop: 2,
-  },
-  offerFare: {
-    color: COLORS.primary,
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.semibold,
-    marginTop: 4,
-  },
-  offerChevron: {
-    color: COLORS.white,
-    fontSize: FONTS.size.xl,
-  },
+  safe: { flex: 1, backgroundColor: COLORS.background },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: SPACING.sm + 4, paddingBottom: SPACING.sm },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.primaryDark },
+  headerText: { flex: 1, marginHorizontal: SPACING.sm },
+  greeting: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight },
+  userName: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.text, marginTop: 2 },
+  tagline: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight, marginTop: 2 },
+  headerActions: { flexDirection: 'row', gap: SPACING.sm },
+  roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', ...SHADOWS.sm },
+  dot: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.red[500], alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  dotText: { color: COLORS.white, fontSize: 10, fontFamily: FONTS.bold },
+  scroll: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
+  hero: { backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, marginTop: SPACING.sm, ...SHADOWS.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  heroEyebrow: { color: COLORS.white, fontSize: FONTS.size.xs, fontFamily: FONTS.bold, letterSpacing: 1.5 },
+  heroTitle: { color: COLORS.white, fontSize: 22, fontFamily: FONTS.bold, marginTop: SPACING.xs },
+  heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: FONTS.size.sm, fontFamily: FONTS.regular, marginTop: 2 },
+  statsRow: { flexDirection: 'row', marginTop: SPACING.lg, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: RADIUS.md, paddingVertical: SPACING.sm },
+  stat: { flex: 1, alignItems: 'center' },
+  statValue: { color: COLORS.white, fontSize: FONTS.size.xl, fontFamily: FONTS.bold },
+  statLabel: { color: 'rgba(255,255,255,0.88)', fontSize: FONTS.size.xs, fontFamily: FONTS.medium },
+  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.red[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2, marginTop: SPACING.md },
+  errorText: { color: COLORS.red[700], fontFamily: FONTS.medium, fontSize: FONTS.size.sm, flex: 1 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, marginTop: SPACING.md, borderWidth: 1.5, borderColor: COLORS.primary, ...SHADOWS.md },
+  offerIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  offerTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.text },
+  offerRoute: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight },
+  offerFare: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.primaryDark, marginTop: 2 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.lg, marginBottom: SPACING.sm },
+  sectionTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.lg, color: COLORS.text },
+  sectionAction: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
+  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, ...SHADOWS.sm },
+  emptyText: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, flex: 1 },
 });

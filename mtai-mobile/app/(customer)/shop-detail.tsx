@@ -27,6 +27,8 @@ import Input from '../../src/components/Input';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import SearchBar from '../../src/components/SearchBar';
+import SavedOrdersBar, { type SavedOrderDetail } from '../../src/components/SavedOrdersBar';
+import ClosureNoticeBanner, { type ClosureNotice } from '../../src/components/ClosureNoticeBanner';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
@@ -82,6 +84,7 @@ export default function ShopDetailScreen() {
   const addItem = useCartStore((s) => s.addItem);
 
   const [shop, setShop] = useState<Shop | null>(null);
+  const [closureNotice, setClosureNotice] = useState<ClosureNotice | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
@@ -127,6 +130,7 @@ export default function ShopDetailScreen() {
     try {
       const res = await api.get(`/shops/${shopId}`);
       setShop(res.data?.data ?? res.data);
+      setClosureNotice(res.data?.closure_notice ?? null);
     } catch (err: any) {
       setShop(null);
       setError(
@@ -214,6 +218,28 @@ export default function ShopDetailScreen() {
         (r) => r.product && Number(r.quantity) > 0 && Number.isInteger(Number(r.quantity))
       ),
     [rows]
+  );
+
+  const loadSavedList = useCallback(
+    (list: SavedOrderDetail) => {
+      const base = nextKey;
+      const loaded: OrderRow[] = list.items.map((it, i) => ({
+        ...createEmptyRow(base + i),
+        query: it.name ?? '',
+        product: {
+          id: it.product_id,
+          name: it.name ?? '',
+          price: it.unit_price ?? 0,
+          selling_price: it.unit_price ?? 0,
+          unit: it.unit ?? undefined,
+        } as unknown as Product,
+        quantity: String(it.quantity),
+      }));
+      loaded.push(createEmptyRow(base + loaded.length));
+      setRows(loaded);
+      setNextKey(base + loaded.length + 1);
+    },
+    [nextKey]
   );
 
   const grandTotal = useMemo(
@@ -426,6 +452,7 @@ export default function ShopDetailScreen() {
           />
         }
       >
+        <ClosureNoticeBanner notice={closureNotice} />
         {/* Shop Banner Card */}
         <Card style={styles.shopCard}>
           <View style={styles.shopHeaderRow}>
@@ -650,6 +677,18 @@ export default function ShopDetailScreen() {
             <Text style={styles.createHint}>
               Type products listed in this store and enter quantity. Stock availability is confirmed by the store after submission.
             </Text>
+
+            {user && shopId && orderStep === 'entry' ? (
+              <SavedOrdersBar
+                shopId={shopId}
+                items={validItems.map((r) => ({ product_id: Number(r.product!.id), quantity: Number(r.quantity) }))}
+                onLoad={loadSavedList}
+                onNew={() => {
+                  setRows([createEmptyRow(nextKey)]);
+                  setNextKey((k) => k + 1);
+                }}
+              />
+            ) : null}
 
             {orderStep === 'preview' ? (
               <View style={styles.previewWrap}>

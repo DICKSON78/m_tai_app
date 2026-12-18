@@ -3,7 +3,8 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { getToken, clearAuth } from '../utils/storage';
 import { usePersonalModeStore } from '../store/personalModeStore';
 
-const API_URL = Constants.expoConfig?.extra?.apiUrl || 'https://www.mtai.co.tz';
+// EXPO_PUBLIC_API_URL lets local/web testing point at a dev backend without editing app.json.
+const API_URL = process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || 'https://www.mtai.co.tz';
 
 const api = axios.create({
   baseURL: `${API_URL}/api`,

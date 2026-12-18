@@ -23,14 +23,19 @@ const STATUS_COLORS: Record<string, string> = {
   accepted: '#8B5CF6',
   in_transit: '#5B8DEF',
   delivered: COLORS.success,
+  transferred: COLORS.gray[500],
   cancelled: COLORS.error,
 };
 
 interface DeliveryItem {
   id: number;
   status: string;
-  pickup_address: string;
-  delivery_address: string;
+  pickup_address?: string;
+  delivery_address?: string;
+  pickup_location?: string;
+  destination?: string;
+  item_description?: string;
+  leg_number?: number;
   estimated_delivery?: string;
   order?: { id: number; order_number: string; total?: number };
 }
@@ -131,7 +136,7 @@ export default function DeliveriesScreen() {
 
   const openDelivery = useCallback(
     (id: number) => {
-      router.push({ pathname: '/delivery-detail', params: { id: String(id) } });
+      router.push({ pathname: '/(customer)/delivery-detail', params: { id: String(id) } });
     },
     [router]
   );
@@ -149,10 +154,22 @@ export default function DeliveriesScreen() {
             <Text style={styles.orderNumber}>{orderNumber}</Text>
             <Badge label={meta.label} color={meta.color} size="sm" />
           </View>
+          {item.item_description ? (
+            <Text style={styles.itemText} numberOfLines={1}>
+              {item.item_description}
+              {item.leg_number && item.leg_number > 1 ? ` · Leg ${item.leg_number}` : ''}
+            </Text>
+          ) : null}
+          <View style={styles.addressRow}>
+            <Text style={styles.addressLabel}>From</Text>
+            <Text style={styles.addressText} numberOfLines={1}>
+              {item.pickup_location ?? item.pickup_address ?? '-'}
+            </Text>
+          </View>
           <View style={styles.addressRow}>
             <Text style={styles.addressLabel}>To</Text>
             <Text style={styles.addressText} numberOfLines={1}>
-              {item.delivery_address}
+              {item.destination ?? item.delivery_address ?? '-'}
             </Text>
           </View>
           {item.estimated_delivery ? (
@@ -254,6 +271,12 @@ const styles = StyleSheet.create({
     fontSize: FONTS.size.md,
     fontFamily: FONTS.bold,
     color: COLORS.text,
+  },
+  itemText: {
+    fontFamily: FONTS.semibold,
+    fontSize: FONTS.size.md,
+    color: COLORS.text,
+    marginTop: SPACING.xs,
   },
   addressRow: {
     flexDirection: 'row',

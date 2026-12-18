@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import api from '../../src/api/client';
+import { showMessage } from '../../src/utils/dialog';
 import { Delivery } from '../../src/api/types';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
@@ -165,19 +166,15 @@ export default function DeliveryRequestScreen() {
     setAccepting(true);
     try {
       await api.post(`/transporter/deliveries/${delivery.id}/accept`);
-      Alert.alert('Delivery accepted', 'Head to the pickup point. You can now track the load.', [
-        {
-          text: 'Track Load',
-          onPress: () =>
-            router.replace({
-              pathname: '/(transporter)/delivery-detail',
-              params: { id: String(delivery.id) },
-            }),
-        },
-      ]);
+      showMessage('Delivery accepted', 'Head to the pickup point. You can now track the load.', () =>
+        router.replace({
+          pathname: '/(transporter)/delivery-detail',
+          params: { id: String(delivery.id) },
+        }),
+      );
     } catch (error) {
       respondedRef.current = false;
-      Alert.alert('Could not accept', extractErrorMessage(error, 'Please try again.'));
+      showMessage('Could not accept', extractErrorMessage(error, 'Please try again.'));
     } finally {
       setAccepting(false);
     }
@@ -194,7 +191,7 @@ export default function DeliveryRequestScreen() {
       router.replace('/(transporter)');
     } catch (error) {
       respondedRef.current = false;
-      Alert.alert('Could not reject', extractErrorMessage(error, 'Please try again.'));
+      showMessage('Could not reject', extractErrorMessage(error, 'Please try again.'));
     } finally {
       setRejecting(false);
     }

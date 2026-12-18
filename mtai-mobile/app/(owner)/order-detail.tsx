@@ -15,6 +15,7 @@ import { Order } from '../../src/api/types';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
+import OrderClaimCard from '../../src/components/OrderClaimCard';
 import Card from '../../src/components/Card';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
@@ -309,6 +310,8 @@ export default function OwnerOrderDetailScreen() {
               <Badge label={stockMeta.label} color={stockMeta.color} size="sm" />
             </View>
           </Card>
+
+          <OrderClaimCard order={order as any} rolePrefix="owner" onChanged={fetchOrder} />
 
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Customer</Text>

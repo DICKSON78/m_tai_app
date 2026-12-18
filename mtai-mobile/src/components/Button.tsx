@@ -18,6 +18,7 @@ interface Props {
   style?: ViewStyle;
   textStyle?: TextStyle;
   icon?: React.ReactNode;
+  testID?: string;
 }
 
 const HEIGHTS: Record<NonNullable<Props['size']>, number> = { sm: 36, md: 44, lg: 48 };
@@ -34,6 +35,7 @@ export default function Button({
   style,
   textStyle,
   icon,
+  testID,
 }: Props) {
   const isOutline = variant === 'outline';
   const isGhost = variant === 'ghost';
@@ -55,6 +57,8 @@ export default function Button({
 
   return (
     <TouchableOpacity
+      testID={testID}
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.7}

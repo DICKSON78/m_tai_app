@@ -2,10 +2,11 @@ import React from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
-import type { TransporterMapHandle, TransporterMapProps, Region } from './TransporterMap';
+// Type-only: a value re-export from './TransporterMap' resolves back to this
+// .web file on web and recurses forever ("Maximum call stack size exceeded").
+import type { TransporterMapHandle, TransporterMapProps, Region } from './TransporterMap.native';
 
-export { TransporterMapHandle, Region } from './TransporterMap';
-export type { TransporterMapProps } from './TransporterMap';
+export type { TransporterMapHandle, TransporterMapProps, Region } from './TransporterMap.native';
 
 interface DeliveryItem {
   id: number;

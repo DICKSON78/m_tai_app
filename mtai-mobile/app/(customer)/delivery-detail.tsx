@@ -21,6 +21,8 @@ import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
+import ReceiverDeliveryPanel from '../../src/components/ReceiverDeliveryPanel';
+import type { Delivery } from '../../src/api/types';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
 
 const STATUS_FLOW = ['pending', 'accepted', 'in_transit', 'delivered'] as const;
@@ -38,8 +40,11 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
 interface DeliveryDetail {
   id: number;
   status: string;
-  pickup_address: string;
-  delivery_address: string;
+  pickup_address?: string;
+  delivery_address?: string;
+  pickup_location?: string;
+  destination?: string;
+  item_description?: string;
   latitude?: number | null;
   longitude?: number | null;
   estimated_delivery?: string | null;
@@ -53,11 +58,13 @@ interface DeliveryDetail {
   };
   transporter?: {
     id: number;
-    name: string;
+    name?: string;
+    full_name?: string;
     phone?: string;
     avatar?: string;
     vehicle_type?: string;
     vehicle_plate?: string;
+    plate_number?: string;
   };
 }
 
@@ -128,12 +135,6 @@ export default function DeliveryDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [confirmCode, setConfirmCode] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [showIncidentForm, setShowIncidentForm] = useState(false);
-  const [incidentType, setIncidentType] = useState('damage');
-  const [incidentDescription, setIncidentDescription] = useState('');
-  const [submittingIncident, setSubmittingIncident] = useState(false);
 
   const fetchDelivery = useCallback(async () => {
     if (!Number.isFinite(deliveryId)) {
@@ -164,47 +165,6 @@ export default function DeliveryDetailScreen() {
     setRefreshing(false);
   }, [fetchDelivery]);
 
-  const handleConfirmCompletion = useCallback(async () => {
-    if (!delivery || confirming) return;
-    if (!confirmCode.trim()) {
-      Alert.alert('Completion code required', 'Enter the code from the transporter/receiver handover.');
-      return;
-    }
-    setConfirming(true);
-    try {
-      await api.post(`/deliveries/${delivery.id}/confirm-completion`, { completion_code: confirmCode.trim() });
-      setConfirmCode('');
-      await fetchDelivery();
-      Alert.alert('Delivery confirmed', 'Thank you. Delivery has been marked as completed.');
-    } catch (error: any) {
-      Alert.alert('Could not confirm', error?.response?.data?.message || 'Please check the code and try again.');
-    } finally {
-      setConfirming(false);
-    }
-  }, [delivery, confirming, confirmCode, fetchDelivery]);
-
-  const handleSubmitIncident = useCallback(async () => {
-    if (!delivery || submittingIncident) return;
-    if (!incidentDescription.trim()) {
-      Alert.alert('Missing details', 'Please describe the incident.');
-      return;
-    }
-    setSubmittingIncident(true);
-    try {
-      await api.post(`/deliveries/${delivery.id}/incidents`, {
-        incident_type: incidentType,
-        description: incidentDescription.trim(),
-      });
-      setIncidentDescription('');
-      setShowIncidentForm(false);
-      Alert.alert('Incident reported', 'The incident was recorded. No automatic action was taken.');
-    } catch (error: any) {
-      Alert.alert('Could not report incident', error?.response?.data?.message || 'Please try again.');
-    } finally {
-      setSubmittingIncident(false);
-    }
-  }, [delivery, submittingIncident, incidentType, incidentDescription]);
-
   if (loading && !delivery) {
     return <LoadingScreen />;
   }
@@ -228,7 +188,13 @@ export default function DeliveryDetailScreen() {
   const flowIndex = (STATUS_FLOW as readonly string[]).indexOf(normalizedStatus);
   const hasCoords = delivery.latitude != null && delivery.longitude != null;
   const order = delivery.order;
-  const transporter = delivery.transporter;
+  const transporter = delivery.transporter
+    ? {
+        ...delivery.transporter,
+        name: delivery.transporter.full_name ?? delivery.transporter.name ?? 'Transporter',
+        vehicle_plate: delivery.transporter.plate_number ?? delivery.transporter.vehicle_plate,
+      }
+    : undefined;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -251,6 +217,7 @@ export default function DeliveryDetailScreen() {
             {order?.total != null ? <PriceTag price={order.total} /> : null}
           </View>
           <Text style={styles.orderNumber}>#{order?.order_number ?? delivery.id}</Text>
+          {delivery.item_description ? <Text style={styles.addressText}>{delivery.item_description}</Text> : null}
           {delivery.estimated_delivery ? (
             <Text style={styles.etaText}>
               Estimated delivery · {formatDateTime(delivery.estimated_delivery)}
@@ -315,13 +282,13 @@ export default function DeliveryDetailScreen() {
             <View style={[styles.addressTag, { backgroundColor: COLORS.green[500] }]}>
               <Text style={styles.addressTagText}>PICKUP</Text>
             </View>
-            <Text style={styles.addressText}>{delivery.pickup_address}</Text>
+            <Text style={styles.addressText}>{delivery.pickup_location ?? delivery.pickup_address ?? '-'}</Text>
           </View>
           <View style={styles.addressBlock}>
             <View style={[styles.addressTag, { backgroundColor: COLORS.red[500] }]}>
               <Text style={styles.addressTagText}>DROP-OFF</Text>
             </View>
-            <Text style={styles.addressText}>{delivery.delivery_address}</Text>
+            <Text style={styles.addressText}>{delivery.destination ?? delivery.delivery_address ?? '-'}</Text>
           </View>
         </Card>
 
@@ -370,58 +337,7 @@ export default function DeliveryDetailScreen() {
           </Card>
         ) : null}
 
-        {normalizedStatus !== 'cancelled' ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Confirm Delivery / Incident</Text>
-            {delivery.status === 'delivered' ? (
-              <Text style={styles.confirmedText}>Delivery completed.</Text>
-            ) : (
-              <>
-                <Text style={styles.helperText}>When you receive goods, enter the one-time completion code from the transporter.</Text>
-                <View style={styles.inputLike}>
-                  <TextInput
-                    value={confirmCode}
-                    onChangeText={setConfirmCode}
-                    placeholder="Enter completion code"
-                    placeholderTextColor={COLORS.textMuted}
-                    style={styles.textInput}
-                    keyboardType="number-pad"
-                  />
-                </View>
-                <View style={{ marginTop: SPACING.sm }}>
-                  <ButtonWrap label={confirming ? 'Confirming...' : 'Confirm Completion'} onPress={handleConfirmCompletion} disabled={confirming} />
-                </View>
-              </>
-            )}
-            <View style={{ marginTop: SPACING.md }}>
-              <ButtonWrap label={showIncidentForm ? 'Cancel Incident Report' : 'Report Incident'} onPress={() => setShowIncidentForm((v) => !v)} outline />
-            </View>
-            {showIncidentForm ? (
-              <View style={{ marginTop: SPACING.md, gap: SPACING.sm }}>
-                <Text style={styles.infoLabel}>Incident type</Text>
-                <View style={styles.incidentTypeRow}>
-                  {['damage', 'delay', 'missing_item', 'other'].map((t) => (
-                    <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.typeChipActive]} onPress={() => setIncidentType(t)}>
-                      <Text style={[styles.typeChipText, incidentType === t && styles.typeChipTextActive]}>{t.replace('_', ' ')}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <View style={styles.inputLike}>
-                  <TextInput
-                    value={incidentDescription}
-                    onChangeText={setIncidentDescription}
-                    placeholder="Describe incident (manual record, no automatic action)"
-                    placeholderTextColor={COLORS.textMuted}
-                    style={[styles.textInput, { minHeight: 60 }]}
-                    multiline
-                  />
-                </View>
-                <ButtonWrap label={submittingIncident ? 'Submitting...' : 'Submit Incident Report'} onPress={handleSubmitIncident} disabled={submittingIncident} />
-                <Text style={styles.helperText}>Manual record only. No auto-fault, no auto-deduction.</Text>
-              </View>
-            ) : null}
-          </Card>
-        ) : null}
+        <ReceiverDeliveryPanel delivery={delivery as unknown as Delivery} onChanged={fetchDelivery} />
       </ScrollView>
     </SafeAreaView>
   );
