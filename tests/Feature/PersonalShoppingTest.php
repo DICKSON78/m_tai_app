@@ -30,8 +30,15 @@ class PersonalShoppingTest extends TestCase
             'status' => 'active',
             'is_published' => true,
         ]);
+        // Requirements §9/§11: the owner's own dormant shop takes no new orders,
+        // but their free personal customer identity can buy from other shops.
+        $seller = Business::factory()->create([
+            'user_id' => User::factory()->create(['role' => 'business_owner'])->id,
+            'status' => 'active',
+            'is_published' => true,
+        ]);
         $product = Product::factory()->create([
-            'business_id' => $business->id,
+            'business_id' => $seller->id,
             'is_published' => true,
             'is_draft' => false,
             'quantity' => 0,

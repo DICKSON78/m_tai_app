@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Subscription;
+use App\Services\SubscriptionLifecycle;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,10 +30,8 @@ class SubscriptionReadOnlyMiddleware
             return $next($request);
         }
 
-        $subscription = Subscription::where('business_id', $businessId)
-            ->latest('end_date')
-            ->latest('id')
-            ->first();
+        $lifecycle = app(SubscriptionLifecycle::class);
+        $subscription = $lifecycle->latestFor((int) $businessId);
 
         // Backward compatible: no subscription record => no lock.
         if (!$subscription) {
@@ -48,7 +46,8 @@ class SubscriptionReadOnlyMiddleware
             ], 423);
         }
 
-        if ($status === 'expired' || ($subscription->end_date && now()->startOfDay()->greaterThan($subscription->end_date->copy()->addDays(7)))) {
+        // D-17: grace is 7 days after the due date, EAT cutoff 23:59:59.
+        if ($lifecycle->stateFromSubscription($subscription)['state'] === 'dormant') {
             return response()->json([
                 'message' => 'Kipindi cha malipo kimeisha (ikiwa ni pamoja na siku 7 za grace). Akaunti iko read-only mpaka ulipie.',
                 'subscription_status' => 'read_only',

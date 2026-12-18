@@ -141,6 +141,13 @@ class OrderController extends Controller
                 if (! $business || $business->status !== 'active' || ! $business->is_published) {
                     return response()->json(['message' => 'One or more shops are not accepting orders.'], 422);
                 }
+                // Requirements §9: a DORMANT shop receives no new orders.
+                if (app(\App\Services\SubscriptionLifecycle::class)->isDormant($business)) {
+                    return response()->json([
+                        'message' => 'This shop is temporarily unavailable and is not accepting new orders.',
+                        'shop_state' => 'dormant',
+                    ], 422);
+                }
             }
         }
 

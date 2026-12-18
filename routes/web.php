@@ -9,6 +9,9 @@ Route::get('/marketplace/{businessId}', function (string $businessId) {
         ->where('status', 'active')
         ->where('is_published', true)
         ->first();
+    if ($business && app(\App\Services\SubscriptionLifecycle::class)->isDormant($business)) {
+        $business = null;
+    }
 
     $descriptionParts = $business
         ? array_filter([

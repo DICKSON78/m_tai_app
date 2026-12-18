@@ -15,7 +15,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Per-request cache of the latest subscription per business.
+        $this->app->scoped(\App\Services\SubscriptionLifecycle::class);
     }
 
     /**

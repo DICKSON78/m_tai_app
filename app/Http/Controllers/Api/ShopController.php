@@ -7,6 +7,7 @@ use App\Http\Resources\PublicBusinessResource;
 use App\Http\Resources\PublicProductResource;
 use App\Models\Business;
 use App\Models\Product;
+use App\Services\SubscriptionLifecycle;
 use Illuminate\Http\Request;
 
 class ShopController extends Controller
@@ -17,6 +18,7 @@ class ShopController extends Controller
 
         $businesses = Business::where('status', 'active')
             ->where('is_published', true)
+            ->whereNotIn('id', $this->lifecycle()->dormantBusinessIds())
             ->when($request->filled('q'), function ($q) use ($request) {
                 $q->where(function ($sub) use ($request) {
                     $sub->where('business_name', 'like', "%{$request->q}%")
@@ -43,7 +45,9 @@ class ShopController extends Controller
               ->with('category');
         }]);
 
-        return new PublicBusinessResource($business);
+        return (new PublicBusinessResource($business))->additional([
+            'closure_notice' => $this->lifecycle()->closureNotice($business),
+        ]);
     }
 
     public function shopProducts(Request $request, Business $business)
@@ -86,6 +90,7 @@ class ShopController extends Controller
 
         return PublicProductResource::collection($products)->additional([
             'categories' => $categories,
+            'closure_notice' => $this->lifecycle()->closureNotice($business),
         ]);
     }
 
@@ -101,6 +106,7 @@ class ShopController extends Controller
                 $q->where('status', 'active')
                   ->where('is_published', true);
             })
+            ->whereNotIn('business_id', $this->lifecycle()->dormantBusinessIds())
             ->with(['category', 'business:id,business_name', 'images']);
 
         if ($request->has('search')) {
@@ -144,6 +150,7 @@ class ShopController extends Controller
                 $q->where('status', 'active')
                   ->where('is_published', true);
             })
+            ->whereNotIn('business_id', $this->lifecycle()->dormantBusinessIds())
             ->with(['category', 'business', 'images']);
 
         if ($request->has('search')) {
@@ -179,6 +186,13 @@ class ShopController extends Controller
 
     private function isPubliclyAvailable(Business $business): bool
     {
-        return $business->status === 'active' && (bool) $business->is_published;
+        return $business->status === 'active'
+            && (bool) $business->is_published
+            && ! $this->lifecycle()->isDormant($business);
+    }
+
+    private function lifecycle(): SubscriptionLifecycle
+    {
+        return app(SubscriptionLifecycle::class);
     }
 }
