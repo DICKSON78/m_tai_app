@@ -4,6 +4,8 @@ import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/casfeta/PageHeader';
 import { Truck, Clock, Package, CheckCircle } from 'lucide-react';
+import CompletionCodeModal from '../../components/delivery/CompletionCodeModal';
+import IncidentReportModal from '../../components/delivery/IncidentReportModal';
 
 const DELIVERY_TABS = [
     { key: '', label: 'All' },
@@ -17,6 +19,7 @@ const DELIVERY_STATUS_MAP = {
     accepted: { label: 'Accepted', classes: 'bg-blue-100 text-blue-700' },
     in_transit: { label: 'In Transit', classes: 'bg-green-100 text-green-700' },
     delivered: { label: 'Completed', classes: 'bg-green-100 text-green-700' },
+    transferred: { label: 'Transferred', classes: 'bg-gray-200 text-gray-700' },
     cancelled: { label: 'Cancelled', classes: 'bg-red-100 text-red-700' },
 };
 
@@ -38,6 +41,9 @@ export default function DeliveryListPage() {
     const [statusUpdating, setStatusUpdating] = useState(false);
     const [detailModalOpen, setDetailModalOpen] = useState(false);
     const [detailDelivery, setDetailDelivery] = useState(null);
+    const [codeDelivery, setCodeDelivery] = useState(null);
+    const [incidentFor, setIncidentFor] = useState(null);
+    const [flash, setFlash] = useState('');
 
     const fetchDeliveries = useCallback(async () => {
         setLoading(true);
@@ -76,27 +82,12 @@ export default function DeliveryListPage() {
         } catch (error) { console.error('Failed to update delivery status:', error); alert(error?.response?.data?.message || 'Failed to update delivery status. Please try again.'); } finally { setStatusUpdating(false); }
     };
 
-    const issueCompletionCode = async (delivery) => {
-        try {
-            const res = await api.post(`/deliveries/${delivery.id}/completion-code`);
-            const code = res.data?.completion_code;
-            alert(code ? `Completion code: ${code} (expires in 24h). Share with receiver.` : 'Completion code issued.');
-            fetchDeliveries();
-        } catch (e) { alert(e?.response?.data?.message || 'Failed to issue completion code.'); }
-    };
-
-    const reportIncident = async (delivery) => {
-        const description = window.prompt('Describe incident (manual record only, no automatic action):');
-        if (!description) return;
-        try {
-            await api.post(`/deliveries/${delivery.id}/incidents`, { incident_type: 'other', description });
-            alert('Incident recorded.');
-        } catch (e) { alert(e?.response?.data?.message || 'Failed to report incident.'); }
-    };
-
     return (
         <div className="space-y-6">
             <PageHeader title="My Deliveries" subtitle="Track and manage your deliveries" icon={<Truck size={20} />} />
+            {flash && <p className="text-sm text-[#00A886] bg-[#E6FBF6] rounded-lg px-3 py-2">{flash}</p>}
+            <CompletionCodeModal delivery={codeDelivery} onClose={() => setCodeDelivery(null)} onDone={() => { setFlash('Delivery confirmed with the receiver\'s code.'); fetchDeliveries(); }} />
+            <IncidentReportModal isOpen={!!incidentFor} deliveryId={incidentFor?.id} onClose={() => setIncidentFor(null)} onSubmitted={(inc) => setFlash(`Report ${inc?.reference_no || ''} submitted. M TAI will review it.`)} />
 
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
@@ -169,9 +160,8 @@ export default function DeliveryListPage() {
                                                     </button>
                                                     {row.status === 'pending' && <button onClick={() => openStatusModal(row, 'accepted')} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#00D4AA] hover:bg-[#00b894] transition-colors">Accept</button>}
                                                     {row.status === 'accepted' && <button onClick={() => openStatusModal(row, 'in_transit')} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-purple-600 hover:bg-purple-700 transition-colors">Start</button>}
-                                                    {row.status === 'in_transit' && <button onClick={() => openStatusModal(row, 'delivered')} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#00D4AA] hover:bg-[#00b894] transition-colors">Complete</button>}
-                                                    {(row.status === 'accepted' || row.status === 'in_transit') && <button onClick={() => issueCompletionCode(row)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#00D4AA] border border-[#00D4AA] hover:bg-[#00D4AA]/10 transition-colors">Issue Code</button>}
-                                                    {row.status !== 'cancelled' && row.status !== 'delivered' && <button onClick={() => reportIncident(row)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 border border-amber-300 hover:bg-amber-50 transition-colors">Incident</button>}
+                                                    {row.status === 'in_transit' && <button data-testid={`enter-code-${row.id}`} onClick={() => setCodeDelivery(row)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#00D4AA] hover:bg-[#00b894] transition-colors">Enter code</button>}
+                                                    {!['cancelled', 'delivered', 'transferred'].includes(row.status) && <button onClick={() => setIncidentFor(row)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 border border-amber-300 hover:bg-amber-50 transition-colors">Incident</button>}
                                                 </div>
                                             </td>
                                         </tr>

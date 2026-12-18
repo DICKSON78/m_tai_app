@@ -151,6 +151,10 @@ import Du4mePage from './pages/customer/Du4mePage';
 import OwnerDu4meListPage from './pages/owner/Du4meListPage';
 import ReviewFormPage from './pages/customer/ReviewFormPage';
 import NotFoundPage from './pages/NotFoundPage';
+import MyReportsPage from './pages/incidents/MyReportsPage';
+import IncidentDetailPage from './pages/incidents/IncidentDetailPage';
+import AdminIncidentsPage from './pages/admin/AdminIncidentsPage';
+import AdminIncidentShowPage from './pages/admin/AdminIncidentShowPage';
 
 function ProtectedRoute({ children, roles }) {
     const { user, loading } = useAuth();
@@ -293,6 +297,8 @@ function AppRoutes() {
             <Route path="/admin/finance" element={<ProtectedRoute roles={['admin']}><AdminFinancePage /></ProtectedRoute>} />
             <Route path="/admin/hr" element={<ProtectedRoute roles={['admin']}><AdminHRPage /></ProtectedRoute>} />
             <Route path="/admin/deliveries" element={<ProtectedRoute roles={['admin']}><AdminDeliveriesPage /></ProtectedRoute>} />
+            <Route path="/admin/incidents" element={<ProtectedRoute roles={['admin']}><AdminIncidentsPage /></ProtectedRoute>} />
+            <Route path="/admin/incidents/:id" element={<ProtectedRoute roles={['admin']}><AdminIncidentShowPage /></ProtectedRoute>} />
             <Route path="/admin/promotions" element={<ProtectedRoute roles={['admin']}><AdminPromotionsPage /></ProtectedRoute>} />
             <Route path="/admin/settings" element={<ProtectedRoute roles={['admin']}><AdminSettingsPage /></ProtectedRoute>} />
             <Route path="/admin/profile" element={<ProtectedRoute roles={['admin']}><ProfilePage /></ProtectedRoute>} />
@@ -331,6 +337,8 @@ function AppRoutes() {
 
             {/* Owner - Phase 6 Routes */}
             <Route path="/owner/deliveries" element={<ProtectedRoute roles={['business_owner']}><OwnerDeliveryListPage /></ProtectedRoute>} />
+            <Route path="/owner/incident-reports" element={<ProtectedRoute roles={['business_owner']}><MyReportsPage /></ProtectedRoute>} />
+            <Route path="/owner/incident-reports/:id" element={<ProtectedRoute roles={['business_owner']}><IncidentDetailPage /></ProtectedRoute>} />
 
             {/* Owner - Phase 7 Routes */}
             <Route path="/owner/credit-sales" element={<ProtectedRoute roles={['business_owner']}><CreditSalesPage /></ProtectedRoute>} />
@@ -415,6 +423,8 @@ function AppRoutes() {
             <Route path="/customer/wishlist" element={<ProtectedRoute roles={['customer']}><WishlistPage /></ProtectedRoute>} />
             <Route path="/customer/reviews/:productId" element={<ProtectedRoute roles={['customer']}><ReviewFormPage /></ProtectedRoute>} />
             <Route path="/customer/profile" element={<ProtectedRoute roles={['customer']}><ProfilePage /></ProtectedRoute>} />
+            <Route path="/customer/incident-reports" element={<ProtectedRoute roles={['customer']}><MyReportsPage /></ProtectedRoute>} />
+            <Route path="/customer/incident-reports/:id" element={<ProtectedRoute roles={['customer']}><IncidentDetailPage /></ProtectedRoute>} />
 
             {/* Personal shopping mode — any signed-in user, no role or subscription change */}
             <Route path="/personal" element={<Navigate to="/personal/dashboard" replace />} />
@@ -431,6 +441,8 @@ function AppRoutes() {
             <Route path="/personal/du4me" element={<PersonalRoute><Du4mePage /></PersonalRoute>} />
             <Route path="/personal/reviews/:productId" element={<PersonalRoute><ReviewFormPage /></PersonalRoute>} />
             <Route path="/personal/profile" element={<PersonalRoute><ProfilePage /></PersonalRoute>} />
+            <Route path="/personal/incident-reports" element={<PersonalRoute><MyReportsPage /></PersonalRoute>} />
+            <Route path="/personal/incident-reports/:id" element={<PersonalRoute><IncidentDetailPage /></PersonalRoute>} />
 
             {/* Transporter Routes */}
             <Route
@@ -439,6 +451,8 @@ function AppRoutes() {
             />
             <Route path="/transporter/deliveries" element={<ProtectedRoute roles={['transporter']}><TransporterDeliveryListPage /></ProtectedRoute>} />
             <Route path="/transporter/profile" element={<ProtectedRoute roles={['transporter']}><ProfilePage /></ProtectedRoute>} />
+            <Route path="/transporter/incident-reports" element={<ProtectedRoute roles={['transporter']}><MyReportsPage /></ProtectedRoute>} />
+            <Route path="/transporter/incident-reports/:id" element={<ProtectedRoute roles={['transporter']}><IncidentDetailPage /></ProtectedRoute>} />
 
             {/* 404 catch-all */}
             <Route path="*" element={<NotFoundPage />} />

@@ -4,10 +4,15 @@ import api from '../../services/api';
 import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import PageHeader from '../../components/casfeta/PageHeader';
-import { Truck } from 'lucide-react';
+import { FileWarning, Truck } from 'lucide-react';
+import ReceiverDeliveryPanel from '../../components/delivery/ReceiverDeliveryPanel';
+import IncidentReportModal from '../../components/delivery/IncidentReportModal';
 
 const STATUS_CONFIG = {
     pending: { label: 'Pending', badge: 'badge badge-yellow', color: 'text-yellow-600' },
+    accepted: { label: 'Accepted', badge: 'badge badge-blue', color: 'text-blue-600' },
+    transferred: { label: 'Transferred', badge: 'badge badge-gray', color: 'text-gray-600' },
+    cancelled: { label: 'Cancelled', badge: 'badge badge-red', color: 'text-red-600' },
     picked_up: { label: 'Picked Up', badge: 'badge badge-blue', color: 'text-blue-600' },
     in_transit: { label: 'In Transit', badge: 'badge badge-blue', color: 'text-blue-600' },
     delivered: { label: 'Delivered', badge: 'badge badge-green', color: 'text-green-600' },
@@ -20,9 +25,12 @@ export default function CustomerDeliveriesPage() {
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
     const [lastPage, setLastPage] = useState(1);
+    const [incidentFor, setIncidentFor] = useState(null);
+    const [notice, setNotice] = useState('');
 
-    const fetchDeliveries = useCallback(async () => {
-        setLoading(true);
+    // silent: refresh in place (keeps panels mounted, e.g. a revealed completion code)
+    const fetchDeliveries = useCallback(async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const res = await api.get(personalApiPath('/customer/deliveries'), { params: { page: currentPage } });
             const data = res.data?.data || [];
@@ -52,6 +60,18 @@ export default function CustomerDeliveriesPage() {
     return (
         <div>
             <PageHeader title="My Deliveries" subtitle="Track your order deliveries" icon={<Truck size={20} />} />
+            <div className="flex items-center justify-between gap-3 mb-4">
+                {notice ? <p className="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">{notice}</p> : <span />}
+                <Link to={`${base}/incident-reports`} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#00A886] hover:text-[#00967a]">
+                    <FileWarning size={16} /> My incident reports
+                </Link>
+            </div>
+            <IncidentReportModal
+                isOpen={!!incidentFor}
+                deliveryId={incidentFor?.id}
+                onClose={() => setIncidentFor(null)}
+                onSubmitted={(inc) => setNotice(`Report ${inc?.reference_no || ''} submitted. M TAI will review it.`)}
+            />
 
             <div className="pb-6">
                 {loading ? (
@@ -119,55 +139,7 @@ export default function CustomerDeliveriesPage() {
                                         )}
                                     </div>
 
-                                    {delivery.status !== 'delivered' && delivery.status !== 'cancelled' && (
-                                        <div className="mt-4 border-t border-gray-100 pt-3 space-y-2">
-                                            <p className="text-xs text-gray-500">Confirm delivery with one-time code from transporter.</p>
-                                            <div className="flex gap-2">
-                                                <input
-                                                    value={codeById[delivery.id] || ''}
-                                                    onChange={(e) => setCodeById((p) => ({ ...p, [delivery.id]: e.target.value }))}
-                                                    placeholder="Completion code"
-                                                    className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                                                />
-                                                <button disabled={busyId===delivery.id} onClick={() => confirmCompletion(delivery.id)} className="px-3 py-2 rounded-lg bg-[#00D4AA] text-white text-sm font-medium disabled:opacity-50">Confirm</button>
-                                            </div>
-                                            <button
-                                                onClick={() => setIncidentById((p) => ({ ...p, [delivery.id]: { ...(p[delivery.id]||{}), open: !p[delivery.id]?.open, incident_type: p[delivery.id]?.incident_type || 'damage' } }))}
-                                                className="text-xs text-amber-700 font-medium"
-                                            >
-                                                {(incidentById[delivery.id]?.open ? 'Cancel incident report' : 'Report incident')}
-                                            </button>
-                                            {incidentById[delivery.id]?.open && (
-                                                <div className="space-y-2 bg-amber-50 border border-amber-100 rounded-lg p-3">
-                                                    <select
-                                                        value={incidentById[delivery.id]?.incident_type || 'damage'}
-                                                        onChange={(e) => setIncidentById((p) => ({ ...p, [delivery.id]: { ...(p[delivery.id]||{}), incident_type: e.target.value } }))}
-                                                        className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm bg-white"
-                                                    >
-                                                        <option value="damage">Damage</option>
-                                                        <option value="delay">Delay</option>
-                                                        <option value="missing_item">Missing item</option>
-                                                        <option value="accident">Accident</option>
-                                                        <option value="other">Other</option>
-                                                    </select>
-                                                    <textarea
-                                                        value={incidentById[delivery.id]?.description || ''}
-                                                        onChange={(e) => setIncidentById((p) => ({ ...p, [delivery.id]: { ...(p[delivery.id]||{}), description: e.target.value } }))}
-                                                        placeholder="Describe incident (manual record, no automatic action)"
-                                                        className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm"
-                                                        rows={2}
-                                                    />
-                                                    <button disabled={busyId===delivery.id} onClick={() => reportIncident(delivery.id)} className="px-3 py-2 rounded-lg border border-amber-300 text-amber-800 text-sm font-medium disabled:opacity-50">Submit Incident</button>
-                                                    <p className="text-[11px] text-amber-700">Manual record only. No auto-fault, no auto-deduction.</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                    {delivery.status === 'delivered' && (
-                                        <div className="mt-3 border-t border-gray-100 pt-3">
-                                            <p className="text-xs text-green-700">Delivery completed.</p>
-                                        </div>
-                                    )}
+                                    <ReceiverDeliveryPanel delivery={delivery} onChanged={() => fetchDeliveries(true)} onReportIncident={(d) => setIncidentFor(d)} />
                                 </div>
                             );
                         })}

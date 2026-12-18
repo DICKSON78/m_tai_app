@@ -16,6 +16,11 @@ vi.mock('@/contexts/AuthContext', () => ({
     }),
 }));
 
+// Saved-order lists load on mount; route them separately so product mocks stay intact.
+function mockProducts(response, saved = { data: { data: [] } }) {
+    api.get.mockImplementation((url) => Promise.resolve(String(url).includes('saved-orders') ? saved : response));
+}
+
 describe('StoreCreateOrderPanel', () => {
     const shop = { id: 14, business_name: 'ABC Retail' };
 
@@ -25,7 +30,7 @@ describe('StoreCreateOrderPanel', () => {
     });
 
     it('searches only the current store and displays Not listed when empty', async () => {
-        api.get.mockResolvedValueOnce({ data: { data: [] } });
+        mockProducts({ data: { data: [] } });
 
         render(<StoreCreateOrderPanel shop={shop} />);
 
@@ -41,7 +46,7 @@ describe('StoreCreateOrderPanel', () => {
     });
 
     it('selects product, shows grey unit price, auto-adds row, previews and submits store-scoped order', async () => {
-        api.get.mockResolvedValueOnce({
+        mockProducts({
             data: {
                 data: [
                     {
@@ -93,6 +98,27 @@ describe('StoreCreateOrderPanel', () => {
                 items: [{ product_id: 99, quantity: 3 }],
             });
             expect(onOrderCreated).toHaveBeenCalledWith({ id: 501, transaction_code: 'ORD-501' });
+        });
+    });
+
+    it('loads a saved order list for this store into editable rows', async () => {
+        api.get.mockImplementation((url) => {
+            if (url === '/shops/14/saved-orders') return Promise.resolve({ data: { data: [{ id: 3, name: 'Weekly restock', items_count: 1 }] } });
+            if (url === '/saved-orders/3') {
+                return Promise.resolve({ data: { data: { id: 3, name: 'Weekly restock', items: [{ id: 1, product_id: 99, quantity: 4, name: 'Sugar 1kg', unit_price: 3000 }], hidden_items: [{ id: 2, product_id: 50, quantity: 1, name: 'Old soap' }] } } });
+            }
+            return Promise.resolve({ data: { data: [] } });
+        });
+
+        render(<StoreCreateOrderPanel shop={shop} />);
+        fireEvent.click(await screen.findByText('Edit Existing (1)'));
+        fireEvent.click(await screen.findByText(/Weekly restock/));
+
+        await waitFor(() => {
+            expect(screen.getByDisplayValue('Sugar 1kg')).toBeInTheDocument();
+            expect(screen.getByDisplayValue('4')).toBeInTheDocument();
+            expect(screen.getByText(/Old soap/)).toBeInTheDocument();
+            expect(screen.getByText('Save Changes')).toBeInTheDocument();
         });
     });
 });

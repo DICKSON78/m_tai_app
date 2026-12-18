@@ -776,6 +776,9 @@ class OrderController extends Controller
         }
 
         $order->load(['items.product.category', 'payments', 'business', 'customer']);
+        if ($isOwner || $isEmployee || $isAdmin) {
+            $order->load('claimer:id,name');
+        }
 
         return response()->json($order);
     }

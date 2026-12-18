@@ -5,6 +5,7 @@ import { personalBase } from '../../services/personalMode';
 import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import StoreCreateOrderPanel from '../../components/StoreCreateOrderPanel';
+import ClosureNoticeBanner from '../../components/ClosureNoticeBanner';
 import { Store, ShoppingBag, ClipboardList } from 'lucide-react';
 
 export default function ShopDetailPage() {
@@ -13,6 +14,7 @@ export default function ShopDetailPage() {
     const base = personalBase();
 
     const [shop, setShop] = useState(null);
+    const [closureNotice, setClosureNotice] = useState(null);
     const [activeMode, setActiveMode] = useState('browse'); // 'browse' | 'create_order'
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -37,6 +39,7 @@ export default function ShopDetailPage() {
         try {
             const res = await api.get(`/shops/${id}`);
             setShop(res.data.data || res.data);
+            setClosureNotice(res.data?.closure_notice || null);
         } catch (error) { console.error('Failed to fetch shop:', error); setShop(null); } finally {
             setLoading(false);
         }
@@ -156,6 +159,7 @@ export default function ShopDetailPage() {
             )}
 
             <CustomerPageHeader title={shop?.business_name || 'Shop'} subtitle={shop?.code || ''} onBack={() => navigate(`${base}/shops`)} />
+            {closureNotice && <div className="mb-4"><ClosureNoticeBanner notice={closureNotice} /></div>}
 
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 mb-4">
                 <div className="flex items-center gap-2 text-sm text-gray-500">

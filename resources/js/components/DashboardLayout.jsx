@@ -67,6 +67,7 @@ const navConfig = {
         ]},
         { label: 'Operations', items: [
             { to: '/admin/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/admin/incidents', label: 'Incidents', icon: 'shield' },
             { to: '/owner/warehouses', label: 'Warehouses', icon: 'building' },
             { to: '/owner/manufacturing', label: 'Manufacturing', icon: 'clipboard' },
         ]},
@@ -105,6 +106,7 @@ const navConfig = {
         ]},
         { label: 'Services', items: [
             { to: '/owner/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/owner/incident-reports', label: 'Incident Reports', icon: 'shield' },
             { to: '/owner/du4me', label: 'Du4Me', icon: 'shopping-bag' },
             { to: '/owner/coupons', label: 'Coupons', icon: 'ticket' },
         ]},
@@ -177,6 +179,7 @@ const navConfig = {
             { to: '/customer/shops', label: 'Shops', icon: 'store' },
             { to: '/customer/orders', label: 'Orders', icon: 'shopping-cart' },
             { to: '/customer/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/customer/incident-reports', label: 'Incident Reports', icon: 'shield' },
             { to: '/customer/wishlist', label: 'Wishlist', icon: 'heart' },
             { to: '/customer/du4me', label: 'Du4Me', icon: 'shopping-bag' },
         ]},
@@ -188,6 +191,7 @@ const navConfig = {
         { label: 'Work', items: [
             { to: '/transporter/dashboard', labelKey: 'common.dashboard', label: 'Dashboard', icon: 'home' },
             { to: '/transporter/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/transporter/incident-reports', label: 'Incident Reports', icon: 'shield' },
         ]},
         { label: 'Account', items: [
             { to: '/transporter/profile', label: 'Profile', icon: 'user' },

@@ -3,6 +3,7 @@ import { Search, Trash2, Eye, Send, CheckCircle2, AlertCircle, Plus } from 'luci
 import api from '../services/api';
 import { personalApiPath } from '../services/personalMode';
 import { useAuth } from '../contexts/AuthContext';
+import SavedOrdersBar from './SavedOrdersBar';
 
 function createEmptyRow(key) {
     return {
@@ -50,6 +51,19 @@ export default function StoreCreateOrderPanel({ shop, onOrderCreated }) {
             ),
         [rows]
     );
+
+    const loadSavedList = useCallback((list) => {
+        const base = nextKey;
+        const loaded = (list?.items || []).map((it, i) => ({
+            ...createEmptyRow(base + i),
+            query: it.name || '',
+            product: { id: it.product_id, name: it.name, price: it.unit_price ?? 0, selling_price: it.unit_price ?? 0, unit: it.unit },
+            quantity: String(it.quantity),
+        }));
+        loaded.push(createEmptyRow(base + loaded.length));
+        setRows(loaded);
+        setNextKey(base + loaded.length + 1);
+    }, [nextKey]);
 
     const grandTotal = useMemo(
         () =>
@@ -273,6 +287,15 @@ export default function StoreCreateOrderPanel({ shop, onOrderCreated }) {
                     {validItems.length} {validItems.length === 1 ? 'item' : 'items'} · {formatTZS(grandTotal)}
                 </span>
             </div>
+
+            {user && mode === 'entry' && (shop?.id ?? shop?.business_id) && (
+                <SavedOrdersBar
+                    shopId={shop.id ?? shop.business_id}
+                    items={validItems.map((r) => ({ product_id: Number(r.product.id), quantity: Number(r.quantity) }))}
+                    onLoad={loadSavedList}
+                    onNew={() => { setRows([createEmptyRow(nextKey)]); setNextKey((k) => k + 1); }}
+                />
+            )}
 
             {error && (
                 <div className="mx-6 mt-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2 text-xs text-red-700">

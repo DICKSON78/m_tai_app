@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
+import ReceiverDeliveryPanel from '../../components/delivery/ReceiverDeliveryPanel';
+import IncidentReportModal from '../../components/delivery/IncidentReportModal';
 import { Truck, Plus, User, Package, MapPin, DollarSign, Search, Clock, CheckCircle, RotateCcw, Filter } from 'lucide-react';
 
 const DELIVERY_TABS = [
@@ -56,6 +58,8 @@ export default function DeliveryListPage() {
     const [assignModalOpen, setAssignModalOpen] = useState(false);
     const [assignDelivery, setAssignDelivery] = useState(null);
     const [transporters, setTransporters] = useState([]);
+    const [receiverDelivery, setReceiverDelivery] = useState(null);
+    const [incidentFor, setIncidentFor] = useState(null);
     const [transporterId, setTransporterId] = useState('');
     const [assignSubmitting, setAssignSubmitting] = useState(false);
 
@@ -176,24 +180,6 @@ export default function DeliveryListPage() {
         if (!statusDelivery || !statusAction) return;
         setStatusUpdating(true);
         try { await api.post(`/owner/businesses/${selectedBusiness}/deliveries/${statusDelivery.id}/status`, { status: statusAction }); setStatusModalOpen(false); setStatusDelivery(null); setStatusAction(''); fetchDeliveries(); } catch (error) { console.error('Failed to update delivery status:', error); alert(error?.response?.data?.message || 'Failed to update delivery status. Please try again.'); } finally { setStatusUpdating(false); }
-    };
-
-    const issueCompletionCode = async (delivery) => {
-        try {
-            const res = await api.post(`/deliveries/${delivery.id}/completion-code`);
-            const code = res.data?.completion_code;
-            alert(code ? `Completion code: ${code} (expires 24h). Share with receiver.` : 'Completion code issued.');
-            fetchDeliveries();
-        } catch (e) { alert(e?.response?.data?.message || 'Failed to issue completion code.'); }
-    };
-
-    const reportIncident = async (delivery) => {
-        const description = window.prompt('Describe incident (manual record only, no automatic action):');
-        if (!description) return;
-        try {
-            await api.post(`/deliveries/${delivery.id}/incidents`, { incident_type: 'other', description });
-            alert('Incident recorded.');
-        } catch (e) { alert(e?.response?.data?.message || 'Failed to report incident.'); }
     };
 
     const handleReset = () => { setSearch(''); setStatusFilter(''); };
@@ -317,11 +303,14 @@ export default function DeliveryListPage() {
                                                         <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(statusDropdownId === row.id ? null : row.id); }} className="h-8 w-8 bg-gray-100 text-gray-600 rounded-lg flex items-center justify-center hover:bg-gray-200 transition-all" title="Change Status"><RotateCcw size={14} /></button>
                                                         {statusDropdownId === row.id && (
                                                             <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-xl shadow-lg z-30 py-1">
-                                                                {(row.status === 'accepted' || row.status === 'in_transit') && (
-                                                                    <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); issueCompletionCode(row); }} className="w-full text-left px-4 py-2 text-sm text-[#00D4AA] hover:bg-gray-50 transition">Issue Completion Code</button>
+                                                                {['pending', 'accepted', 'in_transit'].includes(row.status) && (
+                                                                    <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); setReceiverDelivery(row); }} className="w-full text-left px-4 py-2 text-sm text-[#00A886] hover:bg-gray-50 transition">{row.status === 'pending' ? 'Choose Transporter' : 'Completion Code'}</button>
+                                                                )}
+                                                                {row.loading_cost != null && !row.loading_cost_verified_at && (
+                                                                    <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); setReceiverDelivery(row); }} className="w-full text-left px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 transition">Verify Loading Cost</button>
                                                                 )}
                                                                 {row.status !== 'cancelled' && (
-                                                                    <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); reportIncident(row); }} className="w-full text-left px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 transition">Report Incident</button>
+                                                                    <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); setIncidentFor(row); }} className="w-full text-left px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 transition">Report Incident</button>
                                                                 )}
                                                                 {row.status !== 'pending' && row.status !== 'cancelled' && row.status !== 'delivered' && (
                                                                     <button onClick={(e) => { e.stopPropagation(); setStatusDropdownId(null); openStatusModal(row, 'cancelled'); }} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition">Cancel</button>
@@ -373,6 +362,20 @@ export default function DeliveryListPage() {
                     </div>
                 </form>
             </Modal>
+
+            <Modal isOpen={!!receiverDelivery} onClose={() => setReceiverDelivery(null)} title={`Delivery #${receiverDelivery?.id ?? ''}`} description="Receiver actions: choose transporter, completion code, loading cost" size="md">
+                {receiverDelivery && (
+                    <ReceiverDeliveryPanel
+                        delivery={receiverDelivery}
+                        onChanged={async () => {
+                            const res = await api.get(`/owner/businesses/${selectedBusiness}/deliveries/${receiverDelivery.id}`).catch(() => null);
+                            if (res?.data) setReceiverDelivery(res.data.data ?? res.data);
+                            fetchDeliveries();
+                        }}
+                    />
+                )}
+            </Modal>
+            <IncidentReportModal isOpen={!!incidentFor} deliveryId={incidentFor?.id} onClose={() => setIncidentFor(null)} onSubmitted={(inc) => alert(`Report ${inc?.reference_no || ''} submitted. M TAI will review it.`)} />
 
             <Modal isOpen={assignModalOpen} onClose={() => { setAssignModalOpen(false); setAssignDelivery(null); setTransporterId(''); }} title="Assign Transporter" size="sm">
                 {assignDelivery && (

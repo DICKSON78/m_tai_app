@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
+import OrderClaimCell from '../../components/OrderClaimCell';
 import { ShoppingCart, Search, Eye, CheckCircle, RefreshCw, Calendar, Filter, RotateCcw, DollarSign } from 'lucide-react';
 
 function compactMoney(v) {
@@ -345,13 +346,14 @@ export default function OrderListPage() {
                                     <th className="text-left px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">{t("common.total")}</th>
                                     <th className="text-left px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">{t("common.status")}</th>
                                     <th className="text-left px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Payment</th>
+                                    <th className="text-left px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">Handling</th>
                                     <th className="text-left px-6 py-3 font-medium text-gray-500 text-xs uppercase tracking-wider">{t("common.actions")}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {orders.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="px-6 py-12 text-center">
+                                        <td colSpan={8} className="px-6 py-12 text-center">
                                             <ShoppingCart size={40} className="mx-auto text-gray-300 mb-3" />
                                             <p className="text-sm text-gray-500">No data available</p>
                                         </td>
@@ -389,6 +391,7 @@ export default function OrderListPage() {
                                                     {pCfg.label}
                                                 </span>
                                             </td>
+                                            <td className="px-6 py-3"><OrderClaimCell order={row} onChanged={fetchOrders} /></td>
                                             <td className="px-6 py-3">
                                                 <div className="flex items-center gap-2">
                                                     <button

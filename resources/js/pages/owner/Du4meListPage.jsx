@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
-import { useBusiness } from '../../contexts/BusinessContext';
 
 const STATUSES = ['requested','purchased','ready','delivered','cancelled'];
 
 export default function Du4meListPage() {
-  const { selectedBusiness } = useBusiness();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -14,11 +12,11 @@ export default function Du4meListPage() {
     try {
       const res = await api.get('/owner/du4me');
       const data = res.data?.data || [];
-      setItems(selectedBusiness ? data.filter((r) => !r.business_id || r.business_id === selectedBusiness.id) : data);
+      setItems(data);
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, [selectedBusiness?.id]);
+  useEffect(() => { load(); }, []);
 
   const updateStatus = async (id, status) => {
     try {
