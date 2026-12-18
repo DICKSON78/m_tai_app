@@ -2,65 +2,57 @@
 
 namespace Tests\Feature;
 
-use App\Models\Business;
-use App\Models\Customer;
-use App\Models\Delivery;
-use App\Models\Transporter;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\BuildsTransportFixtures;
 use Tests\TestCase;
 
+/** Transport spec §7 / D-10: receiver holds the code; transporter enters it after inspection. */
 class DeliveryCompletionTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsTransportFixtures, RefreshDatabase;
 
-    public function test_receiver_can_confirm_delivery_with_completion_code_and_incident_can_be_reported(): void
+    protected function setUp(): void
     {
-        $owner = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
-        $business = Business::factory()->create(['user_id' => $owner->id]);
+        parent::setUp();
+        $this->buildTransportFixtures();
+    }
 
-        $customerUser = User::factory()->create(['role' => 'customer', 'is_active' => true]);
-        $customer = Customer::create([
-            'business_id' => $business->id,
-            'user_id' => $customerUser->id,
-            'full_name' => 'Buyer One',
-            'phone' => '0711000001',
-            'customer_code' => 'CUS-1001',
-        ]);
+    public function test_receiver_issues_code_and_transporter_completes_with_it(): void
+    {
+        [$tUser, $t] = $this->makeTransporterUser();
+        $delivery = $this->makeDelivery(['transporter_id' => $t->id, 'status' => 'in_transit']);
 
-        $transporterUser = User::factory()->create(['role' => 'transporter', 'is_active' => true]);
-        $transporter = Transporter::create([
-            'user_id' => $transporterUser->id,
-            'full_name' => 'Trans One',
-            'phone' => '0711000002',
-            'vehicle_type' => 'Bajaji',
-            'is_available' => true,
-        ]);
+        // Transporter cannot issue the code.
+        $this->actingAs($tUser)->postJson("/api/deliveries/{$delivery->id}/completion-code")->assertForbidden();
 
-        $delivery = Delivery::create([
-            'business_id' => $business->id,
-            'customer_id' => $customer->id,
-            'transporter_id' => $transporter->id,
-            'goods_category' => 'general',
-            'item_description' => 'Box',
-            'quantity' => 1,
-            'pickup_location' => 'A',
-            'destination' => 'B',
-            'offered_price' => 5000,
-            'status' => 'in_transit',
-        ]);
-
-        $issue = $this->actingAs($transporterUser)
-            ->postJson("/api/deliveries/{$delivery->id}/completion-code");
-
-        $issue->assertOk()->assertJsonStructure(['completion_code', 'expires_at']);
+        $issue = $this->actingAs($this->customerUser)->postJson("/api/deliveries/{$delivery->id}/completion-code");
+        $issue->assertOk()->assertJsonStructure(['completion_code', 'expires_at', 'notice']);
         $code = $issue->json('completion_code');
 
-        $this->actingAs($customerUser)
+        // Code is stored encrypted, not in plain text.
+        $this->assertNotEquals($code, \DB::table('deliveries')->where('id', $delivery->id)->value('completion_code'));
+
+        // Transporter never sees the code in delivery payloads.
+        $this->actingAs($tUser)->getJson("/api/deliveries/{$delivery->id}")
+            ->assertOk()
+            ->assertJsonMissingPath('completion_code')
+            ->assertJsonPath('has_active_completion_code', true);
+        $this->actingAs($tUser)->getJson('/api/deliveries/my')->assertOk()->assertDontSee($code);
+
+        // Receiver can see it again.
+        $this->actingAs($this->customerUser)->getJson("/api/personal/deliveries/{$delivery->id}")
+            ->assertOk()->assertJsonPath('completion_code', $code);
+
+        // Customer cannot "self-confirm"; only the transporter enters the code.
+        $this->actingAs($this->customerUser)
+            ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => $code])
+            ->assertForbidden();
+
+        $this->actingAs($tUser)
             ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => '000000'])
             ->assertStatus(422);
 
-        $this->actingAs($customerUser)
+        $this->actingAs($tUser)
             ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => $code])
             ->assertOk()
             ->assertJsonPath('delivery.status', 'delivered');
@@ -68,24 +60,60 @@ class DeliveryCompletionTest extends TestCase
         $this->assertDatabaseHas('deliveries', [
             'id' => $delivery->id,
             'status' => 'delivered',
-            'completion_confirmed_by' => $customerUser->id,
+            'completion_confirmed_by' => $tUser->id,
         ]);
 
-        $this->actingAs($transporterUser)
-            ->postJson("/api/deliveries/{$delivery->id}/incidents", [
-                'incident_type' => 'damage',
-                'vehicle_condition_percent' => 75,
-                'cargo_condition_percent' => 50,
-                'description' => 'Box crushed',
-                'location' => 'Morogoro Rd',
-            ])
-            ->assertStatus(201)
-            ->assertJsonPath('incident.status', 'reported');
+        // Single use.
+        $this->actingAs($tUser)
+            ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => $code])
+            ->assertStatus(422);
+    }
 
-        $this->assertDatabaseHas('delivery_incidents', [
-            'delivery_id' => $delivery->id,
-            'incident_type' => 'damage',
-            'status' => 'reported',
-        ]);
+    public function test_transporter_cannot_mark_delivered_without_code_on_any_endpoint(): void
+    {
+        [$tUser, $t] = $this->makeTransporterUser();
+        $delivery = $this->makeDelivery(['transporter_id' => $t->id, 'status' => 'in_transit']);
+
+        $this->actingAs($tUser)->putJson("/api/deliveries/{$delivery->id}/status", ['status' => 'delivered'])
+            ->assertStatus(422)->assertJsonPath('requires_completion_code', true);
+        $this->actingAs($tUser)->postJson("/api/transporter/deliveries/{$delivery->id}/status", ['status' => 'delivered'])
+            ->assertStatus(422);
+        $this->actingAs($this->owner)
+            ->postJson("/api/owner/businesses/{$this->business->id}/deliveries/{$delivery->id}/status", ['status' => 'delivered'])
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('deliveries', ['id' => $delivery->id, 'status' => 'in_transit']);
+    }
+
+    public function test_expired_code_is_rejected_and_admin_can_invalidate(): void
+    {
+        [$tUser, $t] = $this->makeTransporterUser();
+        $delivery = $this->makeDelivery(['transporter_id' => $t->id, 'status' => 'in_transit']);
+
+        $code = $this->actingAs($this->customerUser)
+            ->postJson("/api/deliveries/{$delivery->id}/completion-code")->json('completion_code');
+
+        $this->travel(25)->hours();
+        $this->actingAs($tUser)
+            ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => $code])
+            ->assertStatus(422);
+        $this->travelBack();
+
+        $code = $this->actingAs($this->customerUser)
+            ->postJson("/api/deliveries/{$delivery->id}/completion-code")->json('completion_code');
+        $this->actingAs($this->admin)
+            ->postJson("/api/admin/deliveries/{$delivery->id}/completion-code/invalidate")->assertOk();
+        $this->actingAs($tUser)
+            ->postJson("/api/deliveries/{$delivery->id}/confirm-completion", ['completion_code' => $code])
+            ->assertStatus(422);
+    }
+
+    public function test_shop_can_close_own_delivery_without_transporter(): void
+    {
+        $delivery = $this->makeDelivery(['status' => 'in_transit']);
+
+        $this->actingAs($this->owner)
+            ->postJson("/api/owner/businesses/{$this->business->id}/deliveries/{$delivery->id}/status", ['status' => 'delivered'])
+            ->assertOk();
     }
 }

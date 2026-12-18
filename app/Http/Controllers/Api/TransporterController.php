@@ -141,6 +141,14 @@ class TransporterController extends Controller
             ], 422);
         }
 
+        // Transport spec §7 / D-10: completion goes through the receiver's code only.
+        if ($newStatus === 'delivered') {
+            return response()->json([
+                'message' => 'Ingiza Delivery Completion Code kutoka kwa mpokeaji baada ya kukagua mzigo.',
+                'requires_completion_code' => true,
+            ], 422);
+        }
+
         $delivery->update(array_filter([
             'status' => $newStatus,
             'accepted_at' => $newStatus === 'accepted' ? now() : null,

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\Du4meController;
+use App\Http\Controllers\Api\IncidentController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\EmployeeDataController;
 use App\Http\Controllers\Api\ExpenseController;
@@ -746,8 +747,34 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
     Route::post('/deliveries/{delivery}/completion-code', [DeliveryController::class, 'issueCompletionCode']);
     Route::post('/deliveries/{delivery}/confirm-completion', [DeliveryController::class, 'confirmCompletion']);
-    Route::post('/deliveries/{delivery}/incidents', [DeliveryController::class, 'reportIncident']);
-    Route::get('/deliveries/{delivery}/incidents', [DeliveryController::class, 'listIncidents']);
+    Route::post('/deliveries/{delivery}/incidents', [IncidentController::class, 'storeForDelivery']);
+    Route::get('/deliveries/{delivery}/incidents', [IncidentController::class, 'indexForDelivery']);
+    Route::get('/deliveries/{delivery}/chain', [IncidentController::class, 'chain']);
+    Route::post('/deliveries/{delivery}/handover-report', [IncidentController::class, 'handoverReport']);
+    Route::post('/deliveries/{delivery}/loading-cost', [IncidentController::class, 'reportLoadingCost']);
+    Route::post('/deliveries/{delivery}/loading-cost/verify', [IncidentController::class, 'verifyLoadingCost']);
+    Route::post('/deliveries/{delivery}/loading-cost/dispute', [IncidentController::class, 'disputeLoadingCost']);
+    // D-09: customer-visible transporter selection
+    Route::get('/deliveries/{delivery}/transporters', [DeliveryController::class, 'availableTransporters']);
+    Route::post('/deliveries/{delivery}/select-transporter', [DeliveryController::class, 'selectTransporter']);
+
+    // Incident Reporting (Transport spec §3–4): any signed-in user, My Reports
+    Route::post('/incidents', [IncidentController::class, 'store']);
+    Route::get('/incidents/mine', [IncidentController::class, 'mine']);
+    Route::get('/incidents/{incident}', [IncidentController::class, 'show']);
+    Route::post('/incidents/{incident}/respond', [IncidentController::class, 'respond']);
+    Route::post('/incidents/{incident}/dispute', [IncidentController::class, 'dispute']);
+
+    // Authorised M TAI reviewer (admin)
+    Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::get('/incidents', [IncidentController::class, 'adminIndex']);
+        Route::get('/incidents/{incident}', [IncidentController::class, 'adminShow']);
+        Route::post('/incidents/{incident}/review', [IncidentController::class, 'review']);
+        Route::post('/incidents/{incident}/shift', [IncidentController::class, 'shift']);
+        Route::post('/incidents/{incident}/fees', [IncidentController::class, 'fees']);
+        Route::post('/incidents/{incident}/responsibility', [IncidentController::class, 'responsibility']);
+        Route::post('/deliveries/{delivery}/completion-code/invalidate', [DeliveryController::class, 'invalidateCompletionCode']);
+    });
 
     // Shop browsing (public to authenticated users)
     Route::get('/shops/search', [ShopController::class, 'searchShops']);

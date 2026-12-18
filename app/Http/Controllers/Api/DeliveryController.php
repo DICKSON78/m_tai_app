@@ -55,7 +55,11 @@ class DeliveryController extends Controller
             });
         }
 
-        return response()->json($query->orderBy('created_at', 'desc')->paginate(20));
+        $page = $query->orderBy('created_at', 'desc')->paginate(20);
+        $user = $request->user();
+        $page->getCollection()->each(fn (Delivery $d) => $d->revealCompletionCodeFor($user));
+
+        return response()->json($page);
     }
 
     public function store(Request $request, Business $business)
@@ -139,7 +143,7 @@ class DeliveryController extends Controller
             'order:id,transaction_code,total',
             'customer:id,full_name,phone',
             'transporter:id,full_name,phone,vehicle_type,plate_number',
-        ]));
+        ])->revealCompletionCodeFor($request->user()));
     }
 
     public function personalShow(Request $request, Delivery $delivery)
@@ -152,7 +156,7 @@ class DeliveryController extends Controller
             'order:id,transaction_code,total',
             'customer:id,full_name,phone',
             'transporter:id,full_name,phone,vehicle_type,plate_number',
-        ]));
+        ])->revealCompletionCodeFor($request->user()));
     }
 
     public function update(Request $request, Business $business, Delivery $delivery)
@@ -165,7 +169,7 @@ class DeliveryController extends Controller
             abort(404);
         }
 
-        if (in_array($delivery->status, ['delivered', 'cancelled'])) {
+        if (in_array($delivery->status, ['delivered', 'cancelled', 'transferred'])) {
             return response()->json(['message' => 'Usafirishaji hauwezi kusasishwa kwa kuwa umekamilika au umefutwa.'], 422);
         }
 
@@ -225,9 +229,12 @@ class DeliveryController extends Controller
             ], 422);
         }
 
-        if ($newStatus === 'delivered' && $delivery->completion_code && ! $delivery->completion_code_used_at) {
+        // Transport spec §7 / D-10: a transporter-carried leg completes only
+        // through the receiver's Delivery Completion Code. The shop may close
+        // its own (no transporter) deliveries directly.
+        if ($newStatus === 'delivered' && $delivery->transporter_id !== null && ! $delivery->completion_code_used_at) {
             return response()->json([
-                'message' => 'Uwasilishaji unahitaji uthibitisho wa mpokeaji kwa nambari ya kukamilisha (completion code).',
+                'message' => 'Uwasilishaji unahitaji Delivery Completion Code ya mpokeaji baada ya kukagua mzigo.',
             ], 422);
         }
 
@@ -393,6 +400,9 @@ class DeliveryController extends Controller
             ])
             ->orderBy('created_at', 'desc')
             ->paginate(15);
+
+        $user = $request->user();
+        $deliveries->getCollection()->each(fn (Delivery $d) => $d->revealCompletionCodeFor($user));
 
         return response()->json($deliveries);
     }
@@ -717,9 +727,10 @@ class DeliveryController extends Controller
             ], 422);
         }
 
-        if ($newStatus === 'delivered' && $delivery->completion_code && !$delivery->completion_code_used_at) {
+        if ($newStatus === 'delivered') {
             return response()->json([
-                'message' => 'Uwasilishaji unahitaji uthibitisho wa mpokeaji kwa nambari ya kukamilisha (completion code).',
+                'message' => 'Ingiza Delivery Completion Code kutoka kwa mpokeaji baada ya kukagua mzigo.',
+                'requires_completion_code' => true,
             ], 422);
         }
 
@@ -734,16 +745,22 @@ class DeliveryController extends Controller
         ]);
     }
 
+    /**
+     * Transport spec §7 / D-10: the receiver (customer account, the shop for
+     * walk-in customers, or admin) issues a one-time code for the active leg.
+     * They inspect the goods first and only then give the code to the
+     * transporter. The code is never returned to the transporter.
+     */
     public function issueCompletionCode(Request $request, Delivery $delivery)
     {
         $user = $request->user();
-        $this->authorizeDeliveryParty($user, $delivery);
+        $this->authorizeReceiver($user, $delivery);
 
-        if (in_array($delivery->status, ['cancelled'])) {
-            return response()->json(['message' => 'Usafirishaji huu umefutwa.'], 422);
+        if (! in_array($delivery->status, ['accepted', 'in_transit'], true)) {
+            return response()->json(['message' => 'Nambari ya kukamilisha inatolewa tu kwa usafirishaji unaoendelea.'], 422);
         }
-        if ($delivery->status === 'delivered' && $delivery->completion_code_used_at) {
-            return response()->json(['message' => 'Usafirishaji tayari umethibitishwa.'], 422);
+        if ($delivery->transporter_id === null) {
+            return response()->json(['message' => 'Usafirishaji huu hauna msafirishaji bado.'], 422);
         }
 
         $code = (string) random_int(100000, 999999);
@@ -755,36 +772,45 @@ class DeliveryController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Nambari ya uthibitisho wa kukamilisha usafirishaji imetolewa.',
+            'message' => 'Nambari ya kukamilisha imetolewa. Kagua mzigo kwanza, kisha mpe msafirishaji nambari hii.',
             'delivery_id' => $delivery->id,
             'completion_code' => $code,
             'expires_at' => $delivery->fresh()->completion_code_expires_at,
+            'notice' => 'Please inspect your goods before sharing the Delivery Completion Code.',
         ]);
     }
 
+    /**
+     * The assigned transporter enters the code the receiver gave them after
+     * inspection. Single-use, expires after 24h, invalid after success.
+     */
     public function confirmCompletion(Request $request, Delivery $delivery)
     {
         $user = $request->user();
-        $this->authorizeReceiver($user, $delivery);
+        $isTransporter = $delivery->isAssignedTransporter($user);
+        if (! $isTransporter && $user->role !== 'admin') {
+            abort(403, 'Msafirishaji aliyepewa mzigo ndiye anaingiza nambari ya kukamilisha.');
+        }
 
         $validated = $request->validate([
             'completion_code' => 'required|string|max:12',
         ]);
 
-        if (in_array($delivery->status, ['cancelled'])) {
-            return response()->json(['message' => 'Usafirishaji huu umefutwa.'], 422);
+        if ($delivery->status !== 'in_transit') {
+            return response()->json(['message' => 'Usafirishaji lazima uwe njiani (in transit) ili ukamilishwe.'], 422);
         }
         if ($delivery->completion_code_used_at) {
             return response()->json(['message' => 'Nambari hii tayari imetumika.'], 422);
         }
-        if (!$delivery->completion_code || !$delivery->completion_code_expires_at) {
-            return response()->json(['message' => 'Nambari ya uthibitisho haijapatikana. Tafadhali omba itolewe.'], 422);
+        $stored = $delivery->completion_code;
+        if (! $stored || ! $delivery->completion_code_expires_at) {
+            return response()->json(['message' => 'Mpokeaji bado hajatoa nambari ya kukamilisha.'], 422);
         }
         if (now()->greaterThan($delivery->completion_code_expires_at)) {
-            return response()->json(['message' => 'Nambari ya uthibitisho imeisha muda wake. Omba nambari mpya.'], 422);
+            return response()->json(['message' => 'Nambari ya kukamilisha imeisha muda wake. Mpokeaji aombe nambari mpya.'], 422);
         }
-        if (!hash_equals((string) $delivery->completion_code, (string) $validated['completion_code'])) {
-            return response()->json(['message' => 'Nambari ya uthibitisho si sahihi.'], 422);
+        if (! hash_equals((string) $stored, trim((string) $validated['completion_code']))) {
+            return response()->json(['message' => 'Nambari ya kukamilisha si sahihi.'], 422);
         }
 
         $delivery->update([
@@ -793,72 +819,167 @@ class DeliveryController extends Controller
             'completion_confirmed_by' => $user->id,
         ]);
 
+        if ($delivery->customer && $delivery->customer->user) {
+            try {
+                PushNotificationController::sendNotification(
+                    $delivery->customer->user,
+                    'Delivered',
+                    "Usafirishaji umekamilika na umefika {$delivery->destination}.",
+                    ['type' => 'delivery_status', 'delivery_id' => $delivery->id, 'status' => 'delivered']
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Delivery completion push failed', ['delivery' => $delivery->id, 'error' => $e->getMessage()]);
+            }
+        }
+
         return response()->json([
             'message' => 'Uwasilishaji umethibitishwa na kukamilika.',
             'delivery' => $this->loadRelations($delivery->fresh()),
         ]);
     }
 
-    public function reportIncident(Request $request, Delivery $delivery)
+    /** D-10: admin/support can invalidate an active code; the receiver then reissues. */
+    public function invalidateCompletionCode(Request $request, Delivery $delivery)
     {
-        $user = $request->user();
-        $this->authorizeDeliveryParty($user, $delivery);
+        if ($delivery->completion_code_used_at) {
+            return response()->json(['message' => 'Nambari tayari imetumika; haiwezi kubatilishwa.'], 422);
+        }
 
-        $validated = $request->validate([
-            'incident_type' => 'required|string|max:50',
-            'vehicle_condition_percent' => 'nullable|integer|in:25,50,75,100',
-            'cargo_condition_percent' => 'nullable|integer|in:25,50,75,100',
-            'description' => 'nullable|string|max:2000',
-            'location' => 'nullable|string|max:255',
-            'police_reference' => 'nullable|string|max:100',
-            'insurer_reference' => 'nullable|string|max:100',
-            'evidence_photos' => 'nullable|array|max:10',
-            'evidence_photos.*' => 'string|max:500',
+        $delivery->update([
+            'completion_code' => null,
+            'completion_code_expires_at' => null,
         ]);
 
-        $incident = $delivery->incidents()->create([
-            ...$validated,
-            'reported_by' => $user->id,
-            'reporter_role' => $user->role,
-            'status' => 'reported',
-        ]);
-
-        return response()->json([
-            'message' => 'Ripoti ya tukio imepokelewa. Hakuna hatua ya kiotomatiki iliyochukuliwa.',
-            'incident' => $incident->load('reporter:id,name,role'),
-        ], 201);
-    }
-
-    public function listIncidents(Request $request, Delivery $delivery)
-    {
-        $user = $request->user();
-        $this->authorizeDeliveryParty($user, $delivery);
-
-        return response()->json([
-            'data' => $delivery->incidents()->with('reporter:id,name,role', 'reviewer:id,name,role')->latest()->get(),
-        ]);
+        return response()->json(['message' => 'Nambari ya kukamilisha imebatilishwa.']);
     }
 
     private function authorizeDeliveryParty($user, Delivery $delivery): void
     {
-        $isAdmin = $user->role === 'admin';
-        $isTransporter = $user->transporter && $delivery->transporter_id === $user->transporter->id;
-        $isOwner = $user->businesses()->where('id', $delivery->business_id)->exists();
-        $isCustomer = $delivery->customer && $delivery->customer->user_id === $user->id;
-
-        if (!($isAdmin || $isTransporter || $isOwner || $isCustomer)) {
+        if (! ($delivery->isReceiver($user) || $delivery->isAssignedTransporter($user))) {
             abort(403, 'Huna ruhusa ya kuona usafirishaji huu.');
         }
     }
 
     private function authorizeReceiver($user, Delivery $delivery): void
     {
-        $isAdmin = $user->role === 'admin';
-        $isOwner = $user->businesses()->where('id', $delivery->business_id)->exists();
-        $isCustomer = $delivery->customer && $delivery->customer->user_id === $user->id;
-
-        if (!($isAdmin || $isOwner || $isCustomer)) {
-            abort(403, 'Mpokeaji tu anaweza kuthibitisha kukamilika kwa usafirishaji.');
+        if (! $delivery->isReceiver($user)) {
+            abort(403, 'Mpokeaji tu anaweza kushughulikia nambari ya kukamilisha.');
         }
+    }
+
+    /**
+     * D-09: customer-visible transporter selection. M-TAI ranks/suggests
+     * (closest online first, then rating); the receiver chooses. No hidden
+     * reassignment.
+     */
+    public function availableTransporters(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        if (! $delivery->isReceiver($user)) {
+            abort(403, 'Huna ruhusa ya kuchagua msafirishaji.');
+        }
+
+        $busy = Delivery::whereNotNull('transporter_id')
+            ->where('id', '!=', $delivery->id)
+            ->whereIn('status', ['accepted', 'in_transit'])
+            ->pluck('transporter_id')
+            ->all();
+
+        $dispatch = $this->dispatch();
+        $hasPickup = $delivery->pickup_latitude !== null && $delivery->pickup_longitude !== null;
+
+        $rows = Transporter::query()
+            ->where('is_active', true)
+            ->when($busy, fn ($q) => $q->whereNotIn('id', $busy))
+            ->get(['id', 'full_name', 'vehicle_type', 'plate_number', 'ratings', 'is_online', 'latitude', 'longitude', 'region'])
+            ->map(function (Transporter $t) use ($delivery, $dispatch, $hasPickup) {
+                $km = null;
+                if ($hasPickup && $t->latitude !== null && $t->longitude !== null) {
+                    $km = round($dispatch->distanceKm(
+                        (float) $delivery->pickup_latitude,
+                        (float) $delivery->pickup_longitude,
+                        (float) $t->latitude,
+                        (float) $t->longitude
+                    ), 1);
+                }
+
+                return [
+                    'id' => $t->id,
+                    'full_name' => $t->full_name,
+                    'vehicle_type' => $t->vehicle_type,
+                    'plate_number' => $t->plate_number,
+                    'rating' => $t->ratings !== null ? (float) $t->ratings : null,
+                    'is_online' => (bool) $t->is_online,
+                    'distance_km' => $km,
+                ];
+            })
+            ->filter(fn ($row) => $row['distance_km'] === null || $row['distance_km'] <= DeliveryDispatchService::MAX_RADIUS_KM)
+            ->sort(function ($a, $b) {
+                // Online first, then nearest, then rating.
+                if ($a['is_online'] !== $b['is_online']) {
+                    return $a['is_online'] ? -1 : 1;
+                }
+                $da = $a['distance_km'] ?? PHP_FLOAT_MAX;
+                $db = $b['distance_km'] ?? PHP_FLOAT_MAX;
+                if ($da !== $db) {
+                    return $da <=> $db;
+                }
+
+                return ($b['rating'] ?? 0) <=> ($a['rating'] ?? 0);
+            })
+            ->values();
+
+        $suggestedId = $rows->first()['id'] ?? null;
+
+        return response()->json([
+            'data' => $rows->map(fn ($row) => $row + ['suggested' => $row['id'] === $suggestedId])->values(),
+            'current_transporter_id' => $delivery->transporter_id,
+            'selection_policy' => 'You choose the transporter. M-TAI only suggests; there is no hidden reassignment.',
+        ]);
+    }
+
+    public function selectTransporter(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        if (! $delivery->isReceiver($user)) {
+            abort(403, 'Huna ruhusa ya kuchagua msafirishaji.');
+        }
+        if ($delivery->status !== 'pending') {
+            return response()->json(['message' => 'Msafirishaji anaweza kuchaguliwa tu kwa usafirishaji unaosubiri.'], 422);
+        }
+
+        $validated = $request->validate([
+            'transporter_id' => 'required|integer|exists:transporters,id',
+        ]);
+
+        $transporter = Transporter::findOrFail($validated['transporter_id']);
+        if (! $transporter->is_active) {
+            return response()->json(['message' => 'Msafirishaji hayupo tayari kwa sasa.'], 422);
+        }
+
+        DB::transaction(function () use ($delivery, $transporter) {
+            // An explicit choice replaces any pending offer; nothing hidden.
+            $delivery->update([
+                'transporter_id' => null,
+                'offered_at' => null,
+                'offer_expires_at' => null,
+            ]);
+
+            if (! $this->dispatch()->offer($delivery->fresh(), [], $transporter)) {
+                $delivery->update([
+                    'transporter_id' => $transporter->id,
+                    'status' => 'pending',
+                    'offered_at' => now(),
+                    'offer_expires_at' => now()->addSeconds(DeliveryDispatchService::OFFER_SECONDS),
+                ]);
+            }
+
+            $delivery->refresh()->update(['auto_dispatched' => false]);
+        });
+
+        return response()->json([
+            'message' => 'Msafirishaji amechaguliwa. Subiri akubali ombi.',
+            'delivery' => $this->loadRelations($delivery->fresh())->revealCompletionCodeFor($user),
+        ]);
     }
 }
