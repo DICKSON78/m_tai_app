@@ -753,6 +753,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
     Route::get('/deliveries/{delivery}/tracking', [DeliveryController::class, 'tracking']);
 
+    // Req §4: signed-in devices (Guest Device sessions can be revoked remotely).
+    Route::get('/sessions', [\App\Http\Controllers\Api\SessionController::class, 'index']);
+    Route::delete('/sessions/others', [\App\Http\Controllers\Api\SessionController::class, 'destroyOthers']);
+    Route::delete('/sessions/{session}', [\App\Http\Controllers\Api\SessionController::class, 'destroy'])->whereNumber('session');
+
     // Create Order §9: Trusted Customer Stock View (owner issues/revokes; customer reads).
     Route::middleware(['role:business_owner', 'subscription.readonly'])->prefix('owner')->group(function () {
         Route::get('/businesses/{business}/trusted-access', [\App\Http\Controllers\Api\TrustedStockController::class, 'index']);

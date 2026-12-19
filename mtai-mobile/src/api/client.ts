@@ -20,12 +20,22 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   return config;
 });
 
+type UnauthorizedHandler = (reason?: string, message?: string) => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/** Lets the app react when the server ends the session (e.g. Guest Device idle timeout). */
+export function setUnauthorizedHandler(fn: UnauthorizedHandler | null) {
+  unauthorizedHandler = fn;
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     if (error.response?.status === 401) {
       await clearAuth();
       usePersonalModeStore.getState().exitPersonalMode();
+      const data = error.response.data as { reason?: string; message?: string } | undefined;
+      unauthorizedHandler?.(data?.reason, data?.message);
     }
     return Promise.reject(error);
   }

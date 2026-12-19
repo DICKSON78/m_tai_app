@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Globe } from 'lucide-react';
 import api from '../services/api';
+import { getToken } from '../services/tokenStore';
 
 export default function LanguageSwitcher({ className = '', variant = 'select' }) {
   const { i18n, t } = useTranslation();
@@ -12,7 +13,7 @@ export default function LanguageSwitcher({ className = '', variant = 'select' })
     i18n.changeLanguage(lng);
     setOpen(false);
     // Remember the choice on the account too, so API messages follow it on every device.
-    if (localStorage.getItem('auth_token')) {
+    if (getToken()) {
       api.post('/language/switch', { locale: lng }).catch(() => {});
     }
   };

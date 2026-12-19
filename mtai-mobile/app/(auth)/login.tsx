@@ -25,6 +25,7 @@ export default function LoginScreen() {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [guestDevice, setGuestDevice] = useState(false);
   const [alertError, setAlertError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ login?: string; password?: string }>({});
 
@@ -41,7 +42,7 @@ export default function LoginScreen() {
 
     setSubmitting(true);
     try {
-      await login(loginId.trim(), password);
+      await login(loginId.trim(), password, { guestDevice });
       router.replace('/');
     } catch (err: any) {
       const message =
@@ -125,6 +126,21 @@ export default function LoginScreen() {
               style={styles.forgotWrap}
             >
               <Text style={styles.forgotText}>Forgot Password?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              testID="guest-device-toggle"
+              style={styles.guestRow}
+              onPress={() => setGuestDevice((v) => !v)}
+              activeOpacity={0.8}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: guestDevice }}
+            >
+              <MaterialIcons name={guestDevice ? 'check-box' : 'check-box-outline-blank'} size={22} color={guestDevice ? COLORS.primaryDark : COLORS.gray[400]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.guestTitle}>Shared or borrowed device</Text>
+                <Text style={styles.guestText}>Guest Device: nothing is saved on this device and you are signed out after 10 minutes of inactivity.</Text>
+              </View>
             </TouchableOpacity>
 
             <Button
@@ -248,6 +264,9 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     color: COLORS.textLight,
   },
+  guestRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: SPACING.sm, marginBottom: SPACING.md, padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: COLORS.gray[50] },
+  guestTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.secondary },
+  guestText: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500], marginTop: 2, lineHeight: 17 },
   registerText: {
     fontSize: FONTS.size.md,
     fontFamily: FONTS.semibold,

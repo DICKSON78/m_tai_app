@@ -24,6 +24,8 @@ class AuthApiController extends Controller
         $request->validate([
             'login' => 'required|string',
             'password' => 'required',
+            'guest_device' => 'sometimes|boolean',
+            'device_name' => 'nullable|string|max:120',
         ]);
 
         $login = trim((string) $request->login);
@@ -46,12 +48,31 @@ class AuthApiController extends Controller
             ]);
         }
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        $token = $this->issueToken($request, $user);
 
         return response()->json([
             'user' => $user,
             'token' => $token,
+            'guest_device' => $request->boolean('guest_device'),
+            'idle_timeout_minutes' => $request->boolean('guest_device') ? self::GUEST_IDLE_MINUTES : null,
         ]);
+    }
+
+    /** Req §4: Guest Device sessions expire after inactivity and within one working day at most. */
+    public const GUEST_IDLE_MINUTES = 10;
+
+    private function issueToken(Request $request, User $user): string
+    {
+        $guest = $request->boolean('guest_device');
+        $new = $user->createToken($guest ? 'guest-device' : 'auth-token', ['*'], $guest ? now()->addHours(12) : null);
+        $new->accessToken->forceFill([
+            'is_guest_device' => $guest,
+            'device_label' => $request->input('device_name') ?: mb_substr((string) $request->userAgent(), 0, 120),
+            'ip_address' => $request->ip(),
+            'last_activity_at' => now(),
+        ])->save();
+
+        return $new->plainTextToken;
     }
 
     /**

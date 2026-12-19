@@ -105,7 +105,9 @@
     "go_to_login": "Nenda Kuingia",
     "enter_email": "Ingiza barua pepe yako",
     "send_reset_token": "Tuma Token",
-    "remember_password": "Unakumbuka nenosiri yako?"
+    "remember_password": "Unakumbuka nenosiri yako?",
+    "guest_device": "Kifaa cha pamoja au cha kuazima",
+    "guest_device_hint": "Hakuna kinachohifadhiwa kwenye kifaa hiki, na utatolewa baada ya dakika 10 bila shughuli au ukifunga kichupo."
   },
   "personal": {
     "shop": "Duka la Kibinafsi",

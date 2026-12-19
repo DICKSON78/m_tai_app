@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
+import { getToken, saveSession, saveUser, clearSession } from '../services/tokenStore';
 import { auth, googleProvider, signInWithPopup, signOut as fbSignOut } from '../services/firebase';
 
 const AuthContext = createContext(null);
@@ -22,8 +23,7 @@ export function AuthProvider({ children }) {
     const performLogout = useCallback(async () => {
         clearIdleTimer();
         try { await api.post('/logout'); } catch (e) {}
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user');
+        clearSession();
         setUser(null);
         window.location.href = '/login';
     }, [clearIdleTimer]);
@@ -37,7 +37,7 @@ export function AuthProvider({ children }) {
 
     // Verify token with backend on mount
     useEffect(() => {
-        const token = localStorage.getItem('auth_token');
+        const token = getToken();
         if (!token) {
             setLoading(false);
             return;
@@ -46,15 +46,14 @@ export function AuthProvider({ children }) {
         // Verify token is still valid with the backend
         api.get('/user').then(res => {
             const userData = res.data.user || res.data;
-            localStorage.setItem('user', JSON.stringify(userData));
+            saveUser(userData);
             setUser(userData);
             setLoading(false);
             // Start idle timer after successful verification
             resetIdleTimer();
         }).catch(() => {
             // Token invalid/expired — clear everything
-            localStorage.removeItem('auth_token');
-            localStorage.removeItem('user');
+            clearSession();
             setUser(null);
             setLoading(false);
         });
@@ -85,11 +84,15 @@ export function AuthProvider({ children }) {
         return () => clearIdleTimer();
     }, [clearIdleTimer]);
 
-    const login = async (loginField, password) => {
-        const response = await api.post('/login', { login: loginField, password });
+    const login = async (loginField, password, { guestDevice = false } = {}) => {
+        const response = await api.post('/login', {
+            login: loginField,
+            password,
+            guest_device: guestDevice,
+            device_name: `Web · ${navigator.userAgent.includes('Mobile') ? 'mobile browser' : 'browser'}`,
+        });
         const { user: userData, token } = response.data;
-        localStorage.setItem('auth_token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+        saveSession(token, userData, { guest: guestDevice });
         setUser(userData);
         resetIdleTimer();
         return userData;
@@ -100,8 +103,7 @@ export function AuthProvider({ children }) {
         const idToken = await result.user.getIdToken();
         const response = await api.post('/auth/google', { id_token: idToken });
         const { user: userData, token } = response.data;
-        localStorage.setItem('auth_token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+        saveSession(token, userData);
         setUser(userData);
         resetIdleTimer();
         return userData;
@@ -112,8 +114,7 @@ export function AuthProvider({ children }) {
         try {
             const response = await api.post(endpoint, data);
             const { user: userData, token } = response.data;
-            localStorage.setItem('auth_token', token);
-            localStorage.setItem('user', JSON.stringify(userData));
+            saveSession(token, userData);
             setUser(userData);
             resetIdleTimer();
             return userData;
@@ -129,8 +130,7 @@ export function AuthProvider({ children }) {
         clearIdleTimer();
         try { await api.post('/logout'); } catch (e) {}
         try { await fbSignOut(auth); } catch (e) {}
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user');
+        clearSession();
         setUser(null);
     };
 

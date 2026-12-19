@@ -56,6 +56,7 @@
     "Delivery offer created.": "Ofa ya usafirishaji imetolewa.",
     "Delivery status updated.": "Hali ya usafirishaji imesasishwa.",
     "Delivery updated.": "Usafirishaji umesasishwa.",
+    "Device signed out.": "Kifaa kimetolewa.",
     "Employee added successfully.": "Mfanyakazi ameongezwa kwa mafanikio.",
     "Employee deleted.": "Mfanyakazi amefutwa.",
     "Employee profile not found.": "Profaili ya mfanyakazi haijapatikana.",
@@ -108,6 +109,7 @@
     "Selling units saved.": "Vipimo vya kuuzia vimehifadhiwa.",
     "Settings updated.": "Mipangilio imesasishwa.",
     "Several products match; choose one.": "Bidhaa kadhaa zinalingana; chagua moja.",
+    "Signed out of :count other device(s).": "Umetoka kwenye vifaa vingine :count.",
     "Stage updated.": "Hatua imesasishwa.",
     "Status updated.": "Hali imesasishwa.",
     "Stock cannot go below zero.": "Stok haiwezi kuwa chini ya sifuri.",
@@ -225,6 +227,7 @@
     "You have already checked in today.": "Umeshaingia leo.",
     "You have already reviewed this product.": "Tayari umetoa maoni kwa bidhaa hii.",
     "You have signed out.": "Umefanikiwa kutoka.",
+    "You were signed out after 10 minutes of inactivity on this shared device.": "Umetolewa baada ya dakika 10 bila shughuli kwenye kifaa hiki cha pamoja.",
     "Your account has been suspended.": "Akaunti yako imesimamishwa.",
     "Your counter price has been sent.": "Umependekeza bei yako ya mazungumzo.",
     "Your counter price was accepted.": "Bei yako ya mazungumzo imekubaliwa.",
@@ -235,5 +238,6 @@
     "Your subscription is suspended. You can only view data until payment is made.": "Usajili wako umesimamishwa. Unaweza kuona taarifa tu mpaka ulipie.",
     "another employee": "mfanyakazi mwingine",
     "is due on :date": "likifika siku :date",
-    "is due today": "muda wake ukifika leo"
+    "is due today": "muda wake ukifika leo",
+    "Earlier sign-in": "Kuingia kwa awali"
 }

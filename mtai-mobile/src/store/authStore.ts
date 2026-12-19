@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import api from '../api/client';
 import { User } from '../api/types';
-import { saveToken, saveUser, getToken, getUser, clearAuth } from '../utils/storage';
+import { saveToken, saveUser, getToken, getUser, clearAuth, setGuestStorage } from '../utils/storage';
+import { useCartStore } from './cartStore';
 import { usePersonalModeStore } from './personalModeStore';
 
 interface AuthState {
@@ -9,7 +10,9 @@ interface AuthState {
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (login: string, password: string) => Promise<void>;
+  /** Req §4: signed in on a shared/borrowed device (memory-only session, 10-min idle sign-out) */
+  guestDevice: boolean;
+  login: (login: string, password: string, opts?: { guestDevice?: boolean }) => Promise<void>;
   /** Firebase ID token from Google sign-in → M-TAI session (POST /auth/google) */
   loginWithGoogle: (idToken: string) => Promise<void>;
   register: (payload: {
@@ -39,13 +42,20 @@ export const useAuthStore = create<AuthState>((set) => ({
   token: null,
   isLoading: true,
   isAuthenticated: false,
+  guestDevice: false,
 
-  login: async (login: string, password: string) => {
-    const res = await api.post('/login', { login, password });
+  login: async (login: string, password: string, opts?: { guestDevice?: boolean }) => {
+    const guestDevice = !!opts?.guestDevice;
+    const res = await api.post('/login', { login, password, guest_device: guestDevice, device_name: guestDevice ? 'Shared device (M-TAI app)' : 'M-TAI app' });
     const { token, user } = res.data;
+    if (guestDevice) {
+      // Nothing about this person is left on the shared device.
+      await clearAuth();
+    }
+    setGuestStorage(guestDevice);
     await saveToken(token);
     await saveUser(user);
-    set({ user, token, isAuthenticated: true });
+    set({ user, token, isAuthenticated: true, guestDevice });
   },
 
   register: async ({ name, email, phone, password, password_confirmation }) => {
@@ -99,8 +109,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: async () => {
     try { await api.post('/logout'); } catch {}
     await clearAuth();
+    setGuestStorage(false);
     usePersonalModeStore.getState().exitPersonalMode();
-    set({ user: null, token: null, isAuthenticated: false });
+    // Clear cached personal data (cart etc.) so the next person starts clean.
+    try { useCartStore.setState({ items: [], businessId: null }); } catch {}
+    set({ user: null, token: null, isAuthenticated: false, guestDevice: false });
   },
 
   restoreSession: async () => {

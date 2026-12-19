@@ -237,6 +237,12 @@ export default function OwnerProfileScreen() {
       onPress: () => router.push('/reports'),
     },
     {
+      icon: 'devices',
+      label: 'Devices',
+      subtitle: 'Where you are signed in',
+      onPress: () => router.push('/(owner)/devices'),
+    },
+    {
       icon: 'account-balance',
       label: 'Finance',
       subtitle: 'Revenue and payouts',

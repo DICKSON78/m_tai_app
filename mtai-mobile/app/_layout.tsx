@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { useAuthStore } from '../src/store/authStore';
 import LoadingScreen from '../src/components/LoadingScreen';
 import ErrorBoundary from '../src/components/ErrorBoundary';
+import GuestSessionWatcher from '../src/components/GuestSessionWatcher';
 import { FONT } from '../src/constants/theme';
 import {
   configureNotificationHandler,
@@ -69,6 +70,7 @@ export default function RootLayout() {
         translucent
       />
       <ErrorBoundary>
+        <GuestSessionWatcher>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="(auth)" />
@@ -78,6 +80,7 @@ export default function RootLayout() {
           <Stack.Screen name="(owner)" />
           <Stack.Screen name="(admin)" />
         </Stack>
+        </GuestSessionWatcher>
         <DialogHost />
       </ErrorBoundary>
     </SafeAreaProvider>

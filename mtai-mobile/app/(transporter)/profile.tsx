@@ -192,6 +192,7 @@ export default function TransporterProfileScreen() {
   ];
   const account: MenuItem[] = [
     { icon: 'directions-car', label: 'Vehicle & profile', subtitle: [profile.vehicle_type, profile.vehicle_plate].filter(Boolean).join(' · ') || 'Add your vehicle details', onPress: openEditModal, testID: 'menu-edit-profile' },
+    { icon: 'devices', label: 'Devices', subtitle: 'Where you are signed in', onPress: () => router.push('/(transporter)/devices') },
     { icon: 'logout', label: 'Log out', onPress: handleLogout, danger: true, testID: 'menu-logout' },
   ];
 

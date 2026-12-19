@@ -11,6 +11,7 @@ export default function OwnerRootLayout() {
       <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="order-detail" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="product-detail" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="devices" options={{ animation: 'slide_from_right' }} />
     </Stack>
   );
 }

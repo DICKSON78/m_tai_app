@@ -74,6 +74,7 @@ export default function TransporterLayout() {
       <Tabs.Screen name="report-incident" options={{ href: null }} />
       <Tabs.Screen name="incident-detail" options={{ href: null }} />
       <Tabs.Screen name="transport-services" options={{ href: null }} />
+      <Tabs.Screen name="devices" options={{ href: null }} />
     </Tabs>
   );
 }

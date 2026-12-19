@@ -5,6 +5,7 @@ import api from '../services/api';
 import PageHeader from '../components/casfeta/PageHeader';
 import LocationFields from '../components/casfeta/LocationFields';
 import StreetField from '../components/casfeta/StreetField';
+import DevicesCard from '../components/DevicesCard';
 import { User, MapPin, Truck, CreditCard, Plus, Check } from 'lucide-react';
 
 export default function ProfilePage() {
@@ -401,6 +402,7 @@ export default function ProfilePage() {
                     </button>
                 </div>
             </div>
+            <DevicesCard />
         </div>
     );
 }

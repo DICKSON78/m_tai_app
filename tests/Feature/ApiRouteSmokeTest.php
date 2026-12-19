@@ -153,8 +153,9 @@ class ApiRouteSmokeTest extends TestCase
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => str_starts_with($r->uri(), 'api/') && array_intersect(['POST', 'PUT', 'PATCH', 'DELETE'], $r->methods()))
             ->reject(fn ($r) => collect(self::SKIP)->contains(fn ($s) => str_contains($r->uri(), $s)))
-            // Logout/delete-account would invalidate the acting user mid-sweep.
-            ->reject(fn ($r) => preg_match('#^api/(logout|profile/delete|account/delete)#', $r->uri()));
+            // Logout/delete-account/sign-out-devices would invalidate the acting user mid-sweep
+            // (covered by their own tests, e.g. GuestDeviceSessionTest).
+            ->reject(fn ($r) => preg_match('#^api/(logout|profile/delete|account/delete|sessions)#', $r->uri()));
 
         $failures = [];
         foreach ($routes as $route) {

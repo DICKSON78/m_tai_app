@@ -83,6 +83,11 @@ export default function SettingsScreen() {
       onPress: () => router.push('/change-password'),
     },
     {
+      icon: 'devices',
+      label: 'Devices',
+      onPress: () => router.push('/(customer)/devices'),
+    },
+    {
       icon: 'notifications-none',
       label: 'Push Notifications',
       onPress: handleToggleNotifications,

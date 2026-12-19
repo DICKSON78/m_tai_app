@@ -14,6 +14,7 @@ export default function LoginPage() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
+    const [guestDevice, setGuestDevice] = useState(false);
     const { login, loginWithGoogle } = useAuth();
     const { t } = useTranslation();
 
@@ -35,7 +36,7 @@ export default function LoginPage() {
         setError('');
 
         try {
-            const userData = await login(credentials, password);
+            const userData = await login(credentials, password, { guestDevice });
             redirectByRole(userData.role);
         } catch (err) { console.error('Login failed:', err);
             const msg = err.response?.data?.message
@@ -133,6 +134,18 @@ export default function LoginPage() {
                             </button>
                         </div>
                     </div>
+                    <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-50" data-testid="guest-device-toggle">
+                        <input
+                            type="checkbox"
+                            checked={guestDevice}
+                            onChange={(e) => setGuestDevice(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 accent-[#00D4AA]"
+                        />
+                        <span>
+                            <span className="block text-sm font-semibold text-gray-600">{t('auth.guest_device', 'Shared or borrowed device')}</span>
+                            <span className="block text-xs text-gray-500">{t('auth.guest_device_hint', "Nothing is saved on this device, and you're signed out after 10 minutes of inactivity or when the tab closes.")}</span>
+                        </span>
+                    </label>
                     <div className="flex items-center justify-end mb-6">
                         <Link to="/forgot-password" className="text-sm text-[#00D4AA] hover:text-[#00B894] font-medium transition-colors">
                             {t("auth.forgot_password")}
