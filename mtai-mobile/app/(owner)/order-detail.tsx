@@ -56,6 +56,35 @@ interface OrderDetail extends Omit<Order, 'delivery'> {
   payment_method?: string;
 }
 
+const num = (v: unknown, fallback = 0): number => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+};
+
+/** The API sends decimals as strings and uses unit_price/total_price and transaction_code. */
+function normalizeOrder(raw: OrderDetail): OrderDetail {
+  const r = raw as OrderDetail & Record<string, any>;
+  const items = (r.items ?? []).map((it) => {
+    const i = it as OrderItem & Record<string, any>;
+    const price = num(i.unit_price ?? i.price);
+    const quantity = num(i.quantity, 1);
+    return { ...i, price, quantity, total: num(i.total_price ?? i.total, price * quantity) };
+  });
+  const customer = r.customer
+    ? { ...r.customer, name: r.customer.name || (r.customer as any).full_name || 'Walk-in Customer' }
+    : r.customer;
+  return {
+    ...r,
+    order_number: r.order_number || r.transaction_code || String(r.id),
+    items,
+    customer,
+    subtotal: num(r.subtotal, items.reduce((sum, i) => sum + i.total, 0)),
+    tax: num(r.tax ?? r.tax_amount),
+    discount: num(r.discount),
+    total: num(r.total),
+  };
+}
+
 const STATUS_COLORS: Record<string, string> = {
   pending: COLORS.warning,
   confirmed: COLORS.info,
@@ -157,7 +186,7 @@ export default function OwnerOrderDetailScreen() {
     setError(null);
     try {
       const res = await api.get(`/orders/${orderId}`);
-      const payload = unwrap<OrderDetail>(res.data);
+      const payload = normalizeOrder(unwrap<OrderDetail>(res.data));
       setOrder(payload);
       setStockRows(buildStockRows(payload.items || []));
     } catch (err: any) {

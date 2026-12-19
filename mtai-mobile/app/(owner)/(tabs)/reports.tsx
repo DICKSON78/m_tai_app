@@ -22,6 +22,7 @@ import { useAuthStore } from '../../../src/store/authStore';
 import Gradient from '../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../src/components/Header';
 import SegmentTabs from '../../../src/components/SegmentTabs';
+import Svg, { Circle } from 'react-native-svg';
 
 type RangeKey = 'today' | 'week' | 'month' | 'custom';
 
@@ -99,7 +100,7 @@ function formatCompact(amount: number): string {
   const trimZeros = (value: number) => value.toFixed(1).replace(/\.0$/, '');
   if (abs >= 1_000_000) return `TZS ${trimZeros(amount / 1_000_000)}M`;
   if (abs >= 10_000) return `TZS ${trimZeros(amount / 1_000)}K`;
-  return `TZS ${formatTZS(amount)}`;
+  return formatTZS(amount);
 }
 
 function formatPercent(value: number): string {
@@ -161,68 +162,61 @@ function getProductRevenue(item: Record<string, unknown>): number {
   return pickNumber(item, ['revenue', 'total_sales', 'total_revenue', 'sales', 'total']);
 }
 
-function ProfitDonut({ percent, size = 96, color = COLORS.primaryDark }: { percent: number; size?: number; color?: string }) {  const clamped = Math.max(0, Math.min(100, percent));
-  const radius = (size - 12) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const arc = (clamped / 100) * circumference;
+const CHART = {
+  profit: '#00D4AA',
+  cost: '#F59E0B',
+  palette: ['#00D4AA', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899', '#0EA5E9'],
+};
+
+const PAYMENT_LABELS: Record<string, string> = {
+  cash: 'Cash',
+  mobile_money: 'Mobile money',
+  card: 'Card',
+  bank_transfer: 'Bank transfer',
+  credit: 'Credit',
+};
+
+/** Donut with one arc per segment (profit vs cost), margin in the middle. */
+function ProfitDonut({ percent, segments, size = 110 }: { percent: number; segments: { value: number; color: string }[]; size?: number }) {
+  const stroke = 16;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0);
+  let offset = 0;
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: COLORS.white,
-        overflow: 'hidden',
-        ...SHADOWS.sm,
-      }}
-    >
-      <View
-        style={{
-          position: 'absolute',
-          top: 6,
-          left: 6,
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: COLORS.gray[100],
-          borderWidth: 12,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: 6,
-          left: 6,
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: color,
-          borderWidth: 12,
-          borderRightColor: arc > 0 && arc < circumference ? COLORS.gray[100] : color,
-          borderBottomColor: arc > 0 && arc < circumference ? COLORS.gray[100] : color,
-          transform: [
-            { rotate: `${270 + (arc / circumference) * 180}deg` },
-            { translateX: 0 },
-            { translateY: 0 },
-          ],
-        }}
-      />
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={COLORS.gray[100]} strokeWidth={stroke} fill="none" />
+        {total > 0
+          ? segments.map((seg, i) => {
+              const len = (Math.max(0, seg.value) / total) * c;
+              const el = (
+                <Circle
+                  key={i}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={r}
+                  stroke={seg.color}
+                  strokeWidth={stroke}
+                  fill="none"
+                  strokeDasharray={`${Math.max(0, len - 2)} ${c}`}
+                  strokeDashoffset={-offset}
+                />
+              );
+              offset += len;
+              return el;
+            })
+          : null}
+      </Svg>
       <Text style={styles.donutValue}>{formatPercent(percent)}</Text>
+      <Text style={styles.donutCaption}>margin</Text>
     </View>
   );
 }
 
-function CompositionBar({
-  total,
-  cost,
-  profit,
-}: {
-  total: number;
-  cost: number;
-  profit: number;
-}) {
+/** Horizontal stacked bar, one colour per part. */
+function StackedBar({ parts }: { parts: { value: number; color: string }[] }) {
+  const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
   if (total <= 0) {
     return (
       <View style={styles.compositionTrack}>
@@ -230,12 +224,11 @@ function CompositionBar({
       </View>
     );
   }
-  const costShare = Math.max(0, Math.min(1, cost / total));
-  const profitShare = Math.max(0, Math.min(1, profit / total));
   return (
     <View style={styles.compositionTrack}>
-      <View style={[styles.compositionFill, { width: `${costShare * 100}%`, backgroundColor: COLORS.gray[300] }]} />
-      <View style={[styles.compositionFill, { width: `${profitShare * 100}%`, backgroundColor: COLORS.primaryDark }]} />
+      {parts.map((p, i) => (
+        <View key={i} style={[styles.compositionFill, { width: `${(Math.max(0, p.value) / total) * 100}%`, backgroundColor: p.color }]} />
+      ))}
     </View>
   );
 }
@@ -315,7 +308,8 @@ export default function OwnerReportsScreen() {
     ]);
     if (salesRes.status === 'fulfilled') {
       const body = normalizeObject(salesRes.value.data);
-      setSalesData(body);
+      // Totals come inside `summary`; lift them so the pickers find them.
+      setSalesData({ ...body, ...normalizeObject(body.summary) });
       setTopProducts(
         pickArray(body, ['top_products', 'topProducts', 'best_sellers', 'best_products'])
       );
@@ -325,7 +319,8 @@ export default function OwnerReportsScreen() {
       setSalesError(extractErrorMessage(salesRes.reason, 'Could not load the sales summary.'));
     }
     if (profitRes.status === 'fulfilled') {
-      setProfitData(normalizeObject(profitRes.value.data));
+      const body = normalizeObject(profitRes.value.data);
+      setProfitData({ ...body, ...normalizeObject(body.summary) });
     } else {
       setProfitData(null);
       setProfitError(
@@ -369,6 +364,7 @@ export default function OwnerReportsScreen() {
   const salesMetrics = useMemo(() => {
     const source = salesData ?? {};
     const totalSales = pickNumber(source, [
+      'total_revenue',
       'total_sales',
       'gross_sales',
       'net_sales',
@@ -384,19 +380,17 @@ export default function OwnerReportsScreen() {
     const avgOrder =
       pickNumber(source, ['average_order_value', 'avg_order_value']) ||
       (ordersCount > 0 ? totalSales / ordersCount : 0);
-    const itemsSold = pickNumber(source, [
-      'items_sold',
-      'units_sold',
-      'total_items',
-      'quantity_sold',
-    ]);
+    const itemsSold =
+      pickNumber(source, ['items_sold', 'units_sold', 'total_items', 'quantity_sold']) ||
+      pickArray(source, ['top_products']).reduce((sum, p) => sum + getProductQuantity(p), 0);
     return { totalSales, ordersCount, avgOrder, itemsSold };
   }, [salesData]);
 
   const profitMetrics = useMemo(() => {
     const source = profitData ?? {};
-    const revenue = pickNumber(source, ['revenue', 'total_revenue', 'net_sales', 'total_sales']);
+    const revenue = pickNumber(source, ['total_revenue', 'revenue', 'net_sales', 'total_sales']);
     const grossRaw = pickNumber(source, [
+      'grand_total_profit',
       'gross_profit',
       'net_profit',
       'profit',
@@ -404,6 +398,7 @@ export default function OwnerReportsScreen() {
       'earnings',
     ]);
     const costRaw = pickNumber(source, [
+      'total_cost_of_goods',
       'cost_of_goods_sold',
       'cost_of_goods',
       'cogs',
@@ -429,6 +424,30 @@ export default function OwnerReportsScreen() {
           : 0;
     return { revenue, cost, grossProfit, margin };
   }, [profitData]);
+
+  const paymentMethods = useMemo(() => {
+    const rows = pickArray(salesData ?? {}, ['by_payment_method', 'payment_methods']);
+    const total = rows.reduce((sum, r) => sum + pickNumber(r, ['total', 'amount']), 0);
+    return rows
+      .map((r) => {
+        const method = String(r.method ?? r.payment_method ?? 'other');
+        const amount = pickNumber(r, ['total', 'amount']);
+        return {
+          method,
+          label: PAYMENT_LABELS[method] ?? method.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+          total: amount,
+          count: pickNumber(r, ['count']),
+          share: total > 0 ? (amount / total) * 100 : 0,
+        };
+      })
+      .sort((a, b) => b.total - a.total)
+      .map((m, i) => ({ ...m, color: CHART.palette[i % CHART.palette.length] }));
+  }, [salesData]);
+
+  const topMax = useMemo(
+    () => topProducts.reduce((max, p) => Math.max(max, getProductRevenue(p)), 0),
+    [topProducts]
+  );
 
   if (initialLoading) {
     return <LoadingScreen />;
@@ -460,37 +479,36 @@ export default function OwnerReportsScreen() {
           <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <View style={styles.heroCircleOne} />
           <View style={styles.heroCircleTwo} />
-          <Text style={styles.heroLabel}>TOTAL SALES</Text>
-          <Text style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-            {formatTZS(salesMetrics.totalSales)}
-          </Text>
-          <View style={styles.heroStatsRow}>
-            <View style={styles.heroStat}>
-              <MaterialIcons name="shopping-bag" size={15} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroStatValue}>{salesMetrics.ordersCount}</Text>
-              <Text style={styles.heroStatLabel}>Orders</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStat}>
-              <MaterialIcons name="local-offer" size={15} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroStatValue}>{salesMetrics.itemsSold}</Text>
-              <Text style={styles.heroStatLabel}>Items Sold</Text>
-            </View>
-            <View style={styles.heroStatDivider} />
-            <View style={styles.heroStat}>
-              <MaterialIcons name="compare-arrows" size={15} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroStatValue}>{formatMoneyCompact(salesMetrics.avgOrder)}</Text>
-              <Text style={styles.heroStatLabel}>Avg Order</Text>
+          <View style={styles.heroTop}>
+            <Text style={styles.heroLabel}>TOTAL SALES</Text>
+            <View style={styles.heroChip}>
+              <MaterialIcons name="event" size={12} color="#FFFFFF" />
+              <Text style={styles.heroChipText}>
+                {range === 'custom' && appliedCustom
+                  ? `${appliedCustom.from} → ${appliedCustom.to}`
+                  : RANGES.find((r) => r.key === range)?.label ?? 'Period'}
+              </Text>
             </View>
           </View>
-          <View style={styles.heroDivider} />
-          {range === 'custom' && appliedCustom ? (
-            <Text style={styles.heroDate}>{appliedCustom.from} → {appliedCustom.to}</Text>
-          ) : (
-            <Text style={styles.heroDate}>
-              {RANGES.find((r) => r.key === range)?.label ?? 'Period'} overview
-            </Text>
-          )}
+          <Text testID="reports-total" style={styles.heroBalance} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {formatTZS(salesMetrics.totalSales)}
+          </Text>
+          <Text style={styles.heroSub}>Completed orders only</Text>
+          <View style={styles.heroStatsRow}>
+            {[
+              { icon: 'shopping-bag' as const, value: String(salesMetrics.ordersCount), label: 'Orders' },
+              { icon: 'local-offer' as const, value: String(salesMetrics.itemsSold), label: 'Items sold' },
+              { icon: 'trending-up' as const, value: formatMoneyCompact(salesMetrics.avgOrder), label: 'Avg order' },
+            ].map((stat) => (
+              <View key={stat.label} style={styles.heroStat}>
+                <View style={styles.heroStatIcon}>
+                  <MaterialIcons name={stat.icon} size={14} color="#FFFFFF" />
+                </View>
+                <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.value}</Text>
+                <Text style={styles.heroStatLabel} numberOfLines={1}>{stat.label}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         <SegmentTabs style={{ marginHorizontal: 0 }} tabs={RANGES} value={range} onChange={selectRange} />
@@ -530,14 +548,14 @@ export default function OwnerReportsScreen() {
             </View>
             <View style={styles.breakdownRow}>
               <View style={styles.breakdownItem}>
-                <View style={[styles.breakdownDot, { backgroundColor: COLORS.primaryDark }]} />
+                <View style={[styles.breakdownDot, { backgroundColor: CHART.profit }]} />
                 <Text style={styles.breakdownLabel}>Gross Profit</Text>
                 <Text style={[styles.breakdownValue, { color: COLORS.primaryDark }]}>
                   {formatTZS(profitMetrics.grossProfit)}
                 </Text>
               </View>
               <View style={styles.breakdownItem}>
-                <View style={[styles.breakdownDot, { backgroundColor: COLORS.gray[300] }]} />
+                <View style={[styles.breakdownDot, { backgroundColor: CHART.cost }]} />
                 <Text style={styles.breakdownLabel}>Cost of Goods</Text>
                 <Text style={[styles.breakdownValue, { color: COLORS.text }]}>
                   {formatTZS(profitMetrics.cost)}
@@ -547,10 +565,11 @@ export default function OwnerReportsScreen() {
             {profitError ? (
               <Text style={styles.sectionError}>{profitError}</Text>
             ) : (
-              <CompositionBar
-                total={profitMetrics.revenue}
-                cost={profitMetrics.cost}
-                profit={profitMetrics.grossProfit}
+              <StackedBar
+                parts={[
+                  { value: profitMetrics.cost, color: CHART.cost },
+                  { value: profitMetrics.grossProfit, color: CHART.profit },
+                ]}
               />
             )}
           </Card>
@@ -578,17 +597,26 @@ export default function OwnerReportsScreen() {
               </View>
             </View>
             <View style={styles.donutWrap}>
-              <ProfitDonut percent={profitMetrics.margin} />
+              <ProfitDonut
+                percent={profitMetrics.margin}
+                segments={[
+                  { value: profitMetrics.grossProfit, color: CHART.profit },
+                  { value: profitMetrics.cost, color: CHART.cost },
+                ]}
+              />
               <View style={styles.donutLegend}>
                 <View style={styles.donutLegendRow}>
+                  <View style={[styles.breakdownDot, { backgroundColor: '#3B82F6' }]} />
                   <Text style={styles.donutLegendLabel}>Revenue</Text>
                   <Text style={styles.donutLegendValue}>{formatTZS(profitMetrics.revenue)}</Text>
                 </View>
                 <View style={styles.donutLegendRow}>
+                  <View style={[styles.breakdownDot, { backgroundColor: CHART.cost }]} />
                   <Text style={styles.donutLegendLabel}>Cost of Goods</Text>
                   <Text style={styles.donutLegendValue}>{formatTZS(profitMetrics.cost)}</Text>
                 </View>
                 <View style={styles.donutLegendRow}>
+                  <View style={[styles.breakdownDot, { backgroundColor: CHART.profit }]} />
                   <Text style={styles.donutLegendLabel}>Gross Profit</Text>
                   <Text style={[styles.donutLegendValue, { color: COLORS.success }]}>
                     {formatTZS(profitMetrics.grossProfit)}
@@ -608,6 +636,32 @@ export default function OwnerReportsScreen() {
             <Text style={styles.sectionError}>{profitError}</Text>
           </Card>
         )}
+
+        {paymentMethods.length > 0 ? (
+          <Card style={styles.reportCard}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.cardIconCircle, { backgroundColor: '#EFF6FF' }]}>
+                <MaterialIcons name="account-balance-wallet" size={18} color="#3B82F6" />
+              </View>
+              <View>
+                <Text style={styles.cardTitle}>Payment Methods</Text>
+                <Text style={styles.cardSubtitle}>How customers paid</Text>
+              </View>
+            </View>
+            <StackedBar parts={paymentMethods.map((m) => ({ value: m.total, color: m.color }))} />
+            <View style={styles.payList}>
+              {paymentMethods.map((m) => (
+                <View key={m.method} style={styles.payRow}>
+                  <View style={[styles.breakdownDot, { backgroundColor: m.color }]} />
+                  <Text style={styles.payLabel}>{m.label}</Text>
+                  <Text style={styles.payCount}>{m.count}×</Text>
+                  <Text style={styles.payValue}>{formatMoneyCompact(m.total)}</Text>
+                  <Text style={[styles.payShare, { color: m.color }]}>{formatPercent(m.share)}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
 
         <Card style={styles.reportCard}>
           <View style={styles.cardHeader}>
@@ -646,6 +700,17 @@ export default function OwnerReportsScreen() {
                     {getProductName(item)}
                   </Text>
                   <Text style={styles.productQty}>{getProductQuantity(item)} sold</Text>
+                  <View style={styles.productBarTrack}>
+                    <View
+                      style={[
+                        styles.productBarFill,
+                        {
+                          width: `${topMax > 0 ? Math.max(4, (getProductRevenue(item) / topMax) * 100) : 0}%`,
+                          backgroundColor: CHART.palette[index % CHART.palette.length],
+                        },
+                      ]}
+                    />
+                  </View>
                 </View>
                 <PriceTag price={getProductRevenue(item)} size="sm" />
               </View>
@@ -664,7 +729,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: SPACING.md,
-    paddingBottom: SPACING.xxl + SPACING.lg,
+    paddingBottom: 130,
   },
   chipRow: {
     flexDirection: 'row',
@@ -674,6 +739,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     marginTop: SPACING.md,
+    marginBottom: SPACING.md + 2,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.primaryDark,
     paddingHorizontal: SPACING.lg,
@@ -699,58 +765,65 @@ const styles = StyleSheet.create({
     bottom: -40,
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   heroLabel: {
-    color: 'rgba(255,255,255,0.8)',
+    color: 'rgba(255,255,255,0.85)',
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.bold,
     letterSpacing: 1.5,
-    textTransform: 'uppercase',
   },
+  heroChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  heroChipText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONTS.semibold },
   heroBalance: {
     color: COLORS.white,
     fontSize: 34,
     fontFamily: FONTS.bold,
-    marginTop: SPACING.xs,
+    marginTop: SPACING.sm,
   },
+  heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontFamily: FONTS.regular },
   heroStatsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: SPACING.sm,
     marginTop: SPACING.lg,
   },
   heroStat: {
     flex: 1,
-    flexDirection: 'row',
+    minWidth: 0,
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  heroStatIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    flexWrap: 'wrap',
   },
   heroStatValue: {
     color: COLORS.white,
     fontSize: FONTS.size.md,
     fontFamily: FONTS.bold,
+    marginTop: 8,
   },
   heroStatLabel: {
     color: 'rgba(255,255,255,0.8)',
-    fontSize: FONTS.size.xs,
+    fontSize: 11,
     fontFamily: FONTS.medium,
-    width: '100%',
-    textAlign: 'center',
-  },
-  heroStatDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 34,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-  },
-  heroDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    marginVertical: SPACING.md,
-  },
-  heroDate: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
   },
   breakdownRow: {
     flexDirection: 'row',
@@ -794,6 +867,15 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     marginTop: SPACING.sm,
   },
+  donutCaption: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500] },
+  payList: { marginTop: SPACING.md, gap: 10 },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  payLabel: { flex: 1, fontFamily: FONTS.medium, fontSize: 13, color: COLORS.text },
+  payCount: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500] },
+  payValue: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.text, minWidth: 74, textAlign: 'right' },
+  payShare: { fontFamily: FONTS.bold, fontSize: 12, minWidth: 40, textAlign: 'right' },
+  productBarTrack: { height: 6, borderRadius: 3, backgroundColor: COLORS.gray[100], marginTop: 6, overflow: 'hidden' },
+  productBarFill: { height: 6, borderRadius: 3 },
   donutValue: {
     fontSize: FONTS.size.lg,
     fontFamily: FONTS.bold,
@@ -805,10 +887,11 @@ const styles = StyleSheet.create({
   },
   donutLegendRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
   donutLegendLabel: {
+    flex: 1,
     fontSize: FONTS.size.sm,
     fontFamily: FONTS.regular,
     color: COLORS.textLight,

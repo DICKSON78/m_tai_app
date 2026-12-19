@@ -57,8 +57,8 @@ export default function OwnerTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: t('Dashboard'),
-          tabBarIcon: ({ focused }) => <TabIcon icon="dashboard" focused={focused} />,
+          title: t('Home'),
+          tabBarIcon: ({ focused }) => <TabIcon icon="home" focused={focused} />,
         }}
       />
       <Tabs.Screen

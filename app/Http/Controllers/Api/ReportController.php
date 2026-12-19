@@ -62,6 +62,7 @@ class ReportController extends Controller
         $totalOrders = (clone $orders)->count();
         $totalDiscount = (clone $orders)->sum('discount');
         $totalTax = (clone $orders)->sum('tax');
+        $itemsSold = (int) OrderItem::whereIn('order_id', (clone $orders)->select('id'))->sum('quantity');
 
         $salesByPaymentMethod = $business->payments()
             ->whereHas('order', function ($q) use ($dateFrom, $dateTo) {
@@ -93,6 +94,7 @@ class ReportController extends Controller
                 'average_order_value' => $totalOrders > 0 ? round((float) $totalRevenue / $totalOrders, 2) : 0,
                 'total_discount' => (float) $totalDiscount,
                 'total_tax' => (float) $totalTax,
+                'items_sold' => $itemsSold,
                 'period' => $period,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,

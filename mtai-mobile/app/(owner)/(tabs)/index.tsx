@@ -1,6 +1,7 @@
 import Gradient from '../../../src/components/transport/Gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,7 @@ import EmptyState from '../../../src/components/EmptyState';
 import LoadingScreen from '../../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../../src/constants/theme';
 import { useAuthStore } from '../../../src/store/authStore';
+import { AUTH_IMAGES } from '../../../src/constants/authImages';
 
 const MAX_RECENT_ORDERS = 8;
 
@@ -341,7 +343,11 @@ export default function OwnerDashboardScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.heroBg}>
-        <Gradient colors={THEME_GRADIENT} angle="diagonal" />
+        <Image source={AUTH_IMAGES.stock} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+        {/* Theme-green wash over the photo so the white text stays readable */}
+        <View style={[StyleSheet.absoluteFillObject, { opacity: 0.86 }]}>
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
+        </View>
         <View style={[styles.ring, styles.ringBig]} />
         <View style={[styles.ring, styles.ringSmall]} />
       </View>
@@ -369,9 +375,6 @@ export default function OwnerDashboardScreen() {
                 </View>
               </TouchableOpacity>
               <View style={styles.topActions}>
-                <TouchableOpacity testID="owner-search" style={styles.glassBtn} onPress={() => router.push('/manage/inventory')}>
-                  <MaterialIcons name="search" size={20} color="#FFFFFF" />
-                </TouchableOpacity>
                 <TouchableOpacity style={styles.glassBtn} onPress={() => router.push('/(owner)/notifications')}>
                   <MaterialIcons name="notifications-none" size={20} color="#FFFFFF" />
                 </TouchableOpacity>
