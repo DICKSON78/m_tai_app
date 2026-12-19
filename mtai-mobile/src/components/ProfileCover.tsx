@@ -30,30 +30,45 @@ export default function ProfileCover({
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const initial = (name.trim().charAt(0) || 'M').toUpperCase();
+  const contactIcon = contact && contact.includes('@') ? 'mail-outline' : 'phone';
   return (
     <View style={[styles.cover, style]} testID="profile-cover">
       <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
-      <View style={styles.road}>
-        {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={styles.stripe} />)}
+      <View style={[styles.ring, styles.ringBig]} />
+      <View style={[styles.ring, styles.ringSmall]} />
+      <MaterialIcons name={icon} size={120} color="rgba(255,255,255,0.08)" style={styles.bgIcon} />
+
+      <View style={styles.topRow}>
+        <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text>
+        <View style={styles.rolePill}>
+          <MaterialIcons name={icon} size={13} color="#FFFFFF" />
+          <Text style={styles.roleText}>{role}</Text>
+        </View>
       </View>
-      <MaterialIcons name={icon} size={96} color="rgba(255,255,255,0.14)" style={styles.bgIcon} />
-      <Text style={styles.eyebrow}>{eyebrow}</Text>
+
       <View style={styles.row}>
-        {avatarUri ? (
-          <View style={styles.avatarRing}><Avatar uri={avatarUri} name={name} size={60} /></View>
-        ) : (
-          <View style={[styles.avatarRing, styles.avatarCircle]}>
-            <Text style={styles.initial}>{initial}</Text>
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <View style={styles.nameRow}>
-            <Text style={styles.name} numberOfLines={1}>{name}</Text>
-            {verified ? <MaterialIcons name="verified" size={18} color="#FFFFFF" /> : null}
-          </View>
-          <View style={styles.rolePill}><Text style={styles.roleText}>{role}</Text></View>
-          {contact ? <Text style={styles.contact} numberOfLines={1}>{contact}</Text> : null}
+        <View style={styles.avatarRing}>
+          {avatarUri ? (
+            <Avatar uri={avatarUri} name={name} size={64} />
+          ) : (
+            <View style={styles.avatarCircle} testID="profile-avatar">
+              <MaterialIcons name="person" size={38} color="#0E7C66" />
+            </View>
+          )}
+          {verified ? (
+            <View style={styles.verifiedDot}>
+              <MaterialIcons name="verified" size={16} color="#00D4AA" />
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.info}>
+          <Text style={styles.name} numberOfLines={1}>{name}</Text>
+          {contact ? (
+            <View style={styles.contactRow}>
+              <MaterialIcons name={contactIcon} size={14} color="rgba(255,255,255,0.85)" />
+              <Text style={styles.contact} numberOfLines={1}>{contact}</Text>
+            </View>
+          ) : null}
         </View>
       </View>
       {children ? <View style={{ marginTop: SPACING.md }}>{children}</View> : null}
@@ -62,18 +77,41 @@ export default function ProfileCover({
 }
 
 const styles = StyleSheet.create({
-  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: SPACING.md, paddingBottom: SPACING.lg },
-  road: { position: 'absolute', left: 0, right: 0, bottom: 18, flexDirection: 'row', justifyContent: 'space-around', opacity: 0.2 },
-  stripe: { width: 28, height: 4, borderRadius: 2, backgroundColor: '#fff' },
-  bgIcon: { position: 'absolute', right: 14, top: 12 },
-  eyebrow: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginTop: SPACING.lg },
-  avatarRing: { borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', borderRadius: 40 },
-  avatarCircle: { width: 66, height: 66, borderRadius: 33, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  initial: { fontFamily: FONTS.bold, fontSize: 28, color: '#FFFFFF' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 22, color: '#FFFFFF' },
-  rolePill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 },
+  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: SPACING.md + 2, paddingBottom: SPACING.lg },
+  ring: { position: 'absolute', borderRadius: 999, borderWidth: 18, borderColor: 'rgba(255,255,255,0.06)' },
+  ringBig: { width: 220, height: 220, right: -80, top: -90 },
+  ringSmall: { width: 120, height: 120, left: -50, bottom: -60 },
+  bgIcon: { position: 'absolute', right: -10, bottom: -22 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  eyebrow: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)' },
+  rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   roleText: { fontFamily: FONTS.semibold, fontSize: 12, color: '#FFFFFF' },
-  contact: { fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginTop: SPACING.lg },
+  avatarRing: { padding: 3, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.35)' },
+  avatarCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  verifiedDot: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  info: { flex: 1, minWidth: 0 },
+  name: { fontFamily: FONTS.bold, fontSize: 21, color: '#FFFFFF' },
+  contactRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  contact: { flexShrink: 1, fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.9)' },
 });
