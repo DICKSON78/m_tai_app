@@ -84,7 +84,12 @@ function getStockStatus(quantity: number): StockStatus {
 }
 
 function stockOf(product: Product): number {
-  const value = Number(product.quantity ?? (product as any)?.stock_quantity ?? 0);
+  const raw = product.quantity ?? (product as any)?.stock_quantity;
+  // Public listings hide exact quantities and send in_stock instead; the store confirms after ordering.
+  if ((raw === undefined || raw === null) && typeof (product as any)?.in_stock === 'boolean') {
+    return (product as any).in_stock ? 9999 : 0;
+  }
+  const value = Number(raw ?? 0);
   return Number.isNaN(value) ? 0 : value;
 }
 

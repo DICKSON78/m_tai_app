@@ -237,10 +237,15 @@ export default function ProductDetailScreen() {
     return () => clearTimeout(timer);
   }, [justAdded]);
 
-  const stockQuantity = Number(product?.quantity ?? (product as any)?.stock_quantity ?? 0);
-  const inStock = !Number.isNaN(stockQuantity) && stockQuantity > 0;
+  // The public catalogue hides exact quantities; it sends in_stock / stock_status instead.
+  const rawQty = product?.quantity ?? (product as any)?.stock_quantity;
+  const hasQty = rawQty !== undefined && rawQty !== null && !Number.isNaN(Number(rawQty));
+  const stockQuantity = hasQty ? Number(rawQty) : 0;
+  const inStock = typeof (product as any)?.in_stock === 'boolean' ? (product as any).in_stock : stockQuantity > 0;
+  const lowStock = inStock && (hasQty ? stockQuantity <= 5 : (product as any)?.stock_status === 'low');
+  const businessName: string | undefined = (product?.business as any)?.name ?? (product?.business as any)?.business_name;
 
-  const maxQuantity = Math.max(stockQuantity, 1);
+  const maxQuantity = hasQty ? Math.max(stockQuantity, 1) : 9999;
 
   const decrement = useCallback(() => {
     setQuantity((q) => Math.max(1, q - 1));
@@ -357,7 +362,7 @@ export default function ProductDetailScreen() {
                     { color: inStock ? COLORS.primaryDark : COLORS.red[700] },
                   ]}
                 >
-                  {inStock ? (stockQuantity <= 5 ? `Low stock · ${stockQuantity}` : 'In stock') : 'Out of stock'}
+                  {inStock ? (lowStock ? (hasQty ? `Low stock · ${stockQuantity}` : 'Low stock') : 'In stock') : 'Out of stock'}
                 </Text>
               </View>
             </View>
@@ -368,12 +373,12 @@ export default function ProductDetailScreen() {
             <View style={styles.businessLinkRow}>
               <MaterialIcons name="storefront" size={14} color={COLORS.gray[400]} />
               <Text style={styles.businessLinkText} numberOfLines={1}>
-                {product.business?.name ?? 'M-TAI Store'}
+                {businessName ?? 'M-TAI Store'}
               </Text>
             </View>
             <View style={styles.priceBox}>
               <PriceTag price={productPrice(product)} size="md" compareAt={product.compare_at_price ?? undefined} />
-              {inStock && stockQuantity <= 5 ? (
+              {lowStock && hasQty ? (
                 <Text style={styles.lowStockNote}>Only {stockQuantity} left in stock</Text>
               ) : null}
             </View>
@@ -404,11 +409,11 @@ export default function ProductDetailScreen() {
               }
             >
               <View style={styles.businessRow}>
-                <Avatar name={product.business.name} size={44} />
+                <Avatar name={businessName ?? ''} size={44} />
                 <View style={styles.businessInfo}>
                   <View style={styles.verifiedRow}>
                     <Text style={styles.businessName} numberOfLines={1}>
-                      {product.business.name}
+                      {businessName}
                     </Text>
                     <MaterialIcons name="verified" size={16} color="#1D9BF0" />
                   </View>
