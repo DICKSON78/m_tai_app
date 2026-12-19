@@ -110,7 +110,19 @@ class OrderController extends Controller
                     ], 422);
                 }
 
-                $catalogPrice = $this->catalogPrice($product, $priceType);
+                // Create Order §2/§4: the chosen selling unit carries its own merchant price.
+                $unit = null;
+                if (! empty($item['product_unit_id'])) {
+                    $unit = \App\Models\ProductUnit::where('id', $item['product_unit_id'])->where('product_id', $product->id)->first();
+                    if (! $unit) {
+                        return response()->json([
+                            'message' => __('The selected unit is not registered for ":name".', ['name' => $product->name]),
+                        ], 422);
+                    }
+                } elseif ($product->units()->exists()) {
+                    $unit = $product->units()->first(); // default unit
+                }
+                $catalogPrice = $unit ? round((float) $unit->price, 2) : $this->catalogPrice($product, $priceType);
 
                 if (array_key_exists('price', $item) && $item['price'] !== null && $item['price'] !== '') {
                     if (! is_numeric($item['price'])) {
@@ -132,6 +144,7 @@ class OrderController extends Controller
                     'product' => $product,
                     'quantity' => $item['quantity'],
                     'price' => $catalogPrice,
+                    'unit' => $unit,
                 ];
             }
 
@@ -180,6 +193,9 @@ class OrderController extends Controller
 
                     $orderItemsData[] = [
                         'product_id' => $product->id,
+                        'product_unit_id' => $item['unit']?->id,
+                        'unit_label' => $item['unit']?->unit_label ?? ($product->unit ?: null),
+                        'pack_size' => $item['unit']?->pack_size,
                         'quantity' => $item['quantity'],
                         'unit_price' => $item['price'],
                         'total_price' => $lineTotal,
@@ -368,6 +384,7 @@ class OrderController extends Controller
                     'product_id' => (int) ($i['product_id'] ?? 0),
                     'quantity' => (int) ($i['quantity'] ?? 1),
                     'price' => array_key_exists('price', $i) ? $i['price'] : null,
+                    'product_unit_id' => isset($i['product_unit_id']) && $i['product_unit_id'] !== '' ? (int) $i['product_unit_id'] : null,
                 ];
             })->filter(fn ($i) => $i['product_id'] > 0 && $i['quantity'] > 0)->values()->all();
         }
@@ -468,7 +485,9 @@ class OrderController extends Controller
                 $product = $item->product;
                 $previouslyDeducted = (int) $item->deducted_quantity;
                 $heldStock = $product ? max(0, (int) $product->quantity) : 0;
-                $desiredDeduction = min($confirmedQuantity, $heldStock + $previouslyDeducted);
+                // Stock is kept in base units; convert only with the merchant's pack size (no hidden conversion, D-19).
+                $packSize = max(1, (int) ($item->pack_size ?? 1));
+                $desiredDeduction = min($confirmedQuantity * $packSize, $heldStock + $previouslyDeducted);
                 $delta = $desiredDeduction - $previouslyDeducted;
 
                 if ($product && $delta > 0) {

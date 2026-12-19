@@ -121,6 +121,40 @@ class Product extends Model
         return $this->hasMany(StockBatch::class);
     }
 
+    /** Create Order §2: merchant-registered selling units (may be empty → the product's own unit/price). */
+    public function units()
+    {
+        return $this->hasMany(ProductUnit::class)->orderByDesc('is_default')->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Units offered to buyers. Without registered units the product's own
+     * unit and selling price act as the single unit (two-column Create Order).
+     *
+     * @return array<int, array{id: ?int, unit_label: string, price: float, pack_size: ?int, is_default: bool}>
+     */
+    public function sellingUnits(): array
+    {
+        $units = $this->relationLoaded('units') ? $this->units : $this->units()->get();
+        if ($units->isEmpty()) {
+            return [[
+                'id' => null,
+                'unit_label' => $this->unit ?: 'Piece',
+                'price' => (float) $this->selling_price,
+                'pack_size' => null,
+                'is_default' => true,
+            ]];
+        }
+
+        return $units->map(fn (ProductUnit $u) => [
+            'id' => $u->id,
+            'unit_label' => $u->unit_label,
+            'price' => (float) $u->price,
+            'pack_size' => $u->pack_size,
+            'is_default' => (bool) $u->is_default,
+        ])->values()->all();
+    }
+
     public function getStockLevelAttribute()
     {
         if ($this->quantity <= 0) {

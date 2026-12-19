@@ -102,6 +102,7 @@ Route::get('/public/shops/search', [ShopController::class, 'searchShops']);
 Route::get('/public/shops/{business}', [ShopController::class, 'openShop']);
 Route::get('/public/shops/{business}/products', [ShopController::class, 'shopProducts']);
 Route::get('/public/shops/{business}/closure-notice', [ShopController::class, 'closureNotice']);
+Route::get('/public/shops/{business}/order-template', [\App\Http\Controllers\Api\OrderImportController::class, 'template']);
 Route::get('/public/products', [ShopController::class, 'publicProducts']);
 Route::get('/public/shop/products/{product}', [ShopController::class, 'productDetail']);
 
@@ -162,6 +163,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/businesses/{business}/products', [ProductController::class, 'store']);
         Route::get('/products/{product}', [ProductController::class, 'show']);
         Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::get('/products/{product}/units', [\App\Http\Controllers\Api\ProductUnitController::class, 'index']);
+        Route::put('/products/{product}/units', [\App\Http\Controllers\Api\ProductUnitController::class, 'sync']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
         Route::post('/products/{product}/publish', [ProductController::class, 'publish']);
         Route::post('/products/{product}/toggle-publish', [ProductController::class, 'togglePublish']);
@@ -756,6 +759,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/businesses/{business}/trusted-access', [\App\Http\Controllers\Api\TrustedStockController::class, 'store']);
         Route::delete('/businesses/{business}/trusted-access/{access}', [\App\Http\Controllers\Api\TrustedStockController::class, 'revoke']);
     });
+    // Create Order §3: Excel/CSV upload matched against THIS store only (preview; nothing saved).
+    Route::post('/shops/{business}/orders/import', [\App\Http\Controllers\Api\OrderImportController::class, 'preview'])
+        ->middleware('throttle:20,1');
     Route::post('/shops/{business}/trusted-view', [\App\Http\Controllers\Api\TrustedStockController::class, 'view'])
         ->middleware('throttle:6,1');
     Route::post('/deliveries/{delivery}/completion-code', [DeliveryController::class, 'issueCompletionCode']);

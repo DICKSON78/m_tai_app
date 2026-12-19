@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import api from '../../services/api';
+import ProductUnitsEditor from '../../components/ProductUnitsEditor';
 import PageHeader from '../../components/casfeta/PageHeader';
 import SectionHeader from '../../components/casfeta/SectionHeader';
 import FormField from '../../components/casfeta/FormField';
@@ -600,6 +601,12 @@ export default function ProductFormPage() {
                         </div>
                     </div>
                 </div>
+
+                {isEdit && id && (
+                    <div className="px-6 pb-6">
+                        <ProductUnitsEditor productId={id} />
+                    </div>
+                )}
 
                 <div className="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 flex items-center justify-between z-10">
                     <Link

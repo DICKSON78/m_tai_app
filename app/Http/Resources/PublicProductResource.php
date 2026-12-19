@@ -35,6 +35,8 @@ class PublicProductResource extends JsonResource
             'price' => (float) $this->price,
             'compare_at_price' => $this->compare_at_price === null ? null : (float) $this->compare_at_price,
             'in_stock' => (int) $this->quantity > 0,
+            // Create Order §2/§4: 1 unit → 2 columns, several → unit dropdown.
+            'units' => $this->resource->sellingUnits(),
             'stock_status' => $this->stock_level,
             'category' => $this->whenLoaded('category', function () {
                 return [

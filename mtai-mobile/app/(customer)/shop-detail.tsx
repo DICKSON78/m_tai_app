@@ -31,6 +31,7 @@ import SearchBar from '../../src/components/SearchBar';
 import SavedOrdersBar, { type SavedOrderDetail } from '../../src/components/SavedOrdersBar';
 import ClosureNoticeBanner, { type ClosureNotice } from '../../src/components/ClosureNoticeBanner';
 import TrustedStockButton from '../../src/components/TrustedStockButton';
+import ExcelImportButton from '../../src/components/ExcelImportButton';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
@@ -39,10 +40,20 @@ type ShopMode = 'browse' | 'create_order';
 type CreateOrderStep = 'entry' | 'preview' | 'direct_submit';
 type PaymentMethod = 'mobile_money' | 'cash';
 
+interface SellingUnit {
+  id: number | null;
+  unit_label: string;
+  price: number;
+  pack_size?: number | null;
+  is_default?: boolean;
+}
+
 interface OrderRow {
   key: number;
   query: string;
   product: Product | null;
+  /** Create Order §2/§4: the merchant-registered unit chosen for this row */
+  unit: SellingUnit | null;
   quantity: string;
   suggestions: Product[];
   searching: boolean;
@@ -55,6 +66,7 @@ function createEmptyRow(key: number): OrderRow {
     key,
     query: '',
     product: null,
+    unit: null,
     quantity: '',
     suggestions: [],
     searching: false,
@@ -69,6 +81,29 @@ function priceOf(product: Product): number {
   const selling = Number(product.selling_price ?? 0);
   if (selling > 0) return selling;
   return Number((product as any)?.retail_price ?? 0);
+}
+
+function unitsOf(product: Product | null): SellingUnit[] {
+  const u = (product as unknown as { units?: SellingUnit[] } | null)?.units;
+  return Array.isArray(u) ? u : [];
+}
+
+function defaultUnit(product: Product | null, label?: string | null): SellingUnit | null {
+  const units = unitsOf(product);
+  if (!units.length) return null;
+  return (
+    (label ? units.find((u) => u.unit_label.toLowerCase() === label.toLowerCase()) : undefined) ??
+    units.find((u) => u.is_default) ??
+    units[0]
+  );
+}
+
+function rowPrice(row: OrderRow): number {
+  return row.unit ? Number(row.unit.price) : row.product ? priceOf(row.product) : 0;
+}
+
+function rowUnitLabel(row: OrderRow): string {
+  return row.unit?.unit_label ?? row.product?.unit ?? '';
 }
 
 function formatTZS(amount: number): string {
@@ -233,7 +268,7 @@ export default function ShopDetailScreen() {
           name: it.name ?? '',
           price: it.unit_price ?? 0,
           selling_price: it.unit_price ?? 0,
-          unit: it.unit ?? undefined,
+          unit: (it as { unit_label?: string }).unit_label ?? it.unit ?? undefined,
         } as unknown as Product,
         quantity: String(it.quantity),
       }));
@@ -245,7 +280,7 @@ export default function ShopDetailScreen() {
   );
 
   const grandTotal = useMemo(
-    () => validItems.reduce((sum, r) => sum + priceOf(r.product!) * Number(r.quantity), 0),
+    () => validItems.reduce((sum, r) => sum + rowPrice(r) * Number(r.quantity), 0),
     [validItems]
   );
 
@@ -317,6 +352,7 @@ export default function ShopDetailScreen() {
               ...r,
               query: product.name,
               product,
+              unit: defaultUnit(product),
               suggestions: [],
               notListed: false,
               dropdownOpen: false,
@@ -376,6 +412,7 @@ export default function ShopDetailScreen() {
         items: validItems.map((r) => ({
           product_id: r.product!.id,
           quantity: Number(r.quantity),
+          ...(r.unit?.id ? { product_unit_id: r.unit.id } : {}),
         })),
       });
       const body = res.data?.data ?? res.data;
@@ -686,7 +723,7 @@ export default function ShopDetailScreen() {
             {user && shopId && orderStep === 'entry' ? (
               <SavedOrdersBar
                 shopId={shopId}
-                items={validItems.map((r) => ({ product_id: Number(r.product!.id), quantity: Number(r.quantity) }))}
+                items={validItems.map((r) => ({ product_id: Number(r.product!.id), quantity: Number(r.quantity), unit_label: rowUnitLabel(r) || undefined }))}
                 onLoad={loadSavedList}
                 onNew={() => {
                   setRows([createEmptyRow(nextKey)]);
@@ -699,14 +736,14 @@ export default function ShopDetailScreen() {
               <View style={styles.previewWrap}>
                 {validItems.map((row) => {
                   const p = row.product!;
-                  const unitPrice = priceOf(p);
+                  const unitPrice = rowPrice(row);
                   const qty = Number(row.quantity);
                   return (
                     <View key={row.key} style={styles.previewRow}>
                       <View style={styles.previewLeft}>
                         <Text style={styles.previewName}>{p.name}</Text>
                         <Text style={styles.previewMeta}>
-                          {qty} {p.unit ? `${p.unit} ` : ''}× {formatTZS(unitPrice)}
+                          {qty} {rowUnitLabel(row) ? `${rowUnitLabel(row)} ` : ''}× {formatTZS(unitPrice)}
                         </Text>
                       </View>
                       <Text style={styles.previewTotal}>{formatTZS(unitPrice * qty)}</Text>
@@ -794,7 +831,8 @@ export default function ShopDetailScreen() {
                 </View>
 
                 {rows.map((row) => {
-                  const unitPrice = row.product ? priceOf(row.product) : 0;
+                  const unitPrice = rowPrice(row);
+                  const units = unitsOf(row.product);
                   return (
                     <View key={row.key} style={styles.entryRowCard}>
                       <View style={styles.entryInputsRow}>
@@ -827,10 +865,29 @@ export default function ShopDetailScreen() {
                         ) : null}
                       </View>
 
+                      {units.length > 1 ? (
+                        <View style={styles.unitChips} testID="unit-chips">
+                          {units.map((u) => {
+                            const on = row.unit?.id === u.id;
+                            return (
+                              <TouchableOpacity
+                                key={String(u.id)}
+                                onPress={() => setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, unit: u } : r)))}
+                                style={[styles.unitChip, on && styles.unitChipOn]}
+                              >
+                                <Text style={[styles.unitChipText, on && styles.unitChipTextOn]}>
+                                  {u.unit_label} · {formatTZS(Number(u.price))}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      ) : null}
+
                       {row.product ? (
                         <Text style={styles.greyPrice}>
                           {formatTZS(unitPrice)}
-                          {row.product.unit ? ` / ${row.product.unit}` : ''}
+                          {rowUnitLabel(row) ? ` / ${rowUnitLabel(row)}` : ''}
                           {row.product.in_stock === false
                             ? ' · Store will confirm availability'
                             : ''}
@@ -866,17 +923,38 @@ export default function ShopDetailScreen() {
                   );
                 })}
 
-                <TouchableOpacity
-                  onPress={() => {
-                    const k = nextKey;
-                    setNextKey((prev) => prev + 1);
-                    setRows((prev) => [...prev, createEmptyRow(k)]);
-                  }}
-                  style={styles.addRowBtn}
-                >
-                  <MaterialIcons name="add" size={16} color={COLORS.primaryDark} />
-                  <Text style={styles.addRowText}>Add another product row</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const k = nextKey;
+                      setNextKey((prev) => prev + 1);
+                      setRows((prev) => [...prev, createEmptyRow(k)]);
+                    }}
+                    style={styles.addRowBtn}
+                  >
+                    <MaterialIcons name="add" size={16} color={COLORS.primaryDark} />
+                    <Text style={styles.addRowText}>Add another product row</Text>
+                  </TouchableOpacity>
+                  <ExcelImportButton
+                    shopId={shop.id}
+                    onAdd={(matched) => {
+                      setRows((prev) => {
+                        const kept = prev.filter((r) => r.product || r.query);
+                        let k = nextKey;
+                        const added: OrderRow[] = matched.map((m) => ({
+                          ...createEmptyRow(k++),
+                          query: m.product?.name ?? '',
+                          product: m.product as Product,
+                          unit: m.unit?.id ? (m.unit as SellingUnit) : defaultUnit(m.product as Product, m.unit?.unit_label),
+                          quantity: String(m.quantity ?? 1),
+                        }));
+                        const next = [...kept, ...added, createEmptyRow(k++)];
+                        setNextKey(k);
+                        return next;
+                      });
+                    }}
+                  />
+                </View>
 
                 {orderStep === 'direct_submit' ? (
                   <View style={styles.directForm}>
@@ -1225,6 +1303,11 @@ const styles = StyleSheet.create({
   rowTrash: {
     padding: 4,
   },
+  unitChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  unitChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: COLORS.gray[200], backgroundColor: COLORS.white },
+  unitChipOn: { borderColor: COLORS.primaryDark, backgroundColor: COLORS.teal[50] },
+  unitChipText: { fontSize: 12, fontFamily: FONTS.medium, color: COLORS.gray[600] },
+  unitChipTextOn: { color: COLORS.primaryDark, fontFamily: FONTS.semibold },
   greyPrice: {
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.regular,

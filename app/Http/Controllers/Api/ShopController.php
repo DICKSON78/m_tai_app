@@ -76,7 +76,7 @@ class ShopController extends Controller
                 // Create Order §8: 1–29 days at zero stay orderable; 30+ hide.
                 $q->visibleToCustomers();
             })
-            ->with(['category', 'images']);
+            ->with(['category', 'images', 'units']);
 
         if ($request->filled('search')) {
             $products->where(function ($q) use ($request) {
