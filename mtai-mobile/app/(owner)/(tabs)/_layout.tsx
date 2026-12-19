@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../../src/constants/theme';
+import NotchTabBar from '../../../src/components/NotchTabBar';
 
 const TAB_COLOR_ACTIVE = COLORS.primaryDark;
 const TAB_COLOR_INACTIVE = '#9CA3AF';
@@ -41,6 +42,7 @@ export default function OwnerTabsLayout() {
   const tabBarStyle = useTabBarStyle();
   return (
     <Tabs
+      tabBar={(props) => <NotchTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: TAB_COLOR_ACTIVE,

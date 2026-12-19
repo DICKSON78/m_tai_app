@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../src/constants/theme';
+import NotchTabBar from '../../src/components/NotchTabBar';
 
 // Same tab language as the customer app: teal active state, MaterialIcons,
 // custom labels and nested screens keeping their parent tab highlighted.
@@ -51,6 +52,7 @@ export default function TransporterLayout() {
 
   return (
     <Tabs
+      tabBar={(props) => <NotchTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: TAB_COLOR_ACTIVE,

@@ -52,7 +52,7 @@ export default function SegmentTabs<K extends string>({
             accessibilityState={{ selected: active }}
           >
             <View>
-              {icon ? <MaterialIcons name={icon} size={20} color={color} /> : null}
+              {icon ? <MaterialIcons name={icon} size={17} color={color} /> : null}
               {typeof t.count === 'number' && t.count > 0 ? (
                 <View style={[styles.badge, active && styles.badgeActive]}>
                   <Text style={styles.badgeText}>{t.count}</Text>
@@ -72,8 +72,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: SPACING.md,
     marginBottom: SPACING.md,
-    padding: 5,
-    gap: 4,
+    padding: 3,
+    gap: 3,
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.full,
     borderWidth: 1,
@@ -88,12 +88,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: SPACING.sm,
+    gap: 1,
+    paddingVertical: 5,
     borderRadius: RADIUS.full,
   },
   tabActive: { backgroundColor: COLORS.teal[50] },
-  label: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.gray[400] },
+  label: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.gray[400] },
   labelActive: { color: COLORS.primaryDark, fontFamily: FONTS.semibold },
   badge: {
     position: 'absolute',
