@@ -186,6 +186,7 @@ export default function TransporterProfileScreen() {
 
   type MenuItem = { icon: keyof typeof MaterialIcons.glyphMap; label: string; subtitle?: string; onPress: () => void; danger?: boolean; testID?: string };
   const menu: MenuItem[] = [
+    { icon: 'account-balance-wallet', label: t('Wallet'), subtitle: t('What you have earned'), onPress: () => router.push('/(transporter)/wallet'), testID: 'menu-wallet' },
     { icon: 'local-shipping', label: t('My Jobs'), subtitle: t('Active and completed deliveries'), onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
     { icon: 'map', label: t('Deliveries map'), subtitle: t('Pickup points around you'), onPress: () => router.push('/map') },
     { icon: 'report-problem', label: t('My Reports'), subtitle: t('Incident reports and their status'), onPress: () => router.push('/(transporter)/reports') },

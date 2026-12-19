@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import api from '../../src/api/client';
 import { Delivery } from '../../src/api/types';
-import Button from '../../src/components/Button';
-import EmptyState from '../../src/components/EmptyState';
-import JobCard from '../../src/components/JobCard';
+import CargoPoster from '../../src/components/transport/CargoPoster';
+import Gradient from '../../src/components/transport/Gradient';
+import WalletCard, { type Wallet } from '../../src/components/transport/WalletCard';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { confirmAction, showMessage } from '../../src/utils/dialog';
 import {
+  deliveryLabel,
+  deliveryStatusMeta,
   destinationOf,
   extractErrorMessage,
   formatMoney,
@@ -54,7 +56,7 @@ export default function TransporterHome() {
   const [unread, setUnread] = useState(0);
   const [online, setOnline] = useState(false);
   const [savingOnline, setSavingOnline] = useState(false);
-  const [completed, setCompleted] = useState(0);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,13 +91,13 @@ export default function TransporterHome() {
   }, []);
 
   const load = useCallback(async () => {
-    const [avail, my, off, unreadRes, profile, stats] = await Promise.allSettled([
+    const [avail, my, off, unreadRes, profile, walletRes] = await Promise.allSettled([
       api.get('/transporter/deliveries/available'),
       api.get('/transporter/deliveries'),
       api.get('/transporter/deliveries/offers'),
       api.get('/notifications/unread-count'),
       api.get('/transporter/profile'),
-      api.get('/transporter/stats'),
+      api.get('/transporter/wallet'),
     ]);
     setAvailable(avail.status === 'fulfilled' ? normalizeList<Delivery>(avail.value.data) : []);
     setMine(my.status === 'fulfilled' ? normalizeList<Delivery>(my.value.data) : []);
@@ -114,7 +116,7 @@ export default function TransporterHome() {
       setUnread(typeof b === 'number' ? b : b?.unread_count ?? b?.count ?? 0);
     }
     if (profile.status === 'fulfilled') setOnline(Boolean(profile.value.data?.is_online));
-    if (stats.status === 'fulfilled') setCompleted(Number(stats.value.data?.completed ?? 0));
+    if (walletRes.status === 'fulfilled') setWallet(walletRes.value.data as Wallet);
     setError(avail.status === 'rejected' && my.status === 'rejected' ? extractErrorMessage(avail.reason, 'Could not load deliveries.') : null);
   }, []);
 
@@ -169,26 +171,37 @@ export default function TransporterHome() {
   if (loading) return <LoadingScreen />;
 
   const active = mine.filter((d) => ACTIVE.has(d.status));
+  const featured = active[0] ?? null;
   const name = user?.name?.trim() || 'Driver';
   const initial = name.charAt(0).toUpperCase();
+  const openJob = (d: Delivery) => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } });
+  const distanceTo = (d: Delivery) =>
+    myCoords && d.pickup_latitude != null && d.pickup_longitude != null
+      ? kmBetween(myCoords, { latitude: Number(d.pickup_latitude), longitude: Number(d.pickup_longitude) })
+      : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
-        <View style={styles.headerText}>
-          <Text style={styles.greeting}>{greetingFor()}</Text>
-          <Text style={styles.userName} numberOfLines={1}>{name}</Text>
-          <Text style={styles.tagline}>Move cargo, get paid</Text>
-        </View>
-        <View style={styles.headerActions}>
+      <StatusBar barStyle="light-content" />
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.headerText}>
+            <Text style={styles.greeting}>{greetingFor()}</Text>
+            <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+          </View>
           <TouchableOpacity testID="open-map" style={styles.roundButton} onPress={() => router.push('/map')}>
-            <MaterialIcons name="map" size={20} color={COLORS.primaryDark} />
+            <MaterialIcons name="map" size={20} color={COLORS.white} />
           </TouchableOpacity>
           <TouchableOpacity testID="open-notifications" style={styles.roundButton} onPress={() => router.push('/(transporter)/notifications')}>
-            <MaterialIcons name="notifications-none" size={22} color={COLORS.primaryDark} />
+            <MaterialIcons name="notifications-none" size={22} color={COLORS.white} />
             {unread > 0 ? (
               <View style={styles.dot}>
                 <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
@@ -196,41 +209,27 @@ export default function TransporterHome() {
             ) : null}
           </TouchableOpacity>
         </View>
-      </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroEyebrow}>M-TAI • TRANSPORT</Text>
-              <Text style={styles.heroTitle}>{online ? 'You are online' : 'You are offline'}</Text>
-              <Text style={styles.heroSub}>
-                {online ? 'Nearby loads will be offered to you.' : 'Go online to receive load requests.'}
-              </Text>
-            </View>
-            <Switch
-              testID="online-switch"
-              value={online}
-              disabled={savingOnline}
-              onValueChange={toggleOnline}
-              trackColor={{ false: 'rgba(255,255,255,0.35)', true: COLORS.white }}
-              thumbColor={online ? COLORS.primary : COLORS.gray[200]}
-            />
+        {/* Online chip */}
+        <View style={styles.onlineRow}>
+          <View style={[styles.onlineDot, { backgroundColor: online ? COLORS.primary : '#6B7280' }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.onlineTitle}>{online ? 'You are online' : 'You are offline'}</Text>
+            <Text style={styles.onlineSub}>{online ? 'Nearby loads will be offered to you.' : 'Go online to receive load requests.'}</Text>
           </View>
-          <View style={styles.statsRow}>
-            <Stat label="Active" value={active.length} />
-            <Stat label="Available" value={available.length} />
-            <Stat label="Completed" value={completed} />
-          </View>
+          <Switch
+            testID="online-switch"
+            value={online}
+            disabled={savingOnline}
+            onValueChange={toggleOnline}
+            trackColor={{ false: '#374151', true: COLORS.primaryDark }}
+            thumbColor={online ? COLORS.primary : '#9CA3AF'}
+          />
         </View>
 
         {error ? (
           <TouchableOpacity style={styles.errorBanner} onPress={refresh}>
-            <MaterialIcons name="error-outline" size={18} color={COLORS.red[700]} />
+            <MaterialIcons name="error-outline" size={18} color="#FCA5A5" />
             <Text style={styles.errorText}>{error} Tap to retry.</Text>
           </TouchableOpacity>
         ) : null}
@@ -242,83 +241,155 @@ export default function TransporterHome() {
             activeOpacity={0.85}
             onPress={() => router.push({ pathname: '/delivery-request', params: { id: String(offers[0].id) } })}
           >
-            <View style={styles.offerIcon}>
-              <MaterialIcons name="notifications-active" size={22} color={COLORS.white} />
-            </View>
+            <CargoPoster delivery={offers[0]} style={styles.offerThumb} iconSize={26} shade={false} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.offerTitle}>{offers.length === 1 ? 'New load request' : `${offers.length} load requests`}</Text>
-              <Text style={styles.offerRoute} numberOfLines={1}>{pickupOf(offers[0])} → {destinationOf(offers[0])}</Text>
-              <Text style={styles.offerFare}>{formatMoney(offers[0].offered_price)}</Text>
+              <Text style={styles.offerEyebrow}>NEW REQUEST</Text>
+              <Text style={styles.offerTitle} numberOfLines={1}>{pickupOf(offers[0])} → {destinationOf(offers[0])}</Text>
+              <Text style={styles.offerFare}>{formatMoney(offers[0].offered_price)}{offers.length > 1 ? ` · +${offers.length - 1} more` : ''}</Text>
             </View>
-            <MaterialIcons name="chevron-right" size={24} color={COLORS.primaryDark} />
+            <MaterialIcons name="play-circle-filled" size={36} color={COLORS.primary} />
           </TouchableOpacity>
         ) : null}
 
-        <SectionHeader title="Current jobs" action={mine.length ? 'See all' : undefined} onAction={() => router.push('/jobs')} />
-        {active.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <MaterialIcons name="local-shipping" size={22} color={COLORS.gray[400]} />
-            <Text style={styles.emptyText}>No active job. Accept a load below to start.</Text>
-          </View>
+        {/* Hero: the job you are on now, like "Continue watching" */}
+        {featured ? (
+          <TouchableOpacity activeOpacity={0.92} onPress={() => openJob(featured)} style={styles.hero} testID="hero-job">
+            <CargoPoster delivery={featured} style={StyleSheet.absoluteFill} iconSize={96} />
+            <View style={styles.heroTopRow}>
+              <View style={styles.livePill}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>{deliveryStatusMeta(featured.status).label.toUpperCase()}</Text>
+              </View>
+              <Text style={styles.heroFare}>{formatMoney(featured.offered_price)}</Text>
+            </View>
+            <View style={styles.heroBottom}>
+              <Text style={styles.heroEyebrow}>CONTINUE YOUR TRIP · {deliveryLabel(featured)}</Text>
+              <Text style={styles.heroTitle} numberOfLines={2}>{pickupOf(featured)} → {destinationOf(featured)}</Text>
+              <Text style={styles.heroShop} numberOfLines={1}>
+                {(featured.business as any)?.business_name ?? featured.business?.name ?? 'M-TAI shop'}
+                {featured.item_description ? ` · ${featured.item_description}` : ''}
+              </Text>
+              <View style={styles.heroActions}>
+                <TouchableOpacity style={styles.playBtn} onPress={() => openJob(featured)}>
+                  <MaterialIcons name="play-arrow" size={22} color={COLORS.secondary} />
+                  <Text style={styles.playText}>Continue</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.ghostBtn} onPress={() => router.push('/map')}>
+                  <MaterialIcons name="near-me" size={18} color={COLORS.white} />
+                  <Text style={styles.ghostText}>Map</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableOpacity>
         ) : (
-          active.map((d) => (
-            <JobCard key={d.id} delivery={d} onPress={() => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } })} />
-          ))
+          <View style={[styles.hero, styles.heroEmpty]}>
+            <Gradient colors={['#1F2937', '#0B0F1A']} />
+            <MaterialIcons name="local-shipping" size={56} color="rgba(255,255,255,0.25)" />
+            <Text style={styles.heroTitle}>No trip in progress</Text>
+            <Text style={styles.heroShop}>Pick a load below to start your next trip.</Text>
+          </View>
         )}
 
-        <SectionHeader title="Available loads" />
+        <WalletCard wallet={wallet} onPress={() => router.push('/(transporter)/wallet')} />
+
+        {active.length > 1 ? (
+          <>
+            <Row title="Your trips" action="See all" onAction={() => router.push('/jobs')} />
+            <FlatList
+              horizontal
+              data={active.slice(1)}
+              keyExtractor={(d) => String(d.id)}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.rail}
+              renderItem={({ item }) => (
+                <TouchableOpacity activeOpacity={0.9} onPress={() => openJob(item)} style={styles.poster}>
+                  <CargoPoster delivery={item} style={StyleSheet.absoluteFill} iconSize={44} />
+                  <View style={styles.posterBadge}><Text style={styles.posterBadgeText}>{formatMoney(item.offered_price)}</Text></View>
+                  <View style={styles.posterBottom}>
+                    <Text style={styles.posterId}>{deliveryLabel(item)}</Text>
+                    <Text style={styles.posterRoute} numberOfLines={2}>{pickupOf(item)} → {destinationOf(item)}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+            />
+          </>
+        ) : null}
+
+        <Row title="Loads near you" action={available.length ? `${available.length}` : undefined} />
         {available.length === 0 ? (
-          <EmptyState
-            icon={<MaterialIcons name="inventory-2" size={40} color={COLORS.primary} />}
-            title="No loads right now"
-            subtitle="New loads near you appear here. Pull down to refresh."
-          />
+          <View style={styles.emptyCard}>
+            <MaterialIcons name="inventory-2" size={22} color="#6B7280" />
+            <Text style={styles.emptyText}>No loads right now. New loads near you appear here.</Text>
+          </View>
         ) : (
-          available.map((d) => {
-            const km =
-              myCoords && d.pickup_latitude != null && d.pickup_longitude != null
-                ? kmBetween(myCoords, { latitude: d.pickup_latitude, longitude: d.pickup_longitude })
-                : null;
-            return (
-              <JobCard
-                key={d.id}
-                delivery={d}
-                distance={km}
-                onPress={() => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } })}
-                footer={
-                  <Button
-                    testID={`accept-${d.id}`}
-                    title="Accept load"
-                    onPress={() => accept(d)}
-                    loading={acceptingId === d.id}
-                    disabled={acceptingId !== null && acceptingId !== d.id}
-                    style={{ marginTop: SPACING.sm }}
-                  />
-                }
-              />
-            );
-          })
+          <FlatList
+            horizontal
+            data={available}
+            keyExtractor={(d) => String(d.id)}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rail}
+            snapToInterval={LOAD_W + 12}
+            decelerationRate="fast"
+            renderItem={({ item }) => {
+              const km = distanceTo(item);
+              return (
+                <View style={styles.load}>
+                  <TouchableOpacity activeOpacity={0.9} onPress={() => openJob(item)} style={styles.loadArt}>
+                    <CargoPoster delivery={item} style={StyleSheet.absoluteFill} iconSize={56} />
+                    <View style={styles.posterBadge}><Text style={styles.posterBadgeText}>{formatMoney(item.offered_price)}</Text></View>
+                    {km != null ? (
+                      <View style={styles.kmPill}>
+                        <MaterialIcons name="near-me" size={12} color={COLORS.white} />
+                        <Text style={styles.kmText}>{km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.posterBottom}>
+                      <Text style={styles.posterId}>{(item.business as any)?.business_name ?? item.business?.name ?? deliveryLabel(item)}</Text>
+                      <Text style={styles.posterRoute} numberOfLines={1}>{pickupOf(item)}</Text>
+                      <Text style={styles.posterTo} numberOfLines={1}>→ {destinationOf(item)}</Text>
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    testID={`accept-${item.id}`}
+                    style={[styles.acceptBtn, acceptingId !== null && acceptingId !== item.id && { opacity: 0.5 }]}
+                    disabled={acceptingId !== null}
+                    onPress={() => accept(item)}
+                  >
+                    <MaterialIcons name={acceptingId === item.id ? 'hourglass-top' : 'add-circle'} size={18} color={COLORS.secondary} />
+                    <Text style={styles.acceptText}>{acceptingId === item.id ? 'Accepting…' : 'Accept load'}</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            }}
+          />
         )}
+
+        {wallet && wallet.recent.length > 0 ? (
+          <>
+            <Row title="Recently delivered" action="Wallet" onAction={() => router.push('/(transporter)/wallet')} />
+            {wallet.recent.slice(0, 3).map((r) => (
+              <View key={r.delivery_id} style={styles.recentRow}>
+                <View style={styles.recentIcon}><MaterialIcons name="check" size={16} color={COLORS.primary} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.recentTitle} numberOfLines={1}>{r.from} → {r.to}</Text>
+                  <Text style={styles.recentSub}>{r.shop ?? 'M-TAI'} · {new Date(r.date).toLocaleDateString()}</Text>
+                </View>
+                <Text style={styles.recentAmt}>+{formatMoney(r.amount)}</Text>
+              </View>
+            ))}
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+function Row({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action ? (
-        <TouchableOpacity onPress={onAction}>
+        <TouchableOpacity onPress={onAction} disabled={!onAction}>
           <Text style={styles.sectionAction}>{action}</Text>
         </TouchableOpacity>
       ) : null}
@@ -326,39 +397,72 @@ function SectionHeader({ title, action, onAction }: { title: string; action?: st
   );
 }
 
+const W = Dimensions.get('window').width;
+const LOAD_W = Math.min(280, W * 0.72);
+const BG = '#0B0F1A';
+const CARD = '#151B2B';
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: SPACING.sm + 4, paddingBottom: SPACING.sm },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.primaryDark },
-  headerText: { flex: 1, marginHorizontal: SPACING.sm },
-  greeting: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight },
-  userName: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.text, marginTop: 2 },
-  tagline: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight, marginTop: 2 },
-  headerActions: { flexDirection: 'row', gap: SPACING.sm },
-  roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', ...SHADOWS.sm },
-  dot: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.red[500], alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  dotText: { color: COLORS.white, fontSize: 10, fontFamily: FONTS.bold },
-  scroll: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xxl },
-  hero: { backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, marginTop: SPACING.sm, ...SHADOWS.md },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  heroEyebrow: { color: COLORS.white, fontSize: FONTS.size.xs, fontFamily: FONTS.bold, letterSpacing: 1.5 },
-  heroTitle: { color: COLORS.white, fontSize: 22, fontFamily: FONTS.bold, marginTop: SPACING.xs },
-  heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: FONTS.size.sm, fontFamily: FONTS.regular, marginTop: 2 },
-  statsRow: { flexDirection: 'row', marginTop: SPACING.lg, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: RADIUS.md, paddingVertical: SPACING.sm },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: COLORS.white, fontSize: FONTS.size.xl, fontFamily: FONTS.bold },
-  statLabel: { color: 'rgba(255,255,255,0.88)', fontSize: FONTS.size.xs, fontFamily: FONTS.medium },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.red[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2, marginTop: SPACING.md },
-  errorText: { color: COLORS.red[700], fontFamily: FONTS.medium, fontSize: FONTS.size.sm, flex: 1 },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, marginTop: SPACING.md, borderWidth: 1.5, borderColor: COLORS.primary, ...SHADOWS.md },
-  offerIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
-  offerTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.text },
-  offerRoute: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight },
-  offerFare: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.primaryDark, marginTop: 2 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.lg, marginBottom: SPACING.sm },
-  sectionTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.lg, color: COLORS.text },
-  sectionAction: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
-  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, ...SHADOWS.sm },
-  emptyText: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, flex: 1 },
+  safe: { flex: 1, backgroundColor: BG },
+  scroll: { paddingHorizontal: SPACING.md, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: SPACING.sm, paddingBottom: SPACING.md },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.secondary },
+  headerText: { flex: 1 },
+  greeting: { fontFamily: FONTS.regular, fontSize: 12, color: '#9CA3AF' },
+  userName: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.white },
+  roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  dotText: { fontFamily: FONTS.bold, fontSize: 9, color: COLORS.white },
+  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: SPACING.md },
+  onlineDot: { width: 10, height: 10, borderRadius: 5 },
+  onlineTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white },
+  onlineSub: { fontFamily: FONTS.regular, fontSize: 11, color: '#9CA3AF' },
+  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(239,68,68,0.15)', borderRadius: 12, padding: 12, marginBottom: SPACING.md },
+  errorText: { flex: 1, fontFamily: FONTS.medium, fontSize: 12, color: '#FCA5A5' },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: CARD, borderRadius: 18, padding: 10, marginBottom: SPACING.md, borderWidth: 1, borderColor: 'rgba(0,212,170,0.5)' },
+  offerThumb: { width: 54, height: 54, borderRadius: 12 },
+  offerEyebrow: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.2, color: COLORS.primary },
+  offerTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white, marginTop: 2 },
+  offerFare: { fontFamily: FONTS.medium, fontSize: 12, color: '#D1D5DB', marginTop: 2 },
+  hero: { height: 380, borderRadius: 24, overflow: 'hidden', marginBottom: 18, justifyContent: 'space-between', backgroundColor: CARD },
+  heroEmpty: { height: 200, alignItems: 'center', justifyContent: 'center', gap: 6, padding: SPACING.lg },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 },
+  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
+  liveText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1, color: COLORS.white },
+  heroFare: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.white, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  heroBottom: { padding: 18 },
+  heroEyebrow: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.5, color: COLORS.primary },
+  heroTitle: { fontFamily: FONTS.bold, fontSize: 24, lineHeight: 30, color: COLORS.white, marginTop: 4, textAlign: 'left' },
+  heroShop: { fontFamily: FONTS.regular, fontSize: 13, color: '#D1D5DB', marginTop: 4 },
+  heroActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  playBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: COLORS.white, borderRadius: 12, paddingVertical: 12 },
+  playText: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.secondary },
+  ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
+  ghostText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, marginTop: 4 },
+  sectionTitle: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.white },
+  sectionAction: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primary },
+  rail: { gap: 12, paddingBottom: 22, paddingRight: SPACING.md },
+  poster: { width: 150, height: 220, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: CARD },
+  posterBadge: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  posterBadgeText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.white },
+  posterBottom: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  posterId: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.primary },
+  posterRoute: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white, marginTop: 2 },
+  posterTo: { fontFamily: FONTS.regular, fontSize: 12, color: '#D1D5DB', marginTop: 1 },
+  load: { width: LOAD_W },
+  loadArt: { height: 200, borderRadius: 18, overflow: 'hidden', backgroundColor: CARD },
+  kmPill: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  kmText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.white },
+  acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: COLORS.primary, borderRadius: 12, paddingVertical: 11, marginTop: 8 },
+  acceptText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.secondary },
+  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 16, padding: 16, marginBottom: 22 },
+  emptyText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: '#9CA3AF' },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 14, padding: 12, marginBottom: 8 },
+  recentIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,212,170,0.15)', alignItems: 'center', justifyContent: 'center' },
+  recentTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.white },
+  recentSub: { fontFamily: FONTS.regular, fontSize: 11, color: '#9CA3AF', marginTop: 1 },
+  recentAmt: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.primary },
 });

@@ -27,6 +27,7 @@ const sw: Record<string, string> = {
   'Pickup points around you': 'Sehemu za kuchukua mzigo karibu nawe', 'Report an incident': 'Ripoti tukio', 'Vehicle & profile': 'Gari na wasifu',
   Department: 'Idara', Email: 'Barua pepe', 'Employee No': 'Namba ya Mfanyakazi', Phone: 'Simu', Position: 'Cheo',
   Account: 'Akaunti', Support: 'Msaada', 'Privacy & Security': 'Faragha na Usalama',
+  Wallet: 'Pochi', 'What you have earned': 'Ulichopata',
   // Login
   'Marketplace at your fingertips': 'Soko mkononi mwako', 'Welcome back': 'Karibu tena', 'Sign in to continue': 'Ingia ili kuendelea',
   'Email or phone': 'Barua pepe au simu', Password: 'Nenosiri', 'Enter your password': 'Weka nenosiri lako',

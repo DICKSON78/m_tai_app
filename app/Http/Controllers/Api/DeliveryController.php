@@ -356,6 +356,7 @@ class DeliveryController extends Controller
             ])
             ->orderBy('created_at', 'desc')
             ->paginate(20);
+        \App\Support\DeliveryCovers::attach($deliveries->getCollection());
 
         return response()->json($deliveries);
     }
@@ -384,6 +385,7 @@ class DeliveryController extends Controller
             ])
             ->orderBy('offered_at', 'desc')
             ->get();
+        \App\Support\DeliveryCovers::attach($offers);
 
         return response()->json(['data' => $offers]);
     }

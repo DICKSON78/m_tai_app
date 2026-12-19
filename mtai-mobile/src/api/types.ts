@@ -156,6 +156,8 @@ export interface Delivery {
   pickup_location?: string;
   destination?: string;
   offered_price?: number | string;
+  /** Cargo photo (first product of the order) or the shop logo. */
+  cover_image?: string | null;
 
   /** Kept as optional aliases so older screens keep compiling. */
   pickup_address?: string;

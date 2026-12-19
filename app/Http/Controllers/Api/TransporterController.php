@@ -103,7 +103,81 @@ class TransporterController extends Controller
             });
         }
 
-        return response()->json($query->orderBy('created_at', 'desc')->paginate(20));
+        $page = $query->orderBy('created_at', 'desc')->paginate(20);
+        \App\Support\DeliveryCovers::attach($page->getCollection());
+
+        return response()->json($page);
+    }
+
+    /**
+     * Earnings wallet. Earned = agreed price of delivered jobs (accepted counter
+     * price, otherwise the offered price), minus admin-approved deductions.
+     * Payouts are settled outside the app, so this is a statement of earnings,
+     * not a withdrawable balance.
+     */
+    public function wallet(Request $request)
+    {
+        $transporter = $request->user()->transporter;
+        if (! $transporter) {
+            return response()->json(['message' => __('Transporter not found.')], 404);
+        }
+
+        $price = fn ($d) => (float) ($d->counter_status === 'accepted' && $d->counter_price !== null ? $d->counter_price : $d->offered_price);
+        $doneAt = fn ($d) => \Illuminate\Support\Carbon::parse($d->completion_code_used_at ?? $d->updated_at);
+
+        $delivered = $transporter->deliveries()->where('status', 'delivered')
+            ->with('business:id,business_name')
+            ->get(['id', 'business_id', 'order_id', 'pickup_location', 'destination', 'offered_price', 'counter_price', 'counter_status', 'completion_code_used_at', 'updated_at']);
+        $active = $transporter->deliveries()->whereIn('status', ['accepted', 'in_transit'])
+            ->get(['id', 'offered_price', 'counter_price', 'counter_status']);
+
+        $deductions = \App\Models\DeliveryFeeEvent::whereIn('delivery_id', $transporter->deliveries()->select('id'))
+            ->where('type', 'deduction_approved')
+            ->orderByDesc('created_at')
+            ->get(['delivery_id', 'amount', 'reason', 'created_at']);
+
+        $now = now();
+        $sumSince = fn ($from) => round($delivered->filter(fn ($d) => $doneAt($d)->gte($from))->sum($price), 2);
+
+        $week = collect(range(6, 0))->map(function ($ago) use ($delivered, $doneAt, $price, $now) {
+            $day = $now->copy()->subDays($ago)->startOfDay();
+
+            return [
+                'date' => $day->toDateString(),
+                'amount' => round($delivered->filter(fn ($d) => $doneAt($d)->isSameDay($day))->sum($price), 2),
+            ];
+        });
+
+        $earned = round($delivered->sum($price), 2);
+        $deducted = round((float) $deductions->sum('amount'), 2);
+
+        return response()->json([
+            'currency' => 'TZS',
+            'total_earned' => $earned,
+            'deductions' => $deducted,
+            'net' => round($earned - $deducted, 2),
+            'today' => $sumSince($now->copy()->startOfDay()),
+            'this_week' => $sumSince($now->copy()->startOfWeek()),
+            'this_month' => $sumSince($now->copy()->startOfMonth()),
+            'pending' => round($active->sum($price), 2),
+            'pending_jobs' => $active->count(),
+            'completed_jobs' => $delivered->count(),
+            'last_7_days' => $week->values(),
+            'recent' => $delivered->sortByDesc(fn ($d) => $doneAt($d)->timestamp)->take(20)->map(fn ($d) => [
+                'delivery_id' => $d->id,
+                'shop' => $d->business?->business_name,
+                'from' => $d->pickup_location,
+                'to' => $d->destination,
+                'amount' => $price($d),
+                'date' => $doneAt($d)->toIso8601String(),
+            ])->values(),
+            'deduction_items' => $deductions->take(20)->map(fn ($e) => [
+                'delivery_id' => $e->delivery_id,
+                'amount' => (float) $e->amount,
+                'reason' => $e->reason,
+                'date' => optional($e->created_at)->toIso8601String(),
+            ])->values(),
+        ]);
     }
 
     public function updateDeliveryStatus(Request $request, Delivery $delivery)

@@ -12,7 +12,7 @@ const TAB_COLOR_INACTIVE = '#9CA3AF';
 const TAB_BAR_HEIGHT = 62;
 
 const ACTIVE_MAP: Record<string, string[]> = {
-  '/': ['/', '/delivery-request', '/map', '/notifications'],
+  '/': ['/', '/delivery-request', '/map', '/notifications', '/wallet'],
   '/jobs': ['/jobs', '/delivery-detail'],
   '/reports': ['/reports', '/report-incident', '/incident-detail'],
   '/profile': ['/profile'],
@@ -77,6 +77,7 @@ export default function TransporterLayout() {
       <Tabs.Screen name="incident-detail" options={{ href: null }} />
       <Tabs.Screen name="transport-services" options={{ href: null }} />
       <Tabs.Screen name="devices" options={{ href: null }} />
+      <Tabs.Screen name="wallet" options={{ href: null }} />
     </Tabs>
   );
 }

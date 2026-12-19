@@ -745,6 +745,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Mobile app delivery/transporter aliases
     Route::get('/transporter/profile', [TransporterController::class, 'profile']);
     Route::get('/transporter/stats', [TransporterController::class, 'stats']);
+    Route::get('/transporter/wallet', [TransporterController::class, 'wallet']);
     Route::get('/deliveries/available', [DeliveryController::class, 'availableDeliveries'])
         ->middleware('role:transporter');
     Route::get('/deliveries/my', [DeliveryController::class, 'myDeliveries']);
