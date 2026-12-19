@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../src/api/client';
 import { personalApiPath } from '../../src/api/personalMode';
@@ -19,6 +19,7 @@ import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
+import Gradient from '../../src/components/transport/Gradient';
 import Input from '../../src/components/Input';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
@@ -75,6 +76,7 @@ function formatReviewDate(iso?: string): string {
 
 export default function ProductDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const productId = Array.isArray(params.id) ? params.id[0] : params.id;
 
@@ -290,100 +292,95 @@ export default function ProductDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header
-          title="Product Details"
-          titleColor={COLORS.textLight}
-          titleSize={FONTS.size.lg}
-          onBack={() => router.back()}
-          rightAction={
-            <View style={styles.headerActions}>
-              <TouchableOpacity
-                onPress={handleToggleWishlist}
-                disabled={wishlistLoading}
-                style={styles.cartButton}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialIcons
-                  name={isWishlisted ? 'favorite' : 'favorite-border'}
-                  size={22}
-                  color={isWishlisted ? COLORS.error : COLORS.primaryDark}
-                />
+      <View style={styles.safe}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: SPACING.xl }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          <View style={[styles.poster, { backgroundColor: placeholderColor(product.id) }]} testID="product-poster-hero">
+            {imageUri ? (
+              <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            ) : (
+              <>
+                <Gradient colors={['rgba(255,255,255,0.18)', 'rgba(0,0,0,0.3)']} angle="diagonal" />
+                <View style={styles.posterIcon}>
+                  <MaterialIcons name="shopping-bag" size={84} color="rgba(255,255,255,0.8)" />
+                </View>
+              </>
+            )}
+            <Gradient
+              colors={['rgba(5,8,20,0.55)', 'rgba(5,8,20,0)', 'rgba(5,8,20,0.35)', 'rgba(5,8,20,0.95)']}
+              stops={[0, 0.25, 0.55, 1]}
+            />
+
+            <View style={[styles.posterNav, { paddingTop: insets.top + SPACING.sm }]}>
+              <TouchableOpacity onPress={() => router.back()} style={styles.glassBtn} accessibilityLabel="Back">
+                <MaterialIcons name="arrow-back-ios-new" size={18} color={COLORS.white} />
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => router.push('/cart')}
-                style={styles.cartButton}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialIcons name="shopping-bag" size={22} color={COLORS.primaryDark} />
-                {cartCount > 0 ? (
-                  <View style={styles.cartCount}>
-                    <Text style={styles.cartCountText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+              <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+                <TouchableOpacity
+                  onPress={handleToggleWishlist}
+                  disabled={wishlistLoading}
+                  style={styles.glassBtn}
+                  accessibilityLabel="Wishlist"
+                >
+                  <MaterialIcons
+                    name={isWishlisted ? 'favorite' : 'favorite-border'}
+                    size={20}
+                    color={isWishlisted ? '#FB7185' : COLORS.white}
+                  />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push('/cart')} style={styles.glassBtn} accessibilityLabel="Cart">
+                  <MaterialIcons name="shopping-bag" size={20} color={COLORS.white} />
+                  {cartCount > 0 ? (
+                    <View style={styles.cartCount}>
+                      <Text style={styles.cartCountText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.posterInfo}>
+              <View style={styles.posterChips}>
+                {product.category?.name ? (
+                  <View style={styles.glassChip}>
+                    <Text style={styles.glassChipText}>{product.category.name.toUpperCase()}</Text>
                   </View>
                 ) : null}
-              </TouchableOpacity>
-            </View>
-          }
-        />
-
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: SPACING.xl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.heroWrap}>
-            <View style={[styles.heroImage, { backgroundColor: placeholderColor(product.id) }]}>
-              {imageUri ? (
-                <Image source={{ uri: imageUri }} style={styles.heroImageContent} resizeMode="cover" />
-              ) : (
-                <Text style={styles.heroInitial}>{product.name.charAt(0).toUpperCase()}</Text>
-              )}
-              <View style={styles.heroScrim} />
-            </View>
-            <View style={styles.heroTopRow}>
-              {product.category?.name ? (
-                <View style={styles.heroCategoryTag}>
-                  <Text style={styles.heroCategoryText}>{product.category.name}</Text>
+                <View style={[styles.glassChip, { backgroundColor: inStock ? 'rgba(0,212,170,0.9)' : 'rgba(239,68,68,0.9)' }]}>
+                  <MaterialIcons name={inStock ? 'check-circle' : 'error'} size={12} color={COLORS.white} />
+                  <Text style={styles.glassChipText}>{inStock ? (lowStock ? (hasQty ? `Low stock · ${stockQuantity}` : 'Low stock') : 'In stock') : 'Out of stock'}</Text>
                 </View>
-              ) : null}
-              <View
-                style={[
-                  styles.heroStockTag,
-                  { backgroundColor: inStock ? COLORS.green[100] : COLORS.red[100] },
-                ]}
+              </View>
+              <Text style={styles.posterName}>{product.name}</Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={!product.business?.id}
+                onPress={() =>
+                  product.business?.id &&
+                  router.push({ pathname: '/shop-detail', params: { id: String(product.business.id) } })
+                }
+                style={styles.posterShop}
               >
-                <MaterialIcons
-                  name={inStock ? 'check-circle' : 'error'}
-                  size={14}
-                  color={inStock ? COLORS.primaryDark : COLORS.red[700]}
-                />
-                <Text
-                  style={[
-                    styles.heroStockText,
-                    { color: inStock ? COLORS.primaryDark : COLORS.red[700] },
-                  ]}
-                >
-                  {inStock ? (lowStock ? (hasQty ? `Low stock · ${stockQuantity}` : 'Low stock') : 'In stock') : 'Out of stock'}
-                </Text>
+                <MaterialIcons name="storefront" size={14} color="rgba(255,255,255,0.85)" />
+                <Text style={styles.posterShopText} numberOfLines={1}>{businessName ?? 'M-TAI Store'}</Text>
+                <MaterialIcons name="verified" size={13} color="#7DD3FC" />
+              </TouchableOpacity>
+              <View style={styles.posterPriceRow}>
+                <Text style={styles.posterPrice}>TZS {Number(productPrice(product) || 0).toLocaleString()}</Text>
+                {product.compare_at_price && Number(product.compare_at_price) > Number(productPrice(product)) ? (
+                  <Text style={styles.posterCompare}>TZS {Number(product.compare_at_price).toLocaleString()}</Text>
+                ) : null}
               </View>
             </View>
           </View>
 
-          <View style={styles.section}>
-            <Text style={styles.name}>{product.name}</Text>
-            <View style={styles.businessLinkRow}>
-              <MaterialIcons name="storefront" size={14} color={COLORS.gray[400]} />
-              <Text style={styles.businessLinkText} numberOfLines={1}>
-                {businessName ?? 'M-TAI Store'}
-              </Text>
-            </View>
-            <View style={styles.priceBox}>
-              <PriceTag price={productPrice(product)} size="md" compareAt={product.compare_at_price ?? undefined} />
-              {lowStock && hasQty ? (
-                <Text style={styles.lowStockNote}>Only {stockQuantity} left in stock</Text>
-              ) : null}
-            </View>
-          </View>
-
+          <View style={styles.sheet}>
+          {lowStock && hasQty ? (
+            <Text style={styles.lowStockNote}>Only {stockQuantity} left in stock</Text>
+          ) : null}
           <View style={styles.trustStrip}>
             <TrustItem icon="verified" text="Authentic" />
             <TrustItem icon="local-shipping" text="Delivery" />
@@ -529,6 +526,7 @@ export default function ProductDetailScreen() {
               ))
             )}
           </Card>
+          </View>
         </ScrollView>
 
         <View style={styles.bottomBar}>
@@ -563,7 +561,7 @@ export default function ProductDetailScreen() {
             style={styles.addButton}
           />
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
@@ -635,6 +633,38 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xl,
     paddingHorizontal: SPACING.md,
   },
+  poster: { height: 470, overflow: 'hidden', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  posterIcon: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingBottom: 80 },
+  posterNav: { position: 'absolute', left: SPACING.md, right: SPACING.md, top: 0, flexDirection: 'row', justifyContent: 'space-between' },
+  glassBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(5,8,20,0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  posterInfo: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, bottom: SPACING.lg + 4 },
+  posterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACING.sm },
+  glassChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  glassChipText: { fontSize: 10, fontFamily: FONTS.bold, color: COLORS.white, letterSpacing: 0.6 },
+  posterName: { fontSize: 26, lineHeight: 32, fontFamily: FONTS.bold, color: COLORS.white },
+  posterShop: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, alignSelf: 'flex-start' },
+  posterShopText: { fontSize: FONTS.size.sm, fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.85)' },
+  posterPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm, marginTop: SPACING.sm },
+  posterPrice: { fontSize: 22, fontFamily: FONTS.bold, color: COLORS.primary },
+  posterCompare: { fontSize: FONTS.size.sm, fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.6)', textDecorationLine: 'line-through' },
+  sheet: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs },
   heroWrap: {
     borderRadius: RADIUS.xl,
     overflow: 'hidden',
