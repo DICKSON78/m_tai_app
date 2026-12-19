@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import Gradient from './transport/Gradient';
-import { COLORS, FONTS, RADIUS, SPACING } from '../constants/theme';
+import { COLORS, FONTS, SPACING } from '../constants/theme';
 
 export type DialogCardTone = 'info' | 'success' | 'warning' | 'error' | 'confirm' | 'danger';
 
@@ -69,95 +68,118 @@ export default function ThemedDialogCard({
         },
       ]}
     >
-      <View style={styles.band}>
-        <Gradient colors={t.colors} angle="diagonal" />
-        <View style={[styles.bubble, styles.bubbleOne]} />
-        <View style={[styles.bubble, styles.bubbleTwo]} />
-      </View>
-      <View style={styles.medallion}>
-        <View style={[styles.medallionInner, { backgroundColor: `${t.accent}14` }]}>
-          <MaterialIcons name={iconName} size={32} color={t.accent} />
+      <View style={styles.top}>
+        <View style={[styles.iconTile, { backgroundColor: `${t.accent}14`, borderColor: `${t.accent}26` }]}>
+          <MaterialIcons name={iconName} size={26} color={t.accent} />
         </View>
+        {onCancel ? (
+          <TouchableOpacity testID="dialog-close" style={styles.close} onPress={onCancel} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <MaterialIcons name="close" size={18} color={COLORS.gray[500]} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.body}>
         <Text style={styles.title}>{title}</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
         {children}
+      </View>
 
+      <View style={styles.actions}>
+        {cancelText && onCancel ? (
+          <TouchableOpacity testID="dialog-cancel" style={styles.cancel} onPress={onCancel} activeOpacity={0.7} accessibilityRole="button">
+            <Text style={styles.cancelText}>{cancelText}</Text>
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           testID="dialog-confirm"
-          style={[styles.confirm, { backgroundColor: t.button }]}
+          style={[styles.confirm, { backgroundColor: t.button, shadowColor: t.button }]}
           onPress={onConfirm}
           activeOpacity={0.85}
           accessibilityRole="button"
         >
           <Text style={styles.confirmText}>{confirmText}</Text>
+          {isExit ? <MaterialIcons name="arrow-forward" size={18} color={COLORS.white} style={{ marginLeft: 6 }} /> : null}
         </TouchableOpacity>
-        {cancelText && onCancel ? (
-          <TouchableOpacity testID="dialog-cancel" style={styles.cancel} onPress={onCancel} activeOpacity={0.7}>
-            <Text style={styles.cancelText}>{cancelText}</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     </Animated.View>
   );
 }
-
-const BAND = 92;
-const MEDALLION = 78;
 
 const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
     backgroundColor: COLORS.white,
-    borderRadius: 28,
+    borderRadius: 24,
     overflow: 'hidden',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 30,
     elevation: 16,
   },
-  band: { height: BAND, overflow: 'hidden' },
-  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
-  bubbleOne: { width: 150, height: 150, right: -40, top: -70 },
-  bubbleTwo: { width: 90, height: 90, left: -25, bottom: -45 },
-  medallion: {
-    alignSelf: 'center',
-    marginTop: -MEDALLION / 2,
-    width: MEDALLION,
-    height: MEDALLION,
-    borderRadius: MEDALLION / 2,
-    backgroundColor: COLORS.white,
-    padding: 6,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 6,
+  top: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
   },
-  medallionInner: { flex: 1, borderRadius: MEDALLION / 2, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.md, alignItems: 'center' },
-  title: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.text, textAlign: 'center' },
+  iconTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  close: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.gray[100],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
+  title: { fontFamily: FONTS.bold, fontSize: 19, color: COLORS.text },
   message: {
     fontFamily: FONTS.regular,
     fontSize: FONTS.size.md,
     color: COLORS.textLight,
-    textAlign: 'center',
     lineHeight: 21,
     marginTop: 6,
   },
-  confirm: {
-    alignSelf: 'stretch',
-    height: 52,
-    borderRadius: RADIUS.full,
+  actions: {
+    flexDirection: 'row',
+    gap: SPACING.sm + 2,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
+  cancel: {
+    flex: 1,
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: COLORS.gray[200],
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: SPACING.lg,
   },
-  confirmText: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.white, letterSpacing: 0.3 },
-  cancel: { alignSelf: 'stretch', height: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  cancelText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.gray[500] },
+  cancelText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.secondary },
+  confirm: {
+    flex: 1,
+    height: 50,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  confirmText: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.white, letterSpacing: 0.2 },
 });
