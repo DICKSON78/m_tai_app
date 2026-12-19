@@ -161,13 +161,20 @@ class FinanceInvoiceController extends Controller
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
         if ($invoice->business_id !== $businessId) abort(403);
 
-        $invoice->load(['items', 'customer', 'business']);
+        $invoice->load(['items', 'customer', 'business.user']);
+        $business = $invoice->business;
 
-        $html = $this->buildInvoiceHtml($invoice);
-
-        $pdf = Pdf::loadHtml($html)
-            ->setPaper('a4', 'portrait')
-            ->setOption('isRemoteEnabled', true);
+        $pdf = Pdf::loadView('receipts.invoice', [
+            'invoice' => $invoice,
+            'brand' => [
+                'name' => $business->name,
+                'code' => $business->business_code,
+                'address' => collect([$business->street, $business->ward, $business->district, $business->region])
+                    ->filter(fn ($p) => filled($p))->unique()->join(', '),
+                'phone' => $business->user->phone ?? '',
+                'email' => $business->user->email ?? '',
+            ],
+        ])->setPaper('a4', 'portrait');
 
         return $pdf->download("invoice-{$invoice->invoice_number}.pdf");
     }

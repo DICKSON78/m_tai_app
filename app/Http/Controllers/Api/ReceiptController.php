@@ -153,14 +153,31 @@ HTML;
         $this->authorizeReceipt($request->user(), $order);
 
         $receipt = $this->buildReceiptData($order);
-        $html = $this->buildReceiptHtml($receipt);
+        $height = self::slipHeightMm($receipt);
 
-        $pdf = Pdf::loadHtml($html)
-            ->setPaper('a5', 'portrait')
-            ->setOption('isRemoteEnabled', true)
-            ->setOption('isHtml5ParserEnabled', true);
+        // 80mm thermal slip whose height follows its number of lines.
+        $pdf = Pdf::loadView('receipts.order', ['receipt' => $receipt, 'page_height_mm' => $height])
+            ->setPaper([0, 0, 80 * self::MM_TO_PT, $height * self::MM_TO_PT]);
 
         return $pdf->download("receipt-{$order->transaction_code}.pdf");
+    }
+
+    public const MM_TO_PT = 2.8346457;
+
+    /** ~4.3mm a text line, ~15mm an item (+4.3mm per extra wrapped line of a long name). */
+    public static function slipHeightMm(array $receipt): float
+    {
+        $line = 4.3;
+        $items = collect($receipt['items'])->sum(
+            fn ($item) => 15 + $line * max(0, (int) ceil(mb_strlen((string) $item['name']) / 34) - 1)
+        );
+        $lines = (filled($receipt['business']['address'] ?? null) ? 1 : 0)
+            + (filled($receipt['business']['phone'] ?? null) ? 1 : 0)
+            + (filled($receipt['customer'] ?? null) ? 1 : 0)
+            + ((float) str_replace(',', '', $receipt['discount']) > 0 ? 1 : 0)
+            + ((float) str_replace(',', '', $receipt['tax']) > 0 ? 1 : 0);
+
+        return round(156 + $items + $lines * $line + 6, 1);
     }
 
     public function printReceipt(Request $request, Order $order)
@@ -198,10 +215,16 @@ HTML;
                 'status' => $order->status,
                 'payment_method' => $paymentMethod,
             ],
+            'customer' => $order->customer?->full_name,
+            'payment_label' => [
+                'cash' => 'Cash', 'mobile_money' => 'Mobile money', 'card' => 'Card',
+                'bank_transfer' => 'Bank transfer', 'credit' => 'On credit',
+            ][$paymentMethod] ?? ucfirst(str_replace('_', ' ', (string) $paymentMethod)),
             'items' => $order->items->map(function ($item) {
                 return [
                     'name' => $item->product->name ?? 'Product',
                     'quantity' => $item->quantity,
+                    'unit' => $item->unit_label ?? null,
                     'price' => number_format($item->unit_price, 2),
                     'total' => number_format($item->total_price, 2),
                 ];
