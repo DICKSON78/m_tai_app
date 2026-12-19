@@ -45,51 +45,43 @@ function iconFor(title: string): IconName {
 }
 
 export default function Header({ title, subtitle, onBack, rightAction, titleColor, titleSize, variant = 'hero', icon }: Props) {
-  const hero = variant === 'hero';
-  const fg = hero ? COLORS.white : COLORS.text;
+  const themed = variant === 'hero';
   return (
-    <View style={hero ? styles.heroWrap : styles.container}>
-      <View style={hero ? styles.hero : null} testID={hero ? 'screen-hero' : undefined}>
-        {hero ? (
-          <>
-            <Gradient colors={THEME_GRADIENT} angle="diagonal" />
-            <View style={styles.glow} />
-            <MaterialIcons name={icon ?? iconFor(title)} size={78} color="rgba(255,255,255,0.13)" style={styles.bgIcon} />
-          </>
+    <View style={styles.container} testID={themed ? 'screen-hero' : undefined}>
+      <View style={styles.row}>
+        {onBack ? (
+          <TouchableOpacity
+            onPress={onBack}
+            activeOpacity={0.7}
+            style={styles.backButton}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityLabel="Back"
+          >
+            <MaterialIcons name="arrow-back-ios-new" size={17} color={COLORS.text} />
+          </TouchableOpacity>
         ) : null}
-        <View style={styles.row}>
-          {onBack ? (
-            <TouchableOpacity
-              onPress={onBack}
-              activeOpacity={0.7}
-              style={[styles.backButton, hero ? styles.backHero : null]}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityLabel="Back"
-            >
-              <MaterialIcons name="arrow-back-ios-new" size={18} color={fg} />
-            </TouchableOpacity>
-          ) : null}
-          <View style={styles.center}>
-            <Text
-              style={[
-                styles.title,
-                { color: fg },
-                !hero && titleColor ? { color: titleColor } : null,
-                titleSize ? { fontSize: titleSize } : null,
-              ]}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text style={[styles.subtitle, hero ? styles.subtitleHero : null]} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            ) : null}
+        {themed ? (
+          <View style={styles.iconTile}>
+            <Gradient colors={THEME_GRADIENT} angle="diagonal" />
+            <MaterialIcons name={icon ?? iconFor(title)} size={20} color={COLORS.white} />
           </View>
-          {rightAction ? <View style={hero ? styles.actionPill : null}>{rightAction}</View> : null}
+        ) : null}
+        <View style={styles.center}>
+          <Text
+            style={[styles.title, titleColor ? { color: titleColor } : null, titleSize ? { fontSize: titleSize } : null]}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
+        {rightAction ?? null}
       </View>
+      {themed ? <View style={styles.accent} /> : null}
     </View>
   );
 }
@@ -101,72 +93,35 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm + 4,
     paddingBottom: SPACING.sm,
   },
-  heroWrap: {
-    backgroundColor: COLORS.background,
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.sm,
-  },
-  hero: {
-    borderRadius: RADIUS.xl,
-    overflow: 'hidden',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    minHeight: 72,
-    justifyContent: 'center',
-    shadowColor: '#0E7C66',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  glow: {
-    position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    right: -50,
-    top: -70,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-  },
-  bgIcon: { position: 'absolute', right: 14, bottom: -14 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 40,
-    gap: SPACING.sm,
+    minHeight: 44,
+    gap: SPACING.sm + 2,
   },
-  center: {
-    flex: 1,
-    alignItems: 'flex-start',
-  },
+  center: { flex: 1, alignItems: 'flex-start' },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.gray[100],
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.white,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  backHero: { backgroundColor: 'rgba(255,255,255,0.22)' },
-  title: {
-    fontSize: FONTS.size.xl,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  subtitle: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
-  subtitleHero: { color: 'rgba(255,255,255,0.85)' },
-  actionPill: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    minHeight: 36,
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    alignItems: 'center',
     justifyContent: 'center',
   },
+  title: { fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.text },
+  subtitle: { fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight, marginTop: 1 },
+  accent: { marginTop: SPACING.sm, width: 36, height: 3, borderRadius: 2, backgroundColor: COLORS.primary },
 });
