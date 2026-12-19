@@ -1,9 +1,6 @@
 import Gradient from '../../../src/components/transport/Gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dimensions,
-  FlatList,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,17 +14,12 @@ import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../../src/api/client';
 import { Order } from '../../../src/api/types';
 import AlertModal from '../../../src/components/AlertModal';
-import Avatar from '../../../src/components/Avatar';
-import Badge from '../../../src/components/Badge';
-import Card from '../../../src/components/Card';
 import EmptyState from '../../../src/components/EmptyState';
 import LoadingScreen from '../../../src/components/LoadingScreen';
-import PriceTag from '../../../src/components/PriceTag';
-import SearchBar from '../../../src/components/SearchBar';
-import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/theme';
+import { COLORS, FONTS, RADIUS, SPACING } from '../../../src/constants/theme';
 import { useAuthStore } from '../../../src/store/authStore';
 
-const MAX_RECENT_ORDERS = 5;
+const MAX_RECENT_ORDERS = 8;
 
 const STATUS_COLORS: Record<string, string> = {
   pending: COLORS.warning,
@@ -65,35 +57,11 @@ function getStatusMeta(status: string): StatusMeta {
   return { label: label || 'Unknown', color };
 }
 
-const BANNER_SLIDES = [
-  {
-    eyebrow: 'M-TAI • BUSINESS',
-    title: 'Welcome to your\nbusiness hub',
-    subtitle: 'Track sales, orders and stock all in one place.',
-    bg: COLORS.primaryDark,
-    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=80',
-  },
-  {
-    eyebrow: 'M-TAI • SALES',
-    title: 'Grow your\nsales today',
-    subtitle: 'Fresh insights on revenue and performance.',
-    bg: COLORS.info,
-    image: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=900&q=80',
-  },
-  {
-    eyebrow: 'M-TAI • PLATFORM',
-    title: 'Keep stock\nlevels healthy',
-    subtitle: 'Get low-stock alerts before they become issues.',
-    bg: COLORS.primary,
-    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=80',
-  },
-];
-
 const ORDER_FILTERS: { key: string; label: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [
   { key: '', label: 'All', icon: 'apps' },
   { key: 'pending', label: 'Pending', icon: 'schedule' },
-  { key: 'process', label: 'Active', icon: 'local-shipping' },
-  { key: 'deliver', label: 'In Transit', icon: 'inventory-2' },
+  { key: 'process', label: 'Active', icon: 'autorenew' },
+  { key: 'deliver', label: 'In Transit', icon: 'local-shipping' },
   { key: 'complet', label: 'Done', icon: 'check-circle' },
 ];
 
@@ -196,169 +164,67 @@ function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
-function RingGauge({
-  percent,
-  color,
-  size = 66,
-  children,
-  background = COLORS.white,
-  track = COLORS.gray[100],
-}: {
-  background?: string;
-  track?: string;
-  percent: number;
-  color: string;
-  size?: number;
-  children: React.ReactNode;
-}) {
-  const clamped = clampPercent(percent);
-  const radius = (size - 6) / 2;
-  const stroke = Math.max(4, size * 0.12);
-  const circumference = 2 * Math.PI * radius;
-  const arc = (clamped / 100) * circumference;
+const THEME_GRADIENT = ['#00D4AA', '#0E7C66', '#073B35'];
+
+const STATUS_ICONS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
+  pending: 'schedule',
+  completed: 'check-circle',
+  delivered: 'check-circle',
+  received: 'check-circle',
+  cancelled: 'cancel',
+  canceled: 'cancel',
+  rejected: 'cancel',
+  failed: 'cancel',
+  shipped: 'local-shipping',
+  out_for_delivery: 'local-shipping',
+  en_route: 'local-shipping',
+  delivering: 'local-shipping',
+};
+
+function customerNameOf(order: Order): string {
+  const c = order.customer as { name?: string; full_name?: string } | undefined | null;
+  return c?.full_name || c?.name || 'Walk-in Customer';
+}
+
+function dayKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Earlier';
+  const today = new Date();
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(today) - start(d)) / 86_400_000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'long' }).toUpperCase();
+}
+
+function timeOf(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  let h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+}
+
+function QuickAction({ icon, label, onPress, testID }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; testID?: string }) {
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: background,
-      }}
-    >
-      <View
-        style={{
-          position: 'absolute',
-          top: 3,
-          left: 3,
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: track,
-          borderWidth: stroke,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: 3,
-          left: 3,
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: color,
-          borderWidth: stroke,
-          borderRightColor: COLORS.gray[100],
-          borderBottomColor: COLORS.gray[100],
-          transform: [{ rotate: `-90deg` }],
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: 3,
-          left: 3,
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: color,
-          borderWidth: stroke,
-          borderLeftColor: 'transparent',
-          borderTopColor: 'transparent',
-          transform: [{ rotate: `${-90 + (arc / circumference) * 360}deg` }],
-        }}
-      />
-      {children}
-    </View>
+    <TouchableOpacity testID={testID} style={styles.quickAction} onPress={onPress} activeOpacity={0.8}>
+      <MaterialIcons name={icon} size={16} color="#FFFFFF" />
+      <Text style={styles.quickActionText}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
-function SalesLegendRow({
-  color,
-  label,
-  value,
-}: {
-  color: string;
-  label: string;
-  value: string;
-}) {
+function StatCell({ icon, label, value, tone = COLORS.primaryDark, onPress }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; value: string; tone?: string; onPress?: () => void }) {
   return (
-    <View style={styles.salesLegendRow}>
-      <View style={[styles.salesLegendDot, { backgroundColor: color }]} />
-      <Text style={styles.salesLegendLabel}>{label}</Text>
-      <Text style={styles.salesLegendValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
-function BannerCarousel() {
-  const scrollRef = useRef<ScrollView>(null);
-  const [index, setIndex] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const width = Dimensions.get('window').width;
-
-  useEffect(() => {
-    if (BANNER_SLIDES.length < 2) return;
-    timerRef.current = setInterval(() => {
-      setIndex((prev) => {
-        const next = (prev + 1) % BANNER_SLIDES.length;
-        scrollRef.current?.scrollTo({ x: next * width, animated: true });
-        return next;
-      });
-    }, 4000);
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [width]);
-
-  return (
-    <View style={styles.bannerWrap}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={(e) => {
-          const i = Math.round(e.nativeEvent.contentOffset.x / width);
-          if (i !== index) setIndex(i);
-        }}
-        scrollEventThrottle={16}
-        onScrollBeginDrag={() => {
-          if (timerRef.current) clearInterval(timerRef.current);
-        }}
-        onScrollEndDrag={() => {
-          if (BANNER_SLIDES.length > 1 && timerRef.current === null) {
-            timerRef.current = setInterval(() => {
-              setIndex((prev) => {
-                const next = (prev + 1) % BANNER_SLIDES.length;
-                scrollRef.current?.scrollTo({ x: next * width, animated: true });
-                return next;
-              });
-            }, 4000);
-          }
-        }}
-      >
-        {BANNER_SLIDES.map((slide, i) => (
-          <View key={i} style={[styles.bannerSlide, { width, backgroundColor: slide.bg }]}>
-            {slide.image ? (
-              <Image source={{ uri: slide.image }} style={styles.bannerImage} resizeMode="cover" />
-            ) : null}
-            <View style={styles.bannerGlow} />
-            <Text style={styles.bannerEyebrow}>{slide.eyebrow}</Text>
-            <Text style={styles.bannerTitle}>{slide.title}</Text>
-            <Text style={styles.bannerSubtitle}>{slide.subtitle}</Text>
-          </View>
-        ))}
-      </ScrollView>
-      {BANNER_SLIDES.length > 1 && (
-        <View style={styles.bannerDots}>
-          {BANNER_SLIDES.map((_, i) => (
-            <View key={i} style={[styles.bannerDot, i === index && styles.bannerDotActive]} />
-          ))}
-        </View>
-      )}
-    </View>
+    <TouchableOpacity style={styles.statCell} onPress={onPress} activeOpacity={onPress ? 0.8 : 1} disabled={!onPress}>
+      <View style={[styles.statIcon, { backgroundColor: `${tone}14` }]}>
+        <MaterialIcons name={icon} size={16} color={tone} />
+      </View>
+      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -370,15 +236,16 @@ export default function OwnerDashboardScreen() {
   const [todaySales, setTodaySales] = useState(0);
   const [revenue, setRevenue] = useState(0);
   const [ordersCount, setOrdersCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
   const [lowStockCount, setLowStockCount] = useState(0);
+  const [productsCount, setProductsCount] = useState(0);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [searchText, setSearchText] = useState('');
   const [orderFilter, setOrderFilter] = useState('');
+  const [hideAmounts, setHideAmounts] = useState(false);
 
   const requestSeqRef = useRef(0);
 
@@ -390,23 +257,21 @@ export default function OwnerDashboardScreen() {
       const res = await api.get('/owner/dashboard');
       if (requestId !== requestSeqRef.current) return;
       const data = normalizeObject(res.data);
-      setTodaySales(pickNumber(data, ['today_sales', 'todaySales', 'todays_sales', 'sales_today']));
-      setRevenue(pickNumber(data, ['total_revenue', 'revenue', 'totalRevenue']));
-      setOrdersCount(pickNumber(data, ['orders_count', 'ordersCount', 'orders_today', 'total_orders']));
-      setLowStockCount(
-        pickNumber(data, [
-          'low_stock_count',
-          'lowStockCount',
-          'low_stock_items_count',
-          'out_of_stock_count',
-          'low_stock',
-        ])
-      );
-      const business = data.business as { name?: unknown } | null | undefined;
-      const businessFromObject = business && typeof business.name === 'string' ? business.name : '';
-      setBusinessName(
-        (data.business_name as string) || (data.businessName as string) || businessFromObject
-      );
+      setTodaySales(pickNumber(data, ['todaySales', 'today_sales', 'todays_sales', 'sales_today']));
+      // The API sends completed-order revenue per month for the last 6 months.
+      const monthly = pickArray<{ revenue?: number | string }>(data, ['monthly_revenue', 'monthlyRevenue']);
+      const monthlyTotal = monthly.reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
+      setRevenue(pickNumber(data, ['total_revenue', 'totalRevenue', 'revenue']) || monthlyTotal);
+      setOrdersCount(pickNumber(data, ['totalOrders', 'orders_count', 'total_orders', 'ordersCount']));
+      setPendingCount(pickNumber(data, ['pendingOrders', 'pending_orders']));
+      setLowStockCount(pickNumber(data, ['lowStockProducts', 'low_stock_count', 'lowStockCount', 'low_stock']));
+      setProductsCount(pickNumber(data, ['totalProducts', 'products_count']));
+      const business = data.business as { name?: unknown; business_name?: unknown } | null | undefined;
+      const fromObject =
+        (business && typeof business.business_name === 'string' && business.business_name) ||
+        (business && typeof business.name === 'string' && business.name) ||
+        '';
+      setBusinessName((data.business_name as string) || (data.businessName as string) || fromObject);
       const recent = pickArray<Order>(data, ['recent_orders', 'recentOrders', 'latest_orders']);
       if (recent.length > 0) {
         setRecentOrders(recent.slice(0, MAX_RECENT_ORDERS));
@@ -435,17 +300,12 @@ export default function OwnerDashboardScreen() {
 
   const performLogout = async () => {
     setConfirmLogout(false);
-    setLoggingOut(true);
     try {
       await logout();
       router.replace('/(auth)/login');
     } catch {
-      setLoggingOut(false);
+      // stay on the dashboard
     }
-  };
-
-  const handleSearchSubmit = () => {
-    router.push('/manage/inventory');
   };
 
   const userName = user?.name?.trim() || 'Owner';
@@ -456,237 +316,199 @@ export default function OwnerDashboardScreen() {
     return 'Good evening';
   })();
 
-  const tagline = businessName?.trim() || 'Business overview';
-
-
-  const salesOverview = useMemo(
-    () => ({
-      todaySales,
-      revenue,
-      ordersCount,
-      lowStockCount,
-      revenuePercent: revenue > 0 ? clampPercent((todaySales / revenue) * 100) : 0,
-    }),
-    [todaySales, revenue, ordersCount, lowStockCount]
-  );
-
   const filteredOrders = useMemo(() => {
     if (!orderFilter) return recentOrders;
-    return recentOrders.filter((order) =>
-      (order.status || '').toLowerCase().includes(orderFilter)
-    );
+    return recentOrders.filter((order) => (order.status || '').toLowerCase().includes(orderFilter));
   }, [recentOrders, orderFilter]);
 
-  const renderRecentOrder = useCallback(
-    (order: Order) => {
-      const meta = getStatusMeta(order.status);
-      const customerName = order.customer?.name ?? 'Walk-in Customer';
-      return (
-        <Card
-          key={order.id}
-          style={styles.recentCard}
-          onPress={() =>
-            router.push({
-              pathname: '/order-detail',
-              params: { id: String(order.id) },
-            })
-          }
-        >
-          <View style={styles.recentRow}>
-            <Avatar uri={order.customer?.avatar} name={customerName} size={42} />
-            <View style={styles.recentInfo}>
-              <Text style={styles.recentNumber}>#{order.order_number}</Text>
-              <Text style={styles.recentCustomer} numberOfLines={1}>
-                {customerName}
-              </Text>
-              <Text style={styles.recentDate}>{formatDate(order.created_at)}</Text>
-            </View>
-            <View style={styles.recentRight}>
-              <Badge label={meta.label} color={meta.color} size="sm" />
-              <PriceTag price={order.total} size="sm" />
-            </View>
-          </View>
-        </Card>
-      );
-    },
-    []
-  );
+  const groupedOrders = useMemo(() => {
+    const groups: { title: string; items: Order[] }[] = [];
+    for (const order of filteredOrders) {
+      const title = dayKey(order.created_at);
+      const last = groups[groups.length - 1];
+      if (last && last.title === title) last.items.push(order);
+      else groups.push({ title, items: [order] });
+    }
+    return groups;
+  }, [filteredOrders]);
+
+  const money = (v: number) => (hideAmounts ? 'TZS •••••' : formatTZS(v));
 
   if (initialLoading) {
     return <LoadingScreen />;
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.homeHeader}>
-        <View style={styles.avatarCircle}>
-          <MaterialIcons name="person" size={24} color={COLORS.primaryDark} />
-        </View>
-        <View style={styles.homeHeaderText}>
-          <Text style={styles.greeting} numberOfLines={1}>{greeting}</Text>
-          <Text style={styles.userName} numberOfLines={1}>{userName}</Text>
-          <Text style={styles.tagline} numberOfLines={1}>{tagline}</Text>
-        </View>
-        <View style={styles.homeHeaderActions}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.dotsButton}
-            onPress={() => setConfirmLogout(true)}
-            hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
-          >
-            <MaterialIcons name="more-horiz" size={20} color={COLORS.text} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.notifButton}
-            onPress={() => router.push('/(owner)/notifications')}
-            hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
-          >
-            <MaterialIcons name="notifications-none" size={20} color={COLORS.text} />
-          </TouchableOpacity>
-        </View>
+    <View style={styles.screen}>
+      <View style={styles.heroBg}>
+        <Gradient colors={THEME_GRADIENT} angle="diagonal" />
+        <View style={[styles.ring, styles.ringBig]} />
+        <View style={[styles.ring, styles.ringSmall]} />
       </View>
-
-      <View style={styles.searchWrap}>
-        <View style={styles.searchBox}>
-          <SearchBar
-            value={searchText}
-            onChangeText={setSearchText}
-            onSubmitEditing={handleSearchSubmit}
-            placeholder="Search inventory…"
-            style={styles.searchBarInner}
-          />
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={styles.searchFilterIcon}
-            onPress={handleSearchSubmit}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <MaterialIcons name="search" size={20} color={COLORS.primaryDark} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
-          />
-        }
-      >
-        {loadError ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{loadError}</Text>
-            <TouchableOpacity onPress={loadDashboard} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.errorRetry}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-
-        <BannerCarousel />
-
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#FFFFFF" colors={[COLORS.primary]} />
+          }
         >
-          {ORDER_FILTERS.map((f) => {
-            const isActive = orderFilter === f.key;
-            return (
-              <TouchableOpacity
-                key={f.key || 'all'}
-                activeOpacity={0.8}
-                style={styles.chipTile}
-                onPress={() => setOrderFilter(f.key)}
-              >
-                <View style={[styles.chipIconWrap, isActive && styles.chipIconWrapActive]}>
-                  <MaterialIcons name={f.icon} size={16} color={isActive ? '#FFFFFF' : COLORS.primaryDark} />
+          {/* Hero: who + today's money, like a wallet balance */}
+          <View style={styles.hero}>
+            <View style={styles.topBar}>
+              <TouchableOpacity style={styles.who} onPress={() => router.push('/(owner)/(tabs)/profile')} activeOpacity={0.8}>
+                <View style={styles.avatar}>
+                  <MaterialIcons name="person" size={22} color={COLORS.primaryDark} />
                 </View>
-                <Text
-                  style={[styles.chipLabel, isActive && styles.chipLabelActive]}
-                  numberOfLines={1}
-                >
-                  {f.label}
-                </Text>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.greeting} numberOfLines={1}>{greeting}</Text>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.userName} numberOfLines={1}>{userName}</Text>
+                    <MaterialIcons name="chevron-right" size={18} color="rgba(255,255,255,0.8)" />
+                  </View>
+                </View>
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.salesCard}>
-          <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
-          <View style={styles.salesCardHeader}>
-            <View style={[styles.salesCardIcon, { backgroundColor: COLORS.white }]}>
-              <MaterialIcons name="insights" size={18} color={COLORS.primaryDark} />
-            </View>
-            <View style={styles.salesCardTitles}>
-              <Text style={styles.salesCardTitle}>Sales Overview</Text>
-              <Text style={styles.salesCardSubtitle}>Business performance at a glance</Text>
-            </View>
-          </View>
-          <View style={styles.salesDonutWrap}>
-            <RingGauge percent={salesOverview.revenuePercent} color={COLORS.white} size={108} background="rgba(0,0,0,0.18)" track="rgba(255,255,255,0.25)">
-              <View style={styles.salesDonutCenter}>
-                <Text
-                  style={styles.salesDonutValue}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.5}
-                >
-                  {formatMoneyCompact(salesOverview.todaySales)}
-                </Text>
-                <Text style={styles.salesDonutLabel}>today</Text>
+              <View style={styles.topActions}>
+                <TouchableOpacity testID="owner-search" style={styles.glassBtn} onPress={() => router.push('/manage/inventory')}>
+                  <MaterialIcons name="search" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.glassBtn} onPress={() => router.push('/(owner)/notifications')}>
+                  <MaterialIcons name="notifications-none" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.glassBtn} onPress={() => setConfirmLogout(true)}>
+                  <MaterialIcons name="more-horiz" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
               </View>
-            </RingGauge>
-            <View style={styles.salesLegend}>
-              <SalesLegendRow
-                color={COLORS.white}
-                label="Today's Sales"
-                value={formatMoneyCompact(salesOverview.todaySales)}
-              />
-              <SalesLegendRow
-                color={COLORS.info}
-                label="Total Revenue"
-                value={formatMoneyCompact(salesOverview.revenue)}
-              />
-              <SalesLegendRow
-                color="#A7F3D0"
-                label="Orders"
-                value={formatCount(salesOverview.ordersCount)}
-              />
-              <SalesLegendRow
-                color={salesOverview.lowStockCount > 0 ? COLORS.warning : COLORS.success}
-                label="Low Stock"
-                value={formatCount(salesOverview.lowStockCount)}
-              />
+            </View>
+
+            <View style={styles.balanceBlock}>
+              <View style={styles.shopChip}>
+                <MaterialIcons name="storefront" size={13} color="#FFFFFF" />
+                <Text style={styles.shopChipText} numberOfLines={1}>{businessName || 'My shop'}</Text>
+              </View>
+              <TouchableOpacity style={styles.balanceLabelRow} onPress={() => setHideAmounts((v) => !v)} activeOpacity={0.8}>
+                <Text style={styles.balanceLabel}>Today's sales</Text>
+                <MaterialIcons name={hideAmounts ? 'visibility-off' : 'visibility'} size={15} color="rgba(255,255,255,0.75)" />
+              </TouchableOpacity>
+              <Text testID="owner-today-sales" style={styles.balance} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                {money(todaySales)}
+              </Text>
+              <Text style={styles.balanceSub} numberOfLines={1}>
+                Revenue (6 months) · <Text style={styles.balanceSubStrong}>{hideAmounts ? '•••••' : formatMoneyCompact(revenue)}</Text>
+              </Text>
+            </View>
+
+            <View style={styles.quickRow}>
+              <QuickAction testID="owner-qa-orders" icon="receipt-long" label="Orders" onPress={() => router.push('/(owner)/(tabs)/orders')} />
+              <QuickAction testID="owner-qa-stock" icon="inventory-2" label="Stock" onPress={() => router.push('/manage/inventory')} />
+              <QuickAction testID="owner-qa-reports" icon="bar-chart" label="Reports" onPress={() => router.push('/(owner)/(tabs)/reports')} />
             </View>
           </View>
-        </View>
 
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeader}>Recent Orders</Text>
-          <TouchableOpacity onPress={() => router.push('/orders')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.viewAll}>View All</Text>
-          </TouchableOpacity>
-        </View>
+          {/* Sheet */}
+          <View style={styles.sheet}>
+            <View style={styles.grabber} />
 
-        {filteredOrders.length > 0 ? (
-          <View style={styles.recentList}>{filteredOrders.map(renderRecentOrder)}</View>
-        ) : (
-          <EmptyState
-            icon={<MaterialIcons name="receipt-long" size={28} color={COLORS.gray[400]} />}
-            title={orderFilter ? 'No matching orders' : 'No orders yet'}
-            subtitle={orderFilter ? 'Try a different status.' : 'New orders from your customers will appear here.'}
-            actionTitle="Go to Orders"
-            onAction={() => router.push('/orders')}
-          />
-        )}
-      </ScrollView>
+            {loadError ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorText}>{loadError}</Text>
+                <TouchableOpacity onPress={loadDashboard} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Text style={styles.errorRetry}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <View style={styles.statsRow}>
+              <StatCell icon="receipt-long" label="Orders" value={formatCount(ordersCount)} onPress={() => router.push('/(owner)/(tabs)/orders')} />
+              <StatCell icon="schedule" label="Pending" value={formatCount(pendingCount)} tone="#B45309" onPress={() => router.push('/(owner)/(tabs)/orders')} />
+              <StatCell icon="inventory-2" label="Products" value={formatCount(productsCount)} onPress={() => router.push('/manage/inventory')} />
+              <StatCell
+                icon="warning-amber"
+                label="Low stock"
+                value={formatCount(lowStockCount)}
+                tone={lowStockCount > 0 ? COLORS.red[500] : COLORS.success}
+                onPress={() => router.push('/manage/inventory')}
+              />
+            </View>
+
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeader}>Transactions</Text>
+              <TouchableOpacity onPress={() => router.push('/(owner)/(tabs)/orders')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={styles.viewAll}>View all</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              {ORDER_FILTERS.map((f) => {
+                const active = orderFilter === f.key;
+                return (
+                  <TouchableOpacity
+                    key={f.key || 'all'}
+                    testID={`owner-filter-${f.key || 'all'}`}
+                    style={[styles.filterPill, active && styles.filterPillActive]}
+                    onPress={() => setOrderFilter(f.key)}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialIcons name={f.icon} size={14} color={active ? '#FFFFFF' : COLORS.primaryDark} />
+                    <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {groupedOrders.length > 0 ? (
+              groupedOrders.map((group) => (
+                <View key={group.title}>
+                  <Text style={styles.dayLabel}>{group.title.toUpperCase()}</Text>
+                  {group.items.map((order) => {
+                    const meta = getStatusMeta(order.status);
+                    const key = (order.status || '').toLowerCase();
+                    const cancelled = ['cancelled', 'canceled', 'rejected', 'failed'].includes(key);
+                    const done = ['completed', 'delivered', 'received'].includes(key);
+                    const name = customerNameOf(order);
+                    return (
+                      <TouchableOpacity
+                        key={order.id}
+                        testID="owner-txn"
+                        style={styles.txn}
+                        activeOpacity={0.8}
+                        onPress={() => router.push({ pathname: '/order-detail', params: { id: String(order.id) } })}
+                      >
+                        <View style={[styles.txnIcon, { backgroundColor: `${meta.color}18` }]}>
+                          <MaterialIcons name={STATUS_ICONS[key] ?? 'shopping-bag'} size={20} color={meta.color} />
+                        </View>
+                        <View style={styles.txnInfo}>
+                          <Text style={styles.txnName} numberOfLines={1}>{name}</Text>
+                          <Text style={styles.txnMeta} numberOfLines={1}>
+                            #{(order as { transaction_code?: string }).transaction_code || order.order_number || order.id} · {timeOf(order.created_at)}
+                          </Text>
+                        </View>
+                        <View style={styles.txnRight}>
+                          <Text
+                            style={[styles.txnAmount, done && { color: COLORS.primaryDark }, cancelled && styles.txnAmountCancelled]}
+                            numberOfLines={1}
+                          >
+                            {hideAmounts ? '•••••' : `${done ? '+' : ''}${formatTZS(Number(order.total) || 0)}`}
+                          </Text>
+                          <Text style={[styles.txnStatus, { color: meta.color }]}>{meta.label}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))
+            ) : (
+              <EmptyState
+                icon={<MaterialIcons name="receipt-long" size={28} color={COLORS.gray[400]} />}
+                title={orderFilter ? 'No matching orders' : 'No orders yet'}
+                subtitle={orderFilter ? 'Try a different status.' : 'New orders from your customers will appear here.'}
+                actionTitle="Go to Orders"
+                onAction={() => router.push('/(owner)/(tabs)/orders')}
+              />
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
 
       <AlertModal
         visible={confirmLogout}
@@ -697,357 +519,140 @@ export default function OwnerDashboardScreen() {
         onConfirm={performLogout}
         onCancel={() => setConfirmLogout(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
+const HERO_HEIGHT = 330;
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  homeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm + 4,
-    paddingBottom: SPACING.xs,
-    backgroundColor: COLORS.background,
-  },
-  homeHeaderText: {
-    flex: 1,
-    marginLeft: SPACING.sm,
-    marginRight: SPACING.sm,
-    justifyContent: 'center',
-  },
-  greeting: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: COLORS.textLight,
-  },
-  userName: {
-    fontSize: FONTS.size.xxl,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-    marginTop: 2,
-    flexShrink: 1,
-  },
-  tagline: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
-  homeHeaderActions: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 2,
-  },
-  dotsButton: {
-    width: 26,
-    height: 22,
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  heroBg: { position: 'absolute', left: 0, right: 0, top: 0, height: HERO_HEIGHT + 80, overflow: 'hidden' },
+  ring: { position: 'absolute', borderRadius: 999, borderWidth: 26, borderColor: 'rgba(255,255,255,0.06)' },
+  ringBig: { width: 300, height: 300, right: -110, top: -120 },
+  ringSmall: { width: 180, height: 180, left: -80, top: 160 },
+  scrollContent: { flexGrow: 1 },
+  hero: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, paddingBottom: SPACING.xl },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
-  notifButton: {
-    width: 26,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.teal[50],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    fontSize: FONTS.size.xl,
-    fontFamily: FONTS.bold,
-    color: COLORS.primaryDark,
-  },
-  searchWrap: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    overflow: 'hidden',
-    height: 46,
-  },
-  searchBarInner: {
-    flex: 1,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    borderRadius: 0,
-  },
-  searchFilterIcon: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderLeftWidth: 1,
-    borderLeftColor: COLORS.gray[200],
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.md,
-    paddingBottom: SPACING.xxl + SPACING.lg,
-  },
-  errorBanner: {
-    backgroundColor: COLORS.red[100],
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.sm + 2,
-    paddingHorizontal: SPACING.md,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  errorText: {
-    flex: 1,
-    color: COLORS.red[700],
-    fontSize: FONTS.size.sm,
-  },
-  errorRetry: {
-    color: COLORS.red[700],
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.bold,
-  },
-  bannerWrap: {
-    height: 170,
-    marginTop: SPACING.xs,
-    borderRadius: RADIUS.lg,
-    overflow: 'hidden',
-    ...SHADOWS.md,
-  },
-  bannerSlide: {
-    height: 170,
-    justifyContent: 'flex-end',
-    padding: SPACING.lg,
-  },
-  bannerImage: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.primaryDark,
-  },
-  bannerGlow: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  bannerEyebrow: {
-    color: COLORS.white,
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.bold,
-    letterSpacing: 1.5,
-    marginBottom: SPACING.xs,
-  },
-  bannerTitle: {
-    color: COLORS.white,
-    fontSize: 22,
-    fontFamily: FONTS.bold,
-    lineHeight: 28,
-  },
-  bannerSubtitle: {
-    color: 'rgba(255,255,255,0.92)',
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    marginTop: SPACING.xs,
-    maxWidth: 280,
-  },
-  bannerDots: {
-    position: 'absolute',
-    right: SPACING.md,
-    bottom: SPACING.sm,
-    flexDirection: 'row',
-    gap: 5,
-  },
-  bannerDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-  },
-  bannerDotActive: {
-    backgroundColor: COLORS.white,
-    width: 18,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
-  },
-  chipTile: {
-    width: 64,
-    alignItems: 'center',
-    gap: 4,
-  },
-  chipIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.teal[50],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  chipIconWrapActive: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  chipLabel: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.medium,
-    color: COLORS.textLight,
-    textAlign: 'center',
-  },
-  chipLabelActive: {
-    color: COLORS.primaryDark,
-    fontFamily: FONTS.semibold,
-  },
-  salesCard: {
-    marginTop: SPACING.sm,
-    borderRadius: RADIUS.lg,
-    overflow: 'hidden',
-    padding: SPACING.md,
-    ...SHADOWS.md,
-  },
-  salesCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  salesCardIcon: {
+  greeting: { fontFamily: FONTS.regular, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
+  nameRow: { flexDirection: 'row', alignItems: 'center' },
+  userName: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 16, color: '#FFFFFF' },
+  topActions: { flexDirection: 'row', gap: 8 },
+  glassBtn: {
     width: 38,
     height: 38,
-    borderRadius: RADIUS.full,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  salesCardTitles: {
-    flex: 1,
-  },
-  salesCardTitle: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.white,
-  },
-  salesCardSubtitle: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.regular,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
-  },
-  salesDonutWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.lg,
-  },
-  salesDonutCenter: {
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    maxWidth: 90,
   },
-  salesDonutValue: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.white,
-    textAlign: 'center',
-  },
-  salesDonutLabel: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.regular,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  salesLegend: {
-    flex: 1,
-    gap: SPACING.sm,
-  },
-  salesLegendRow: {
+  balanceBlock: { alignItems: 'center', marginTop: SPACING.xl },
+  shopChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 5,
+    maxWidth: '80%',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.16)',
   },
-  salesLegendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  shopChipText: { fontFamily: FONTS.semibold, fontSize: 12, color: '#FFFFFF' },
+  balanceLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACING.md },
+  balanceLabel: { fontFamily: FONTS.medium, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
+  balance: { fontFamily: FONTS.bold, fontSize: 36, color: '#FFFFFF', marginTop: 2, letterSpacing: 0.3 },
+  balanceSub: { fontFamily: FONTS.regular, fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
+  balanceSubStrong: { fontFamily: FONTS.semibold, color: '#FFFFFF' },
+  quickRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: SPACING.lg },
+  quickAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
-  salesLegendLabel: {
-    flex: 1,
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: 'rgba(255,255,255,0.85)',
+  quickActionText: { fontFamily: FONTS.semibold, fontSize: 13, color: '#FFFFFF' },
+  sheet: {
+    flexGrow: 1,
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: 130,
   },
-  salesLegendValue: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.semibold,
-    color: COLORS.white,
-    marginLeft: SPACING.sm,
-  },
-  sectionHeader: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-    marginTop: SPACING.md + 2,
-    marginBottom: SPACING.sm,
-  },
-  sectionHeaderRow: {
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: COLORS.gray[200], marginBottom: SPACING.md },
+  errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACING.md + 2,
-    marginBottom: SPACING.sm,
+    backgroundColor: COLORS.red[50],
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
   },
-  viewAll: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.semibold,
-    color: COLORS.primaryDark,
+  errorText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.error, marginRight: SPACING.sm },
+  errorRetry: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
+  statsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingVertical: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
   },
-  recentList: {
-    gap: SPACING.sm,
-  },
-  recentCard: {
-    paddingVertical: SPACING.sm + 4,
-  },
-  recentRow: {
+  statCell: { flex: 1, alignItems: 'center' },
+  statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.text, marginTop: 6 },
+  statLabel: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500] },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.lg },
+  sectionHeader: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text },
+  viewAll: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
+  filterRow: { gap: 8, paddingVertical: SPACING.sm + 2 },
+  filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: COLORS.teal[50],
   },
-  recentInfo: {
-    flex: 1,
+  filterPillActive: { backgroundColor: COLORS.primaryDark },
+  filterText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.primaryDark },
+  filterTextActive: { color: '#FFFFFF' },
+  dayLabel: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1, color: COLORS.gray[400], marginTop: SPACING.md, marginBottom: 4 },
+  txn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.gray[100],
   },
-  recentNumber: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-  },
-  recentCustomer: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
-  recentDate: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.regular,
-    color: COLORS.gray[400],
-    marginTop: 2,
-  },
-  recentRight: {
-    alignItems: 'flex-end',
-    gap: SPACING.xs + 2,
-  },
+  txnIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  txnInfo: { flex: 1, minWidth: 0 },
+  txnName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.text },
+  txnMeta: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500], marginTop: 2 },
+  txnRight: { alignItems: 'flex-end', maxWidth: '45%' },
+  txnAmount: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  txnAmountCancelled: { color: COLORS.gray[400], textDecorationLine: 'line-through' },
+  txnStatus: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
 });
