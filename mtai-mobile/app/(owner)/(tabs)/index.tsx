@@ -20,6 +20,7 @@ import LoadingScreen from '../../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../../src/constants/theme';
 import { useAuthStore } from '../../../src/store/authStore';
 import { AUTH_IMAGES } from '../../../src/constants/authImages';
+import Svg, { Circle } from 'react-native-svg';
 
 const MAX_RECENT_ORDERS = 8;
 
@@ -225,6 +226,109 @@ function timeOf(iso: string): string {
   return `${h}:${m} ${ampm}`;
 }
 
+interface MonthPoint {
+  label: string;
+  revenue: number;
+  orders: number;
+}
+
+/** The API only returns months that had sales; fill the last six so the chart has no gaps. */
+function lastSixMonths(
+  revenue: { month?: string; revenue?: number | string }[],
+  orders: { month?: string; orders?: number | string }[]
+): MonthPoint[] {
+  const now = new Date();
+  const out: MonthPoint[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    out.push({
+      label,
+      revenue: Number(revenue.find((r) => r.month === label)?.revenue) || 0,
+      orders: Number(orders.find((r) => r.month === label)?.orders) || 0,
+    });
+  }
+  return out;
+}
+
+const BAR_COLORS = ['#3B82F6', '#8B5CF6', '#F59E0B', '#EC4899', '#0EA5E9', '#00D4AA'];
+
+function RevenueBars({ data, hidden }: { data: MonthPoint[]; hidden: boolean }) {
+  const max = Math.max(1, ...data.map((d) => d.revenue));
+  return (
+    <View style={styles.barsWrap}>
+      {data.map((d, i) => {
+        const h = Math.max(4, (d.revenue / max) * 110);
+        const current = i === data.length - 1;
+        return (
+          <View key={d.label} style={styles.barCol}>
+            <Text style={styles.barValue} numberOfLines={1}>
+              {hidden ? '•••' : d.revenue > 0 ? formatMoneyCompact(d.revenue).replace('TZS ', '') : '–'}
+            </Text>
+            <View style={styles.barTrack}>
+              <View style={[styles.bar, { height: h, backgroundColor: BAR_COLORS[i % BAR_COLORS.length], opacity: current ? 1 : 0.85 }]} />
+            </View>
+            <Text style={[styles.barLabel, current && styles.barLabelCurrent]}>{d.label}</Text>
+            <Text style={styles.barOrders}>{d.orders} ord</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function MiniDonut({ parts, center, caption }: { parts: { value: number; color: string }[]; center: string; caption: string }) {
+  const size = 92;
+  const stroke = 12;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
+  let offset = 0;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={COLORS.gray[100]} strokeWidth={stroke} fill="none" />
+        {total > 0
+          ? parts.map((p, i) => {
+              const len = (Math.max(0, p.value) / total) * c;
+              const el = (
+                <Circle
+                  key={i}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={r}
+                  stroke={p.color}
+                  strokeWidth={stroke}
+                  fill="none"
+                  strokeDasharray={`${Math.max(0, len - (parts.length > 1 ? 2 : 0))} ${c}`}
+                  strokeDashoffset={-offset}
+                />
+              );
+              offset += len;
+              return el;
+            })
+          : null}
+      </Svg>
+      <Text style={styles.donutCenter}>{center}</Text>
+      <Text style={styles.donutCaption}>{caption}</Text>
+    </View>
+  );
+}
+
+function Legend({ items }: { items: { color: string; label: string; value: string }[] }) {
+  return (
+    <View style={{ gap: 6, marginTop: SPACING.sm }}>
+      {items.map((it) => (
+        <View key={it.label} style={styles.legendRow}>
+          <View style={[styles.legendDot, { backgroundColor: it.color }]} />
+          <Text style={styles.legendLabel} numberOfLines={1}>{it.label}</Text>
+          <Text style={styles.legendValue}>{it.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function QuickAction({ icon, label, onPress, testID }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; testID?: string }) {
   return (
     <TouchableOpacity testID={testID} style={styles.quickAction} onPress={onPress} activeOpacity={0.8}>
@@ -264,6 +368,7 @@ export default function OwnerDashboardScreen() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [orderFilter, setOrderFilter] = useState('all');
   const [hideAmounts, setHideAmounts] = useState(false);
+  const [monthly, setMonthly] = useState<MonthPoint[]>([]);
 
   const requestSeqRef = useRef(0);
 
@@ -280,6 +385,12 @@ export default function OwnerDashboardScreen() {
       const monthly = pickArray<{ revenue?: number | string }>(data, ['monthly_revenue', 'monthlyRevenue']);
       const monthlyTotal = monthly.reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
       setRevenue(pickNumber(data, ['total_revenue', 'totalRevenue', 'revenue']) || monthlyTotal);
+      setMonthly(
+        lastSixMonths(
+          monthly as { month?: string; revenue?: number | string }[],
+          pickArray<{ month?: string; orders?: number | string }>(data, ['monthly_orders', 'monthlyOrders'])
+        )
+      );
       setOrdersCount(pickNumber(data, ['totalOrders', 'orders_count', 'total_orders', 'ordersCount']));
       setPendingCount(pickNumber(data, ['pendingOrders', 'pending_orders']));
       setLowStockCount(pickNumber(data, ['lowStockProducts', 'low_stock_count', 'lowStockCount', 'low_stock']));
@@ -360,11 +471,15 @@ export default function OwnerDashboardScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.heroBg}>
-        <Image source={AUTH_IMAGES.stock} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-        {/* Theme-green wash over the photo so the white text stays readable */}
-        <View style={[StyleSheet.absoluteFillObject, { opacity: 0.86 }]}>
+        <Image source={AUTH_IMAGES.stock} style={StyleSheet.absoluteFillObject} resizeMode="cover" blurRadius={5} />
+        {/* Light theme-green tint, then a dark fade at the bottom like onboarding */}
+        <View style={[StyleSheet.absoluteFillObject, { opacity: 0.38 }]}>
           <Gradient colors={THEME_GRADIENT} angle="diagonal" />
         </View>
+        <Gradient
+          colors={['rgba(4,30,27,0.35)', 'rgba(4,30,27,0.15)', 'rgba(4,30,27,0.55)', 'rgba(4,30,27,0.95)']}
+          stops={[0, 0.3, 0.65, 1]}
+        />
         <View style={[styles.ring, styles.ringBig]} />
         <View style={[styles.ring, styles.ringSmall]} />
       </View>
@@ -449,6 +564,61 @@ export default function OwnerDashboardScreen() {
                 tone={lowStockCount > 0 ? COLORS.red[500] : COLORS.success}
                 onPress={() => router.push('/manage/inventory')}
               />
+            </View>
+
+            <View style={styles.chartCard} testID="owner-revenue-chart">
+              <View style={styles.chartHead}>
+                <View style={[styles.chartIcon, { backgroundColor: '#EFF6FF' }]}>
+                  <MaterialIcons name="bar-chart" size={18} color="#3B82F6" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.chartTitle}>Revenue trend</Text>
+                  <Text style={styles.chartSub}>Completed sales, last 6 months</Text>
+                </View>
+                <Text style={styles.chartTotal}>{hideAmounts ? '•••••' : formatMoneyCompact(revenue)}</Text>
+              </View>
+              <RevenueBars data={monthly} hidden={hideAmounts} />
+            </View>
+
+            <View style={styles.donutRow}>
+              <View style={[styles.chartCard, styles.donutCard]} testID="owner-stock-chart">
+                <Text style={styles.chartTitle}>Stock health</Text>
+                <View style={styles.donutCenterWrap}>
+                  <MiniDonut
+                    parts={[
+                      { value: Math.max(0, productsCount - lowStockCount), color: '#00D4AA' },
+                      { value: lowStockCount, color: '#EF4444' },
+                    ]}
+                    center={productsCount > 0 ? `${Math.round(((Math.max(0, productsCount - lowStockCount)) / productsCount) * 100)}%` : '–'}
+                    caption="healthy"
+                  />
+                </View>
+                <Legend
+                  items={[
+                    { color: '#00D4AA', label: 'In stock', value: formatCount(Math.max(0, productsCount - lowStockCount)) },
+                    { color: '#EF4444', label: 'Low stock', value: formatCount(lowStockCount) },
+                  ]}
+                />
+              </View>
+              <View style={[styles.chartCard, styles.donutCard]} testID="owner-orders-chart">
+                <Text style={styles.chartTitle}>Order flow</Text>
+                <View style={styles.donutCenterWrap}>
+                  <MiniDonut
+                    parts={[
+                      { value: Math.max(0, ordersCount - pendingCount), color: '#8B5CF6' },
+                      { value: pendingCount, color: '#F59E0B' },
+                    ]}
+                    center={formatCount(ordersCount)}
+                    caption="orders"
+                  />
+                </View>
+                <Legend
+                  items={[
+                    { color: '#8B5CF6', label: 'Handled', value: formatCount(Math.max(0, ordersCount - pendingCount)) },
+                    { color: '#F59E0B', label: 'Pending', value: formatCount(pendingCount) },
+                  ]}
+                />
+              </View>
             </View>
 
             <View style={styles.sectionHeaderRow}>
@@ -667,6 +837,36 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.lg },
   sectionHeader: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text },
   viewAll: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
+  chartCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+  },
+  chartHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chartIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chartTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text },
+  chartSub: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500] },
+  chartTotal: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.primaryDark },
+  barsWrap: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: SPACING.md, gap: 6 },
+  barCol: { flex: 1, alignItems: 'center' },
+  barValue: { fontFamily: FONTS.semibold, fontSize: 9, color: COLORS.gray[500], marginBottom: 4 },
+  barTrack: { height: 110, width: '100%', maxWidth: 30, justifyContent: 'flex-end', borderRadius: 8, backgroundColor: COLORS.gray[50] },
+  bar: { width: '100%', borderRadius: 8 },
+  barLabel: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.gray[500], marginTop: 6 },
+  barLabelCurrent: { fontFamily: FONTS.bold, color: COLORS.text },
+  barOrders: { fontFamily: FONTS.regular, fontSize: 9, color: COLORS.gray[400] },
+  donutRow: { flexDirection: 'row', gap: SPACING.md },
+  donutCard: { flex: 1 },
+  donutCenterWrap: { alignItems: 'center', marginTop: SPACING.sm },
+  donutCenter: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.text },
+  donutCaption: { fontFamily: FONTS.regular, fontSize: 10, color: COLORS.gray[500], marginTop: -2 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendLabel: { flex: 1, fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[600] },
+  legendValue: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.text },
   segment: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
