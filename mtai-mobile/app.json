@@ -54,7 +54,8 @@
           "photosPermission": "Allow M-TAI to attach photos to incident reports.",
           "cameraPermission": "Allow M-TAI to take photos for incident reports."
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "apiUrl": "https://www.mtai.co.tz"

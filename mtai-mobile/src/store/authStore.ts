@@ -10,6 +10,8 @@ interface AuthState {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (login: string, password: string) => Promise<void>;
+  /** Firebase ID token from Google sign-in → M-TAI session (POST /auth/google) */
+  loginWithGoogle: (idToken: string) => Promise<void>;
   register: (payload: {
     name: string;
     email: string;
@@ -80,6 +82,14 @@ export const useAuthStore = create<AuthState>((set) => ({
       plate_number: plate_number || undefined,
       region: region || undefined,
     });
+    const { token, user } = res.data;
+    await saveToken(token);
+    await saveUser(user);
+    set({ user, token, isAuthenticated: true });
+  },
+
+  loginWithGoogle: async (idToken: string) => {
+    const res = await api.post('/auth/google', { id_token: idToken });
     const { token, user } = res.data;
     await saveToken(token);
     await saveUser(user);

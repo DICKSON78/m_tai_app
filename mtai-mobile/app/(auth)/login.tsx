@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AlertModal from '../../src/components/AlertModal';
 import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
+import GoogleButton from '../../src/components/GoogleButton';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 
@@ -133,6 +134,8 @@ export default function LoginScreen() {
               size="lg"
               style={styles.submitButton}
             />
+
+            <GoogleButton />
 
             <View style={styles.footerRow}>
               <Text style={styles.footerText}>New to M-TAI? </Text>

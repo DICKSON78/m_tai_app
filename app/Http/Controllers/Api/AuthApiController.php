@@ -68,7 +68,7 @@ class AuthApiController extends Controller
 
         if (!$token) {
             throw ValidationException::withMessages([
-                'id_token' => ['Uthibitisho wa Google haukufanikiwa.'],
+                'id_token' => [__('Google sign-in could not be verified.')],
             ]);
         }
 

@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import AlertModal from '../../src/components/AlertModal';
 import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
+import GoogleButton from '../../src/components/GoogleButton';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 
@@ -182,6 +183,8 @@ export default function RegisterScreen() {
               size="lg"
               style={styles.submitButton}
             />
+
+            <GoogleButton />
 
             <View style={styles.footerRow}>
               <Text style={styles.footerText}>Already have an account? </Text>
