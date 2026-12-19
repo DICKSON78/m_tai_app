@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   Linking,
   Platform,
   ScrollView,
@@ -9,16 +10,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import api from '../../src/api/client';
 import { showMessage } from '../../src/utils/dialog';
 import { Delivery } from '../../src/api/types';
-import Badge from '../../src/components/Badge';
-import Button from '../../src/components/Button';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
+import { resolveAssetUrl } from '../../src/utils/image';
 import PriceTag from '../../src/components/PriceTag';
 import TransporterMap, { TransporterMapHandle } from '../../src/components/TransporterMap';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -244,59 +245,90 @@ export default function ActiveMapScreen() {
         </View>
       </TouchableOpacity>
 
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.md }]}>
-        <View style={styles.sheetHandle} />
-        <ScrollView showsVerticalScrollIndicator={false}>
+      <View style={styles.sheet} testID="map-sheet">
+        <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
           {selected ? (
             <>
-              <View style={styles.sheetTopRow}>
-                <Badge
-                  label={statusMeta(selected.status).label}
-                  color={statusMeta(selected.status).color}
-                  size="sm"
-                />
-                {selected.order ? <PriceTag price={selected.order.total} size="sm" /> : null}
-              </View>
-              <Text style={styles.sheetOrderNumber}>{orderLabel(selected)}</Text>
-              {distanceLabel ? <Text style={styles.sheetDistance}>{distanceLabel}</Text> : null}
-              <View style={styles.sheetAddressBlock}>
-                <View style={styles.sheetAddressRow}>
-                  <View style={[styles.addressDot, { backgroundColor: COLORS.green[500] }]} />
-                  <Text style={styles.sheetAddressText} numberOfLines={1}>
-                    {selected.pickup_location ?? selected.pickup_address}
+              <View style={styles.cardTop}>
+                {resolveAssetUrl(selected.cover_image) ? (
+                  <Image source={{ uri: resolveAssetUrl(selected.cover_image) }} style={styles.thumb} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbIcon]}>
+                    <MaterialIcons name="local-shipping" size={24} color={COLORS.white} />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.sheetOrderNumber} numberOfLines={1}>Order {orderLabel(selected)}</Text>
+                    <View style={[styles.statusChip, { backgroundColor: `${statusMeta(selected.status).color}1A` }]}>
+                      <View style={[styles.statusDot, { backgroundColor: statusMeta(selected.status).color }]} />
+                      <Text style={[styles.statusText, { color: statusMeta(selected.status).color }]}>
+                        {statusMeta(selected.status).label}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.shopName} numberOfLines={1}>
+                    {selected.business?.business_name ?? selected.business?.name ?? 'M-TAI delivery'}
                   </Text>
                 </View>
-                <View style={styles.sheetAddressRow}>
-                  <View style={[styles.addressDot, { backgroundColor: COLORS.red[500] }]} />
-                  <Text style={styles.sheetAddressText} numberOfLines={1}>
-                    {selected.destination ?? selected.delivery_address}
-                  </Text>
+              </View>
+
+              <View style={styles.metaRow}>
+                {selected.order ? (
+                  <View style={styles.metaPill}>
+                    <MaterialIcons name="payments" size={15} color={COLORS.primaryDark} />
+                    <PriceTag price={selected.order.total} size="sm" />
+                  </View>
+                ) : null}
+                {distanceLabel ? (
+                  <View style={styles.metaPill}>
+                    <MaterialIcons name="near-me" size={15} color={COLORS.primaryDark} />
+                    <Text style={styles.metaText}>{distanceLabel}</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.route}>
+                <View style={styles.routeRail}>
+                  <View style={[styles.routeDot, styles.routeDotPickup]} />
+                  <View style={styles.routeLine} />
+                  <MaterialIcons name="location-on" size={18} color={COLORS.red[500]} />
+                </View>
+                <View style={{ flex: 1, gap: SPACING.sm + 2 }}>
+                  <View>
+                    <Text style={styles.routeLabel}>PICKUP</Text>
+                    <Text style={styles.sheetAddressText} numberOfLines={1}>
+                      {selected.pickup_location ?? selected.pickup_address}
+                    </Text>
+                  </View>
+                  <View>
+                    <Text style={styles.routeLabel}>DROP-OFF</Text>
+                    <Text style={styles.sheetAddressText} numberOfLines={1}>
+                      {selected.destination ?? selected.delivery_address}
+                    </Text>
+                  </View>
                 </View>
               </View>
+
               <View style={styles.sheetActions}>
-                <Button
-                  title="Navigate"
-                  size="md"
-                  style={styles.sheetActionButton}
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.navigateBtn}
+                  onPress={() => openNavigation(selected.latitude, selected.longitude)}
+                >
+                  <MaterialIcons name="navigation" size={18} color={COLORS.white} />
+                  <Text style={styles.navigateText}>Navigate</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.detailsBtn}
                   onPress={() =>
-                    openNavigation(
-                      selected.latitude,
-                      selected.longitude
-                    )
+                    router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(selected.id) } })
                   }
-                />
-                <Button
-                  title="Details"
-                  variant="secondary"
-                  size="md"
-                  style={styles.sheetActionButton}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(transporter)/delivery-detail',
-                      params: { id: String(selected.id) },
-                    })
-                  }
-                />
+                >
+                  <Text style={styles.detailsText}>Details</Text>
+                  <MaterialIcons name="arrow-forward" size={16} color={COLORS.primaryDark} />
+                </TouchableOpacity>
               </View>
             </>
           ) : (
@@ -365,7 +397,7 @@ const styles = StyleSheet.create({
   recenterButton: {
     position: 'absolute',
     right: SPACING.md,
-    bottom: 320,
+    bottom: 345,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -391,66 +423,37 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: 300,
+    left: SPACING.md,
+    right: SPACING.md,
+    bottom: SPACING.sm,
+    maxHeight: 330,
     backgroundColor: COLORS.white,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
     ...SHADOWS.lg,
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.gray[200],
-    marginBottom: SPACING.md,
-  },
-  sheetTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetOrderNumber: {
-    fontSize: FONTS.size.xl,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-    marginTop: SPACING.sm,
-  },
-  sheetDistance: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
-  sheetAddressBlock: {
-    marginTop: SPACING.md,
-    gap: SPACING.xs + 2,
-  },
-  sheetAddressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  addressDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  sheetAddressText: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    color: COLORS.gray[700],
-  },
-  sheetActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.lg,
-  },
-  sheetActionButton: {
-    flex: 1,
-  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2 },
+  thumb: { width: 48, height: 48, borderRadius: RADIUS.md, backgroundColor: COLORS.gray[100] },
+  thumbIcon: { backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  sheetOrderNumber: { flexShrink: 1, fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text },
+  shopName: { marginTop: 2, fontSize: FONTS.size.sm, fontFamily: FONTS.regular, color: COLORS.textLight },
+  statusChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.full },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 11, fontFamily: FONTS.semibold },
+  metaRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+  metaPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.teal[50], paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.full },
+  metaText: { fontSize: FONTS.size.sm, fontFamily: FONTS.semibold, color: COLORS.primaryDark },
+  route: { flexDirection: 'row', gap: SPACING.sm + 2, marginTop: SPACING.md, padding: SPACING.sm + 4, backgroundColor: COLORS.background, borderRadius: RADIUS.lg },
+  routeRail: { width: 18, alignItems: 'center', paddingTop: 14 },
+  routeDot: { width: 12, height: 12, borderRadius: 6 },
+  routeDotPickup: { borderWidth: 3, borderColor: COLORS.primary, backgroundColor: COLORS.white },
+  routeLine: { width: 2, flex: 1, minHeight: 22, marginVertical: 3, backgroundColor: COLORS.gray[300], borderRadius: 1 },
+  routeLabel: { fontSize: 10, fontFamily: FONTS.semibold, letterSpacing: 0.8, color: COLORS.gray[400] },
+  sheetAddressText: { fontSize: FONTS.size.md, fontFamily: FONTS.medium, color: COLORS.text, marginTop: 1 },
+  sheetActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+  navigateBtn: { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: RADIUS.lg, backgroundColor: COLORS.primary },
+  navigateText: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.white },
+  detailsBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: COLORS.teal[100], backgroundColor: COLORS.white },
+  detailsText: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.primaryDark },
 });

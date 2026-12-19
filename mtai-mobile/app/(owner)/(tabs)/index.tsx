@@ -458,10 +458,6 @@ export default function OwnerDashboardScreen() {
 
   const tagline = businessName?.trim() || 'Business overview';
 
-  const avatarInitial = useMemo(() => {
-    const first = (user?.name?.trim() ?? '').split(/\s+/)[0] || '';
-    return (first.charAt(0) || 'O').toUpperCase();
-  }, [user]);
 
   const salesOverview = useMemo(
     () => ({
@@ -524,7 +520,7 @@ export default function OwnerDashboardScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.homeHeader}>
         <View style={styles.avatarCircle}>
-          <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+          <MaterialIcons name="person" size={24} color={COLORS.primaryDark} />
         </View>
         <View style={styles.homeHeaderText}>
           <Text style={styles.greeting} numberOfLines={1}>{greeting}</Text>

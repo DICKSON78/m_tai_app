@@ -173,7 +173,6 @@ export default function TransporterHome() {
   const active = mine.filter((d) => ACTIVE.has(d.status));
   const featured = active[0] ?? null;
   const name = user?.name?.trim() || 'Driver';
-  const initial = name.charAt(0).toUpperCase();
   const openJob = (d: Delivery) => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } });
   const distanceTo = (d: Delivery) =>
     myCoords && d.pickup_latitude != null && d.pickup_longitude != null
@@ -191,7 +190,7 @@ export default function TransporterHome() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initial}</Text>
+            <MaterialIcons name="person" size={24} color={COLORS.white} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.greeting}>{greetingFor()}</Text>
