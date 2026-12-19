@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { productImageUri } from '../../src/utils/image';
+import { OrdersSummaryCard, ProductRail, ShopRail } from '../../src/components/customer/HomeRails';
 import {
   ActivityIndicator,
   Dimensions,
@@ -536,6 +537,12 @@ export default function CustomerHomeScreen() {
     });
   }, [categories, selectedCategoryId, handleSelectCategory]);
 
+  // Movie-style rail: products with photos first.
+  const topPicks = useMemo(
+    () => [...products].sort((a, b) => Number(!!productImageUri(b as any)) - Number(!!productImageUri(a as any))).slice(0, 10),
+    [products]
+  );
+
   const bannerSlides = useMemo(() => {
     const withImages: { url: string | null; title: string; subtitle: string }[] = [];
     for (const p of products) {
@@ -644,6 +651,13 @@ export default function CustomerHomeScreen() {
         ListHeaderComponent={
           <View>
             <BannerCarousel slides={bannerSlides} />
+            {!searchQuery && selectedCategoryId == null ? (
+              <>
+                <OrdersSummaryCard />
+                <ProductRail title="Top picks for you" products={topPicks} onOpen={openProduct} />
+                <ShopRail />
+              </>
+            ) : null}
             {listHeader}
           </View>
         }
