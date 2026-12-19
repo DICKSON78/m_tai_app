@@ -267,6 +267,12 @@ export default function DeliveryRequestScreen() {
                   <DeliveryMap
                     coordinate={pickupCoords}
                     address={pickupAddress}
+                    destination={
+                      delivery?.destination_latitude != null && delivery?.destination_longitude != null
+                        ? { latitude: delivery.destination_latitude, longitude: delivery.destination_longitude }
+                        : null
+                    }
+                    destinationAddress={delivery?.destination}
                     onNavigate={() => {
                       const url = `https://www.google.com/maps/dir/?api=1&destination=${pickupCoords.latitude},${pickupCoords.longitude}`;
                       Linking.openURL(url).catch(() => undefined);

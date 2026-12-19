@@ -15,7 +15,7 @@ class Delivery extends Model
         'item_description', 'quantity', 'pickup_location', 'destination',
         'offered_price', 'is_negotiable', 'status', 'transporter_id',
         'counter_price', 'counter_status', 'rejected', 'rejected_reason',
-        'rejected_by', 'pickup_latitude', 'pickup_longitude', 'offered_at',
+        'rejected_by', 'pickup_latitude', 'pickup_longitude', 'destination_latitude', 'destination_longitude', 'offered_at',
         'accepted_at', 'offer_expires_at', 'auto_dispatched',
         'completion_code', 'completion_code_expires_at', 'completion_code_used_at', 'completion_confirmed_by',
         'parent_delivery_id', 'incident_id', 'leg_number', 'transferred_at',

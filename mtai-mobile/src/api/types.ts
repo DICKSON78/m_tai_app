@@ -166,6 +166,8 @@ export interface Delivery {
 
   pickup_latitude?: number | null;
   pickup_longitude?: number | null;
+  destination_latitude?: number | string | null;
+  destination_longitude?: number | string | null;
   transporter_id?: number | null;
   offered_at?: string | null;
   accepted_at?: string | null;

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardCheck, ShieldCheck, Star, Truck } from 'lucide-react';
 import api from '../../services/api';
 import { dateTime, errorMessage, money } from './transport';
+import LiveTrackingMap from './LiveTrackingMap';
 
 /**
  * Receiver actions for one delivery (customer, personal shopper or shop owner):
@@ -120,6 +121,7 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged, onReportInc
 
             {(status === 'accepted' || status === 'in_transit') && delivery.transporter_id && (
                 <div className="space-y-2">
+                    <LiveTrackingMap deliveryId={delivery.id} />
                     <div className="flex gap-2 bg-[#E6FBF6] rounded-xl p-3">
                         <ClipboardCheck size={16} className="text-[#00A886] shrink-0 mt-0.5" />
                         <p className="text-xs text-gray-700">Please inspect your goods before sharing the Delivery Completion Code. If something is wrong, report an incident instead.</p>

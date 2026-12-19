@@ -80,6 +80,8 @@ class DeliveryController extends Controller
             'is_negotiable' => 'sometimes|boolean',
             'pickup_latitude' => 'nullable|numeric|between:-90,90',
             'pickup_longitude' => 'nullable|numeric|between:-180,180',
+            'destination_latitude' => 'nullable|numeric|between:-90,90',
+            'destination_longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         if (! empty($validated['order_id'])) {
@@ -101,6 +103,8 @@ class DeliveryController extends Controller
             'is_negotiable' => $validated['is_negotiable'] ?? true,
             'pickup_latitude' => $validated['pickup_latitude'] ?? null,
             'pickup_longitude' => $validated['pickup_longitude'] ?? null,
+            'destination_latitude' => $validated['destination_latitude'] ?? null,
+            'destination_longitude' => $validated['destination_longitude'] ?? null,
             'status' => 'pending',
         ]);
 
@@ -182,6 +186,8 @@ class DeliveryController extends Controller
             'item_description' => 'sometimes|string|max:1000',
             'pickup_latitude' => 'nullable|numeric|between:-90,90',
             'pickup_longitude' => 'nullable|numeric|between:-180,180',
+            'destination_latitude' => 'nullable|numeric|between:-90,90',
+            'destination_longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $delivery->update($validated);
@@ -858,6 +864,67 @@ class DeliveryController extends Controller
         if (! ($delivery->isReceiver($user) || $delivery->isAssignedTransporter($user))) {
             abort(403, __('You do not have permission to view this delivery.'));
         }
+    }
+
+    /**
+     * P9 live tracking (Uber-style). Only the receiver side, the assigned
+     * transporter and admins see the vehicle position (spec §10: minimum
+     * necessary). Clients poll every ~15s, matching the location heartbeat.
+     */
+    public function tracking(Request $request, Delivery $delivery)
+    {
+        $user = $request->user();
+        if (! $delivery->isReceiver($user) && ! $delivery->isAssignedTransporter($user)) {
+            abort(403, __('You do not have permission to view this delivery.'));
+        }
+
+        $point = fn ($lat, $lng) => ($lat !== null && $lng !== null)
+            ? ['lat' => (float) $lat, 'lng' => (float) $lng]
+            : null;
+
+        $pickup = $point($delivery->pickup_latitude, $delivery->pickup_longitude);
+        $destination = $point($delivery->destination_latitude, $delivery->destination_longitude);
+
+        $vehicle = null;
+        $distanceKm = null;
+        $etaMinutes = null;
+        $t = $delivery->transporter;
+        $live = in_array($delivery->status, ['accepted', 'in_transit'], true);
+        if ($t && $live && $t->latitude !== null && $t->longitude !== null) {
+            $vehicle = [
+                'lat' => (float) $t->latitude,
+                'lng' => (float) $t->longitude,
+                'updated_at' => optional($t->last_location_at)->toIso8601String(),
+                'is_online' => (bool) $t->is_online,
+            ];
+            // Heading for the vehicle: to pickup while collecting, then to drop-off.
+            $target = $delivery->status === 'accepted' ? ($pickup ?? $destination) : ($destination ?? null);
+            if ($target) {
+                $distanceKm = round($this->dispatch()->distanceKm($vehicle['lat'], $vehicle['lng'], $target['lat'], $target['lng']), 1);
+                // Rough city estimate: road distance ≈ 1.3× straight line at ~25 km/h.
+                $etaMinutes = (int) max(1, round(($distanceKm * 1.3) / 25 * 60));
+            }
+        }
+
+        return response()->json([
+            'delivery_id' => $delivery->id,
+            'status' => $delivery->status,
+            'pickup' => $pickup ? $pickup + ['label' => $delivery->pickup_location] : null,
+            'destination' => $destination ? $destination + ['label' => $delivery->destination] : null,
+            'pickup_label' => $delivery->pickup_location,
+            'destination_label' => $delivery->destination,
+            'vehicle' => $vehicle,
+            'heading_to' => $delivery->status === 'accepted' ? 'pickup' : ($delivery->status === 'in_transit' ? 'destination' : null),
+            'distance_km' => $distanceKm,
+            'eta_minutes' => $etaMinutes,
+            'transporter' => $t ? [
+                'full_name' => $t->full_name,
+                'vehicle_type' => $t->vehicle_type,
+                'plate_number' => $t->plate_number,
+                'phone' => $live ? $t->phone : null,
+            ] : null,
+            'poll_seconds' => 15,
+        ]);
     }
 
     private function authorizeReceiver($user, Delivery $delivery): void

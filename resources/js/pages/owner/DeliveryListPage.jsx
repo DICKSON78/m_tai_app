@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
+import { geocode } from '../../services/geocode';
 import Pagination from '../../components/Pagination';
 import Modal from '../../components/Modal';
 import ReceiverDeliveryPanel from '../../components/delivery/ReceiverDeliveryPanel';
@@ -143,6 +144,11 @@ export default function DeliveryListPage() {
         e.preventDefault();
         setCreateSubmitting(true); setCreateErrors({}); setDispatchMessage('');
         try {
+            // Live map (P9): fill missing coordinates from the typed addresses.
+            const [pickupGeo, destGeo] = await Promise.all([
+                createForm.pickup_latitude ? null : geocode(createForm.pickup_location),
+                geocode(createForm.destination),
+            ]);
             const response = await api.post(`/owner/businesses/${selectedBusiness}/deliveries`, {
                 customer_id: createForm.customer_id,
                 order_id: createForm.order_id || null,
@@ -153,14 +159,16 @@ export default function DeliveryListPage() {
                 destination: createForm.destination,
                 offered_price: Number(createForm.offered_price) || 0,
                 is_negotiable: createForm.is_negotiable,
-                pickup_latitude: createForm.pickup_latitude || null,
-                pickup_longitude: createForm.pickup_longitude || null,
+                pickup_latitude: createForm.pickup_latitude || pickupGeo?.lat || null,
+                pickup_longitude: createForm.pickup_longitude || pickupGeo?.lng || null,
+                destination_latitude: destGeo?.lat || null,
+                destination_longitude: destGeo?.lng || null,
             });
             setCreateModalOpen(false);
             setCreateForm({ customer_id: '', order_id: '', goods_category: '', item_description: '', quantity: '', pickup_location: '', destination: '', offered_price: '', is_negotiable: false, pickup_latitude: '', pickup_longitude: '' });
             setDispatchMessage(response.data?.offered
-                ? 'Ofa imetumwa kwa dereva aliye karibu na mahali pa kuchukulia mzigo. Anasubiri kukubali.'
-                : 'Mzigo umeandaliwa. Hakuna dereva mtandaoni kwa sasa; ofa itatumwa dereva anapoingia mtandaoni.');
+                ? 'The offer was sent to the nearest driver to the pickup point. Waiting for them to accept.'
+                : 'The load is ready. No driver is online right now; the offer will be sent when one comes online.');
             fetchDeliveries();
         } catch (err) { console.error('Failed to create delivery:', err); if (err.response?.status === 422) setCreateErrors(err.response.data?.errors || {}); } finally { setCreateSubmitting(false); }
     };
@@ -344,8 +352,8 @@ export default function DeliveryListPage() {
                         <div><label className="block text-sm font-semibold text-gray-900 mb-2">Pickup Location <span className="text-red-500">*</span></label><input type="text" name="pickup_location" value={createForm.pickup_location} onChange={handleCreateChange} required placeholder="Pickup location" className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#00D4AA]/30 focus:border-[#00D4AA]" /></div>
                         <div className="md:col-span-2 bg-[#00D4AA]/5 border border-[#00D4AA]/20 rounded-lg p-3">
                             <div className="flex items-center justify-between gap-3 mb-2">
-                                <p className="text-xs text-gray-600">Weka eneo la kuchukulia mzigo kwenye ramani ili mfumo umchague dereva aliye karibu.</p>
-                                <button type="button" onClick={useCurrentPickupLocation} disabled={locating} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-lg bg-[#00A886] hover:bg-[#008f75] disabled:opacity-50"><MapPin size={13} /> {locating ? 'Kusaka...' : 'Tumia eneo langu'}</button>
+                                <p className="text-xs text-gray-600">Set the pickup point so M-TAI can offer the load to the nearest driver. If left empty, we look up the addresses on the map.</p>
+                                <button type="button" onClick={useCurrentPickupLocation} disabled={locating} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-lg bg-[#00A886] hover:bg-[#008f75] disabled:opacity-50"><MapPin size={13} /> {locating ? 'Locating…' : 'Use my location'}</button>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <input type="number" step="any" name="pickup_latitude" value={createForm.pickup_latitude} onChange={handleCreateChange} placeholder="Pickup latitude (optional)" className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#00D4AA]/30 focus:border-[#00D4AA]" />

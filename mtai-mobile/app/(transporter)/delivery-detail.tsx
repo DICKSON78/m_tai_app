@@ -411,6 +411,14 @@ export default function DeliveryDetailScreen() {
               <DeliveryMap
                 coordinate={destinationCoords}
                 address={pickupAddress(delivery)}
+                destination={
+                  delivery.destination_latitude != null && delivery.destination_longitude != null
+                    ? { latitude: delivery.destination_latitude, longitude: delivery.destination_longitude }
+                    : null
+                }
+                destinationAddress={delivery.destination}
+                headingTo={delivery.status === 'in_transit' ? 'destination' : 'pickup'}
+                height={260}
                 onNavigate={() =>
                   openDirections(destinationCoords.latitude, destinationCoords.longitude)
                 }

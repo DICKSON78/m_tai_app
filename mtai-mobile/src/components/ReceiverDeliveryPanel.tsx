@@ -9,6 +9,7 @@ import { confirmAction, showMessage } from '../utils/dialog';
 import { extractErrorMessage, formatDateTime, formatMoney } from '../utils/transport';
 import Badge from './Badge';
 import Button from './Button';
+import LiveTrackingCard from './LiveTrackingCard';
 
 interface TransporterOption {
   id: number;
@@ -159,6 +160,7 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
   }
 
   if ((status === 'accepted' || status === 'in_transit') && delivery.transporter_id) {
+    cards.push(<LiveTrackingCard key="track" deliveryId={delivery.id} />);
     cards.push(
       <View key="code" style={styles.card}>
         <Text style={styles.title}>Delivery Completion Code</Text>

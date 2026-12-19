@@ -66,6 +66,8 @@ class CargoShiftingService
                 'is_negotiable' => $first->is_negotiable,
                 'pickup_latitude' => $incident->latitude ?? $first->pickup_latitude,
                 'pickup_longitude' => $incident->longitude ?? $first->pickup_longitude,
+                'destination_latitude' => $first->destination_latitude,
+                'destination_longitude' => $first->destination_longitude,
                 'status' => 'pending',
             ]);
 

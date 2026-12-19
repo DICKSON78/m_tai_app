@@ -747,6 +747,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/deliveries/{delivery}', [DeliveryController::class, 'show']);
     Route::put('/deliveries/{delivery}/status', [DeliveryController::class, 'updateStatus']);
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
+    Route::get('/deliveries/{delivery}/tracking', [DeliveryController::class, 'tracking']);
     Route::post('/deliveries/{delivery}/completion-code', [DeliveryController::class, 'issueCompletionCode']);
     Route::post('/deliveries/{delivery}/confirm-completion', [DeliveryController::class, 'confirmCompletion']);
     Route::post('/deliveries/{delivery}/incidents', [IncidentController::class, 'storeForDelivery']);

@@ -35,9 +35,10 @@ const DEFAULT_REGION = {
   longitudeDelta: 0.08,
 };
 
-const ACTIVE_STATUSES = new Set(['assigned', 'picked_up', 'in_transit']);
+const ACTIVE_STATUSES = new Set(['accepted', 'assigned', 'picked_up', 'in_transit']);
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
+  accepted: { label: 'Going to pickup', color: COLORS.info },
   assigned: { label: 'Assigned', color: COLORS.info },
   picked_up: { label: 'Picked Up', color: COLORS.primaryDark },
   in_transit: { label: 'In Transit', color: COLORS.warning },
@@ -92,8 +93,21 @@ function statusMeta(status: string): { label: string; color: string } {
 
 type DeliverableWithCoords = Delivery & Required<Pick<Delivery, 'latitude' | 'longitude'>>;
 
-function hasCoordinates(delivery: Delivery): delivery is DeliverableWithCoords {
-  return delivery.latitude != null && delivery.longitude != null;
+/** Next stop for a job: pickup until collected, then the drop-off (P9 live map). */
+function toNextStop(delivery: Delivery): DeliverableWithCoords | null {
+  const toward = delivery.status === 'in_transit' ? 'destination' : 'pickup';
+  const lat = toward === 'destination' ? delivery.destination_latitude ?? delivery.pickup_latitude : delivery.pickup_latitude;
+  const lng = toward === 'destination' ? delivery.destination_longitude ?? delivery.pickup_longitude : delivery.pickup_longitude;
+  const latitude = Number(lat ?? delivery.latitude);
+  const longitude = Number(lng ?? delivery.longitude);
+  if (lat == null && delivery.latitude == null) return null;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  return {
+    ...delivery,
+    latitude,
+    longitude,
+    delivery_address: toward === 'destination' ? delivery.destination : delivery.pickup_location,
+  } as DeliverableWithCoords;
 }
 
 export default function ActiveMapScreen() {
@@ -112,7 +126,8 @@ export default function ActiveMapScreen() {
       const response = await api.get('/transporter/deliveries');
       const withCoords = normalizeList(response.data)
         .filter((d) => ACTIVE_STATUSES.has(d.status))
-        .filter(hasCoordinates)
+        .map(toNextStop)
+        .filter((d): d is DeliverableWithCoords => d !== null)
         .sort((a, b) => b.id - a.id);
       setDeliveries(withCoords);
       setNotice(null);
@@ -248,13 +263,13 @@ export default function ActiveMapScreen() {
                 <View style={styles.sheetAddressRow}>
                   <View style={[styles.addressDot, { backgroundColor: COLORS.green[500] }]} />
                   <Text style={styles.sheetAddressText} numberOfLines={1}>
-                    {selected.pickup_address}
+                    {selected.pickup_location ?? selected.pickup_address}
                   </Text>
                 </View>
                 <View style={styles.sheetAddressRow}>
                   <View style={[styles.addressDot, { backgroundColor: COLORS.red[500] }]} />
                   <Text style={styles.sheetAddressText} numberOfLines={1}>
-                    {selected.delivery_address}
+                    {selected.destination ?? selected.delivery_address}
                   </Text>
                 </View>
               </View>
