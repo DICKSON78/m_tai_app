@@ -11,28 +11,15 @@ import LoadingScreen from '../src/components/LoadingScreen';
 import ErrorBoundary from '../src/components/ErrorBoundary';
 import GuestSessionWatcher from '../src/components/GuestSessionWatcher';
 import { FONT } from '../src/constants/theme';
+import { applyDefaultFont } from '../src/utils/defaultFont';
 import {
   configureNotificationHandler,
   handleNotificationResponse,
 } from '../src/utils/notifications';
 import usePushNotifications from '../src/hooks/usePushNotifications';
 
-// Global default font so all Text renders in Poppins unless overridden.
-function setDefaultFontFamily(Component: unknown, fontFamily: string) {
-  const candidate = Component as { defaultProps?: { style?: unknown } };
-  const existing = candidate.defaultProps || {};
-  candidate.defaultProps = {
-    ...existing,
-    style: [existing.style, { fontFamily }],
-  };
-}
-
-try {
-  setDefaultFontFamily(Text, FONT.regular);
-  setDefaultFontFamily(TextInput, FONT.regular);
-} catch {
-  // ignore — styles fall back to the explicit family on shared components
-}
+// Every Text/TextInput renders in Poppins unless a style sets its own family.
+applyDefaultFont();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({

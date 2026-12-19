@@ -453,7 +453,8 @@ export default function OwnerDashboardScreen() {
 
   const groupedOrders = useMemo(() => {
     const groups: { title: string; items: Order[] }[] = [];
-    for (const order of filteredOrders) {
+    // Home shows only the three most recent; "View all" opens the full list.
+    for (const order of filteredOrders.slice(0, 3)) {
       const title = dayKey(order.created_at);
       const last = groups[groups.length - 1];
       if (last && last.title === title) last.items.push(order);
