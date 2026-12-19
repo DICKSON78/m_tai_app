@@ -1,3 +1,4 @@
+import ProfileCover from '../../src/components/ProfileCover';
 import { LanguageRow } from '../../src/components/LanguageToggle';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -237,18 +238,15 @@ export default function EmployeeProfileScreen() {
       <Header title="Profile" />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <View style={styles.avatarRing}>
-            <Avatar name={user?.name || '?'} uri={user?.avatar} size={84} />
-          </View>
-          <Text style={styles.name}>{user?.name || 'Employee'}</Text>
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleBadgeText}>
-              {user ? ROLE_LABELS[user.role] ?? user.role : '—'}
-            </Text>
-          </View>
-          {position ? <Text style={styles.position}>{position}</Text> : null}
-        </View>
+        <ProfileCover
+          name={user?.name || 'Employee'}
+          role={[user ? ROLE_LABELS[user.role] ?? user.role : '—', position].filter(Boolean).join(' · ')}
+          contact={user?.email || ''}
+          eyebrow="M-TAI • TEAM"
+          icon="badge"
+          avatarUri={user?.avatar}
+          style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md, marginBottom: SPACING.md }}
+        />
 
         <View style={styles.statsRow}>
           <Card style={styles.statCard}>

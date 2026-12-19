@@ -1,3 +1,4 @@
+import Gradient from '../../../src/components/transport/Gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -200,7 +201,11 @@ function RingGauge({
   color,
   size = 66,
   children,
+  background = COLORS.white,
+  track = COLORS.gray[100],
 }: {
+  background?: string;
+  track?: string;
   percent: number;
   color: string;
   size?: number;
@@ -219,7 +224,7 @@ function RingGauge({
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: COLORS.white,
+        backgroundColor: background,
       }}
     >
       <View
@@ -230,7 +235,7 @@ function RingGauge({
           width: radius * 2,
           height: radius * 2,
           borderRadius: radius,
-          borderColor: COLORS.gray[100],
+          borderColor: track,
           borderWidth: stroke,
         }}
       />
@@ -617,9 +622,10 @@ export default function OwnerDashboardScreen() {
           })}
         </ScrollView>
 
-        <Card style={styles.salesCard}>
+        <View style={styles.salesCard}>
+          <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
           <View style={styles.salesCardHeader}>
-            <View style={[styles.salesCardIcon, { backgroundColor: COLORS.teal[50] }]}>
+            <View style={[styles.salesCardIcon, { backgroundColor: COLORS.white }]}>
               <MaterialIcons name="insights" size={18} color={COLORS.primaryDark} />
             </View>
             <View style={styles.salesCardTitles}>
@@ -628,7 +634,7 @@ export default function OwnerDashboardScreen() {
             </View>
           </View>
           <View style={styles.salesDonutWrap}>
-            <RingGauge percent={salesOverview.revenuePercent} color={COLORS.primaryDark} size={108}>
+            <RingGauge percent={salesOverview.revenuePercent} color={COLORS.white} size={108} background="rgba(0,0,0,0.18)" track="rgba(255,255,255,0.25)">
               <View style={styles.salesDonutCenter}>
                 <Text
                   style={styles.salesDonutValue}
@@ -643,7 +649,7 @@ export default function OwnerDashboardScreen() {
             </RingGauge>
             <View style={styles.salesLegend}>
               <SalesLegendRow
-                color={COLORS.primaryDark}
+                color={COLORS.white}
                 label="Today's Sales"
                 value={formatMoneyCompact(salesOverview.todaySales)}
               />
@@ -653,7 +659,7 @@ export default function OwnerDashboardScreen() {
                 value={formatMoneyCompact(salesOverview.revenue)}
               />
               <SalesLegendRow
-                color={COLORS.primaryDark}
+                color="#A7F3D0"
                 label="Orders"
                 value={formatCount(salesOverview.ordersCount)}
               />
@@ -664,7 +670,7 @@ export default function OwnerDashboardScreen() {
               />
             </View>
           </View>
-        </Card>
+        </View>
 
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionHeader}>Recent Orders</Text>
@@ -912,6 +918,10 @@ const styles = StyleSheet.create({
   },
   salesCard: {
     marginTop: SPACING.sm,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+    padding: SPACING.md,
+    ...SHADOWS.md,
   },
   salesCardHeader: {
     flexDirection: 'row',
@@ -932,12 +942,12 @@ const styles = StyleSheet.create({
   salesCardTitle: {
     fontSize: FONTS.size.md,
     fontFamily: FONTS.bold,
-    color: COLORS.text,
+    color: COLORS.white,
   },
   salesCardSubtitle: {
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.regular,
-    color: COLORS.textLight,
+    color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
   },
   salesDonutWrap: {
@@ -953,13 +963,13 @@ const styles = StyleSheet.create({
   salesDonutValue: {
     fontSize: FONTS.size.md,
     fontFamily: FONTS.bold,
-    color: COLORS.text,
+    color: COLORS.white,
     textAlign: 'center',
   },
   salesDonutLabel: {
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.regular,
-    color: COLORS.textLight,
+    color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -982,12 +992,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FONTS.size.sm,
     fontFamily: FONTS.regular,
-    color: COLORS.textLight,
+    color: 'rgba(255,255,255,0.85)',
   },
   salesLegendValue: {
     fontSize: FONTS.size.sm,
     fontFamily: FONTS.semibold,
-    color: COLORS.text,
+    color: COLORS.white,
     marginLeft: SPACING.sm,
   },
   sectionHeader: {

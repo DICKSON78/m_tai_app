@@ -1,3 +1,4 @@
+import ProfileCover from '../../src/components/ProfileCover';
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -136,27 +137,15 @@ export default function ProfileScreen() {
       <Header title={isPersonal ? 'Personal Shop' : 'Profile'} />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
-        <View style={styles.userCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>
-              {(user?.name?.trim()?.charAt(0) || '?').toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.userInfo}>
-            <View style={styles.nameRow}>
-              <Text style={styles.userName} numberOfLines={1}>
-                {user?.name || 'Guest'}
-              </Text>
-              <MaterialIcons name="verified" size={16} color="#1D9BF0" />
-            </View>
-            <Text style={styles.userRole}>
-              {user ? ROLE_LABELS[user.role] ?? user.role : '—'}
-            </Text>
-            <Text style={styles.userEmail} numberOfLines={1}>
-              {user?.email || ''}
-            </Text>
-          </View>
-        </View>
+        <ProfileCover
+          name={user?.name || 'Guest'}
+          role={user ? ROLE_LABELS[user.role] ?? user.role : '—'}
+          contact={user?.email || user?.phone || ''}
+          eyebrow={isPersonal ? 'M-TAI • PERSONAL SHOP' : 'M-TAI • MARKETPLACE'}
+          icon="shopping-bag"
+          avatarUri={(user as any)?.avatar}
+          style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+        />
 
         <Text style={styles.sectionTitle}>Menu</Text>
         <View style={styles.group}>

@@ -1,5 +1,5 @@
 import { LanguageRow } from '../../src/components/LanguageToggle';
-import Gradient from '../../src/components/transport/Gradient';
+import ProfileCover from '../../src/components/ProfileCover';
 import WalletCard, { type Wallet } from '../../src/components/transport/WalletCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -231,31 +231,14 @@ export default function TransporterProfileScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       >
-        <View style={styles.cover}>
-          <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
-          <View style={styles.coverRoad}>
-            {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={styles.coverStripe} />)}
-          </View>
-          <MaterialIcons name="local-shipping" size={92} color="rgba(255,255,255,0.18)" style={styles.coverTruck} />
-          <Text style={styles.coverEyebrow}>M-TAI • TRANSPORT</Text>
-        </View>
-        <View style={styles.userCard}>
-          {avatarUri ? (
-            <Avatar uri={avatarUri} name={name} size={60} />
-          ) : (
-            <View style={styles.avatarCircle}>
-              <Text style={styles.avatarInitial}>{name.trim().charAt(0).toUpperCase()}</Text>
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>{name}</Text>
-              <MaterialIcons name="verified" size={16} color="#1D9BF0" />
-            </View>
-            <Text style={styles.roleText}>Transporter</Text>
-            {phone || email ? <Text style={styles.contactLine} numberOfLines={1}>{phone || email}</Text> : null}
-          </View>
-        </View>
+        <ProfileCover
+          name={name}
+          role="Transporter"
+          contact={phone || email}
+          eyebrow="M-TAI • TRANSPORT"
+          icon="local-shipping"
+          avatarUri={avatarUri}
+        />
 
         <View style={styles.statsCard}>
           <View style={styles.statItem}>

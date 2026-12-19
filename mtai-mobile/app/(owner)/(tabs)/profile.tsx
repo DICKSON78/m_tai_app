@@ -1,3 +1,4 @@
+import ProfileCover from '../../../src/components/ProfileCover';
 import { LanguageRow } from '../../../src/components/LanguageToggle';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -334,28 +335,14 @@ export default function OwnerProfileScreen() {
           />
         }
       >
-        <View style={styles.userCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>{(name.charAt(0) || 'O').toUpperCase()}</Text>
-          </View>
-          <View style={styles.userInfo}>
-            <View style={styles.nameRow}>
-              <Text style={styles.userName} numberOfLines={1}>
-                {name}
-              </Text>
-              <MaterialIcons name="verified" size={16} color={COLORS.primaryDark} />
-            </View>
-            <Text style={styles.userRole}>Business Owner</Text>
-            {businessName ? (
-              <Text style={styles.userBusiness} numberOfLines={1}>
-                {businessName}
-              </Text>
-            ) : null}
-            <Text style={styles.userEmail} numberOfLines={1}>
-              {email || ''}
-            </Text>
-          </View>
-        </View>
+        <ProfileCover
+          name={name}
+          role="Business Owner"
+          contact={[businessName, email].filter(Boolean).join(' · ')}
+          eyebrow="M-TAI • BUSINESS"
+          icon="storefront"
+          style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
+        />
 
         <Text style={styles.sectionTitle}>Business Stats</Text>
         <View style={styles.group}>
