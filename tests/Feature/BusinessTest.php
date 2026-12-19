@@ -108,7 +108,7 @@ class BusinessTest extends TestCase
         $this->actingAs($this->owner)
             ->postJson("/api/owner/businesses/{$business->id}/switch")
             ->assertOk()
-            ->assertJsonPath('message', 'Umefanikiwa kubadilisha biashara.');
+            ->assertJsonPath('message', 'Business switched successfully.');
     }
 
     public function test_cannot_switch_to_pending_business(): void

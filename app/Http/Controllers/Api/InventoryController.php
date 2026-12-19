@@ -200,7 +200,7 @@ class InventoryController extends Controller
 
             $newQuantity = $product->quantity + $delta;
             if ($newQuantity < 0) {
-                return response()->json(['message' => 'Stok haitoshi. Hifadhi haiwezi kuwa chini ya sifuri.'], 422);
+                return response()->json(['message' => __('Insufficient stock. Stock cannot go below zero.')], 422);
             }
 
             if ($delta > 0) {
@@ -208,7 +208,7 @@ class InventoryController extends Controller
             } elseif ($delta < 0) {
                 $this->applyOutbound($product, abs($delta), $validated, $request->user()->id);
             } else {
-                return response()->json(['message' => 'Hakuna mabadiliko ya stok.'], 422);
+                return response()->json(['message' => __('No stock change.')], 422);
             }
 
             $product->refresh();
@@ -226,7 +226,7 @@ class InventoryController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Hifadhi imesajiliwa.',
+                'message' => __('Stock recorded.'),
                 'movement' => $movement->load(['product:id,name', 'movedBy:id,name', 'batch:id,batch_number']),
                 'new_quantity' => $product->quantity,
             ], 201);
@@ -289,7 +289,7 @@ class InventoryController extends Controller
                 ->first();
 
             if ($existing && $existing->product_id !== $product->id) {
-                return response()->json(['message' => 'Nambari ya batch tayari ipo kwa bidhaa nyingine.'], 422);
+                return response()->json(['message' => __('This batch number already exists for another product.')], 422);
             }
 
             if ($existing) {
@@ -409,7 +409,7 @@ class InventoryController extends Controller
             abort(404);
         }
         if (in_array($stockCount->status, [StockCount::STATUS_APPROVED, StockCount::STATUS_CANCELLED])) {
-            return response()->json(['message' => 'Hesabu hii haipokei mabadiliko tena.'], 422);
+            return response()->json(['message' => __('This count no longer accepts changes.')], 422);
         }
 
         $validated = $request->validate([
@@ -450,10 +450,10 @@ class InventoryController extends Controller
             abort(404);
         }
         if ($stockCount->status === StockCount::STATUS_APPROVED) {
-            return response()->json(['message' => 'Hesabu hii tayari imeidhinishwa.'], 422);
+            return response()->json(['message' => __('This count has already been approved.')], 422);
         }
         if ($stockCount->status === StockCount::STATUS_CANCELLED) {
-            return response()->json(['message' => 'Hesabu hii imefutwa.'], 422);
+            return response()->json(['message' => __('This count has been cancelled.')], 422);
         }
 
         return DB::transaction(function () use ($stockCount, $request) {
@@ -501,7 +501,7 @@ class InventoryController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Hesabu imeidhinishwa na stok imesasishwa.',
+                'message' => __('Count approved and stock updated.'),
                 'stock_count' => $stockCount->fresh(['items']),
                 'variance_count' => $varianceCount,
             ]);
@@ -582,7 +582,7 @@ class InventoryController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

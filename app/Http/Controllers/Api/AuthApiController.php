@@ -36,13 +36,13 @@ class AuthApiController extends Controller
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
-                'login' => ['Kiwango au nenosiri si sahihi.'],
+                'login' => [__('The login or password is incorrect.')],
             ]);
         }
 
         if (!$user->is_active) {
             throw ValidationException::withMessages([
-                'login' => ['Akaunti yako imesimamishwa.'],
+                'login' => [__('Your account has been suspended.')],
             ]);
         }
 
@@ -79,7 +79,7 @@ class AuthApiController extends Controller
 
         if (!$email) {
             throw ValidationException::withMessages([
-                'id_token' => ['Barua pepe ya Google haikupatikana.'],
+                'id_token' => [__('No email address was returned by Google.')],
             ]);
         }
 
@@ -112,7 +112,7 @@ class AuthApiController extends Controller
 
         if (!$user->is_active) {
             throw ValidationException::withMessages([
-                'id_token' => ['Akaunti yako imesimamishwa.'],
+                'id_token' => [__('Your account has been suspended.')],
             ]);
         }
 
@@ -369,7 +369,7 @@ class AuthApiController extends Controller
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
-        return response()->json(['message' => 'Umefanikiwa kutoka.']);
+        return response()->json(['message' => __('You have signed out.')]);
     }
 
     public function user(Request $request)
@@ -465,7 +465,7 @@ class AuthApiController extends Controller
 
         if (User::whereIn('phone', Phone::variants($phone))->exists()) {
             throw ValidationException::withMessages([
-                'phone' => ['Namba ya simu tayari imesajiliwa.'],
+                'phone' => [__('This phone number is already registered.')],
             ]);
         }
     }
@@ -513,13 +513,13 @@ class AuthApiController extends Controller
             ->first();
 
         if (!$resetRecord || !Hash::check($request->token, $resetRecord->token)) {
-            return response()->json(['message' => 'Tokeni hii si sahihi au imeisha muda.'], 422);
+            return response()->json(['message' => __('This token is invalid or has expired.')], 422);
         }
 
         $tokenAge = now()->diffInMinutes($resetRecord->created_at);
         if ($tokenAge > 60) {
             DB::table('password_reset_tokens')->where('email', $request->email)->delete();
-            return response()->json(['message' => 'Tokeni hii imeisha muda. Tafadhali omba tokeni mpya.'], 422);
+            return response()->json(['message' => __('This token has expired. Please request a new one.')], 422);
         }
 
         $user = User::where('email', $request->email)->first();

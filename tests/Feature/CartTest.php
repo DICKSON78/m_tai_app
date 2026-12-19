@@ -40,7 +40,7 @@ class CartTest extends TestCase
                 'quantity' => 2,
             ])
             ->assertOk()
-            ->assertJsonPath('message', 'Imeongezwa kwenye kikapu.')
+            ->assertJsonPath('message', 'Added to cart.')
             ->assertJsonPath('cart_count', 1);
     }
 

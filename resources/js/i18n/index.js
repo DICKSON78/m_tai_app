@@ -17,16 +17,24 @@ i18n
         translation: sw,
       },
     },
+    lng: undefined,
     fallbackLng: 'en',
+    supportedLngs: ['en', 'sw'],
+    nonExplicitSupportedLngs: true,
     debug: false,
     interpolation: {
       escapeValue: false,
     },
     detection: {
-      order: ['localStorage', 'navigator', 'htmlTag'],
+      // English is the default (P9-05): only an explicit user choice switches it.
+      order: ['localStorage'],
       lookupLocalStorage: 'i18nextLng',
       caches: ['localStorage'],
     },
   });
+
+i18n.on('languageChanged', (lng) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = lng;
+});
 
 export default i18n;

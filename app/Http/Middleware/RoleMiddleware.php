@@ -12,14 +12,14 @@ class RoleMiddleware
     {
         if (!auth()->check()) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Haijaidhinishwa. Tafadhali ingia.'], 401)
+                ? response()->json(['message' => __('Unauthenticated. Please sign in.')], 401)
                 : redirect()->route('login');
         }
 
         if (!in_array(auth()->user()->role, $roles)) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Una ufinyu wa kuingia ukurasa huu.'], 403)
-                : abort(403, 'Una ufinyu wa kuingia ukurasa huu.');
+                ? response()->json(['message' => __('You do not have access to this page.')], 403)
+                : abort(403, __('You do not have access to this page.'));
         }
 
         return $next($request);

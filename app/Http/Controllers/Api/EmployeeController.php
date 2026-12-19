@@ -75,7 +75,7 @@ class EmployeeController extends Controller
 
         if ($existingEmployee) {
             return response()->json([
-                'message' => 'Mfanyakazi kwa nambari hii ya simu tayariupo kwenye biashara hii.',
+                'message' => __('An employee with this phone number already exists in this business.'),
             ], 422);
         }
 
@@ -91,7 +91,7 @@ class EmployeeController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Mfanyakazi ameongezwa kwa mafanikio.',
+            'message' => __('Employee added successfully.'),
             'employee' => $employee,
         ], 201);
     }
@@ -101,7 +101,7 @@ class EmployeeController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($employee->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kuona mfanyakazi huyu.');
+            abort(403, __('You do not have permission to view this employee.'));
         }
 
         $employee->load('user:id,name,phone,email');
@@ -144,7 +144,7 @@ class EmployeeController extends Controller
         }
 
         return response()->json([
-            'message' => 'Mfanyakazi amesasishwa.',
+            'message' => __('Employee updated.'),
             'employee' => $employee->fresh()->load('user:id,name,phone,email'),
         ]);
     }
@@ -154,13 +154,13 @@ class EmployeeController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($employee->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kufuta mfanyakazi huyu.');
+            abort(403, __('You do not have permission to delete this employee.'));
         }
 
         $employee->delete();
 
         return response()->json([
-            'message' => 'Mfanyakazi amefutwa.',
+            'message' => __('Employee deleted.'),
         ]);
     }
 
@@ -179,7 +179,7 @@ class EmployeeController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

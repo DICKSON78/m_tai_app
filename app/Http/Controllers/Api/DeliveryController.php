@@ -85,7 +85,7 @@ class DeliveryController extends Controller
         if (! empty($validated['order_id'])) {
             $order = $business->orders()->where('id', $validated['order_id'])->where('customer_id', $validated['customer_id'])->first();
             if (! $order) {
-                return response()->json(['message' => 'Agizo hilo halihusiani na biashara hii.'], 422);
+                return response()->json(['message' => __('That order does not belong to this business.')], 422);
             }
         }
 
@@ -108,7 +108,7 @@ class DeliveryController extends Controller
         $offered = $this->dispatch()->offer($delivery);
 
         return response()->json([
-            'message' => 'Ofa ya usafirishaji imetolewa.',
+            'message' => __('Delivery offer created.'),
             'offered' => $offered,
             'delivery' => $this->loadRelations($delivery),
         ], 201);
@@ -170,7 +170,7 @@ class DeliveryController extends Controller
         }
 
         if (in_array($delivery->status, ['delivered', 'cancelled', 'transferred'])) {
-            return response()->json(['message' => 'Usafirishaji hauwezi kusasishwa kwa kuwa umekamilika au umefutwa.'], 422);
+            return response()->json(['message' => __('The delivery cannot be updated because it is completed or cancelled.')], 422);
         }
 
         $validated = $request->validate([
@@ -187,7 +187,7 @@ class DeliveryController extends Controller
         $delivery->update($validated);
 
         return response()->json([
-            'message' => 'Usafirishaji umesasishwa.',
+            'message' => __('Delivery updated.'),
             'delivery' => $delivery->fresh()->load([
                 'order:id,transaction_code,total',
                 'customer:id,full_name,phone',
@@ -213,7 +213,7 @@ class DeliveryController extends Controller
         $newStatus = $validated['status'];
 
         if (in_array($delivery->status, ['delivered', 'cancelled'])) {
-            return response()->json(['message' => 'Hali ya usafirishaji haiwezi kubadilishwa zaidi.'], 422);
+            return response()->json(['message' => __('The delivery status can no longer be changed.')], 422);
         }
 
         $validTransitions = [
@@ -225,7 +225,7 @@ class DeliveryController extends Controller
         $allowed = $validTransitions[$delivery->status] ?? [];
         if (! in_array($newStatus, $allowed)) {
             return response()->json([
-                'message' => "Hali ya usafirishaji haiwezi kubadilishwa kutoka '{$delivery->status}' hadi '{$newStatus}'.",
+                'message' => __('The delivery status cannot change from ":from" to ":to".', ['from' => $delivery->status, 'to' => $newStatus]),
             ], 422);
         }
 
@@ -234,7 +234,7 @@ class DeliveryController extends Controller
         // its own (no transporter) deliveries directly.
         if ($newStatus === 'delivered' && $delivery->transporter_id !== null && ! $delivery->completion_code_used_at) {
             return response()->json([
-                'message' => 'Uwasilishaji unahitaji Delivery Completion Code ya mpokeaji baada ya kukagua mzigo.',
+                'message' => __('Completing a delivery needs the receiver\'s Delivery Completion Code after they inspect the goods.'),
             ], 422);
         }
 
@@ -244,7 +244,7 @@ class DeliveryController extends Controller
             PushNotificationController::sendNotification(
                 $delivery->customer->user,
                 'Delivery picked up',
-                "Bidhaa zako zimechukuliwa na ziko njiani kwenda {$delivery->destination}.",
+                __('Your goods have been picked up and are on the way to :place.', ['place' => $delivery->destination]),
                 [
                     'type' => 'delivery_status',
                     'delivery_id' => $delivery->id,
@@ -257,7 +257,7 @@ class DeliveryController extends Controller
             PushNotificationController::sendNotification(
                 $delivery->customer->user,
                 'Delivered',
-                "Usafirishaji umekamilika na umefika {$delivery->destination}.",
+                __('The delivery is complete and arrived at :place.', ['place' => $delivery->destination]),
                 [
                     'type' => 'delivery_status',
                     'delivery_id' => $delivery->id,
@@ -267,7 +267,7 @@ class DeliveryController extends Controller
         }
 
         return response()->json([
-            'message' => 'Hali ya usafirishaji imesasishwa.',
+            'message' => __('Delivery status updated.'),
             'delivery' => $delivery->fresh()->load([
                 'order:id,transaction_code,total',
                 'customer:id,full_name,phone',
@@ -300,7 +300,7 @@ class DeliveryController extends Controller
         }
 
         if ($delivery->status !== 'pending') {
-            return response()->json(['message' => 'Msafirishaji anaweza kuajiriwa tu kwa usafirishaji unaosubiri.'], 422);
+            return response()->json(['message' => __('A transporter can only be assigned to a pending delivery.')], 422);
         }
 
         $validated = $request->validate([
@@ -310,7 +310,7 @@ class DeliveryController extends Controller
         $transporter = Transporter::findOrFail($validated['transporter_id']);
 
         if (! $transporter->is_active) {
-            return response()->json(['message' => 'Msafirishaji si hai.'], 422);
+            return response()->json(['message' => __('The transporter is not active.')], 422);
         }
 
         // Reassigning replaces any offer that was still waiting for a response.
@@ -326,12 +326,12 @@ class DeliveryController extends Controller
 
         if (! $offered) {
             return response()->json([
-                'message' => 'Ofa haiwezi kutolewa kwa msafirishaji huyu kwa sasa. Tafadhali jaribu tena.',
+                'message' => __('The offer cannot be sent to this transporter right now. Please try again.'),
             ], 422);
         }
 
         return response()->json([
-            'message' => 'Ofa imetumwa kwa msafirishaji. Inasubiri kukubaliwa.',
+            'message' => __('Offer sent to the transporter. Waiting for acceptance.'),
             'offered' => true,
             'delivery' => $this->loadRelations($delivery->fresh()),
         ]);
@@ -360,7 +360,7 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (! $transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $this->dispatch()->expireStaleOffers(true);
@@ -417,7 +417,7 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $query = $transporter->deliveries()
@@ -439,7 +439,7 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $result = DB::transaction(function () use ($delivery, $transporter) {
@@ -483,8 +483,8 @@ class DeliveryController extends Controller
         if (is_string($result)) {
             return response()->json([
                 'message' => $result === 'expired'
-                    ? 'Muda wa ofa umekwisha. Mzigo umetolewa kwa dereva mwingine.'
-                    : 'Usafirishaji huu haupatikani tena.',
+                    ? __('The offer expired. The load was offered to another driver.')
+                    : __('This delivery is no longer available.'),
             ], 422);
         }
 
@@ -503,7 +503,7 @@ class DeliveryController extends Controller
         }
 
         return response()->json([
-            'message' => 'Umekubali usafirishaji.',
+            'message' => __('You accepted the delivery.'),
             'delivery' => $this->loadRelations($result),
         ]);
     }
@@ -513,7 +513,7 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -573,8 +573,8 @@ class DeliveryController extends Controller
                 $result->business->user,
                 $reoffered ? 'Ofa ilikataliwa - dereva mwingine amepewa' : 'Ofa ilikataliwa',
                 $reoffered
-                    ? 'Dereva amekataa ofa. Mzigo umetolewa kwa dereva mwingine aliye karibu.'
-                    : 'Dereva amekataa ofa ya usafirishaji. Hakuna dereva mwingine aliye karibu kwa sasa.',
+                    ? __('The driver declined. The load was offered to another nearby driver.')
+                    : __('The driver declined the offer. No other driver is nearby right now.'),
                 [
                     'type' => 'delivery_status',
                     'delivery_id' => $result->id,
@@ -585,8 +585,8 @@ class DeliveryController extends Controller
 
         return response()->json([
             'message' => $reoffered
-                ? 'Umekataa usafirishaji. Mzigo umetolewa kwa dereva mwingine.'
-                : 'Umekataa usafirishaji.',
+                ? __('You declined the delivery. The load was offered to another driver.')
+                : __('You declined the delivery.'),
             'reoffered' => $reoffered,
             'delivery' => $this->loadRelations($result->fresh()),
         ]);
@@ -597,16 +597,16 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         if ($delivery->status !== 'pending'
             || ($delivery->transporter_id !== null && $delivery->transporter_id !== $transporter->id)) {
-            return response()->json(['message' => 'Usafirishaji huu hauko katika hatua ya mazungumzo.'], 422);
+            return response()->json(['message' => __('This delivery is not open for negotiation.')], 422);
         }
 
         if (! $delivery->is_negotiable) {
-            return response()->json(['message' => 'Ofa hii haikubali mazungumzo ya bei.'], 422);
+            return response()->json(['message' => __('This offer does not accept price negotiation.')], 422);
         }
 
         $validated = $request->validate([
@@ -622,7 +622,7 @@ class DeliveryController extends Controller
             PushNotificationController::sendNotification(
                 $delivery->business->user,
                 'Price negotiation',
-                "Msafirishaji amependekeza bei mpya ya " . number_format($validated['counter_price'], 2) . " TZS.",
+                __('The transporter proposed a new price of :amount TZS.', ['amount' => number_format($validated['counter_price'], 2)]),
                 [
                     'type' => 'delivery_negotiation',
                     'delivery_id' => $delivery->id,
@@ -632,7 +632,7 @@ class DeliveryController extends Controller
         }
 
         return response()->json([
-            'message' => 'Umependekeza bei yako ya mazungumzo.',
+            'message' => __('Your counter price has been sent.'),
             'delivery' => $delivery->fresh()->load([
                 'order:id,transaction_code,total',
                 'business:id,business_name',
@@ -652,7 +652,7 @@ class DeliveryController extends Controller
         }
 
         if (is_null($delivery->counter_price) || $delivery->counter_status !== 'requested') {
-            return response()->json(['message' => 'Hakuna ombi la mazungumzo linalosubiri.'], 422);
+            return response()->json(['message' => __('There is no pending negotiation request.')], 422);
         }
 
         $validated = $request->validate([
@@ -664,13 +664,13 @@ class DeliveryController extends Controller
                 'offered_price' => $delivery->counter_price,
                 'counter_status' => 'accepted',
             ]);
-            $message = 'Umeikubali bei ya mazungumzo.';
+            $message = __('You accepted the counter price.');
 
             if ($delivery->transporter && $delivery->transporter->user) {
                 PushNotificationController::sendNotification(
                     $delivery->transporter->user,
                     'Negotiation accepted',
-                    'Bei yako ya mazungumzo imekubaliwa.',
+                    __('Your counter price was accepted.'),
                     [
                         'type' => 'delivery_negotiation',
                         'delivery_id' => $delivery->id,
@@ -679,7 +679,7 @@ class DeliveryController extends Controller
             }
         } else {
             $delivery->update(['counter_status' => 'declined']);
-            $message = 'Umekataa bei ya mazungumzo.';
+            $message = __('You declined the counter price.');
         }
 
         return response()->json([
@@ -697,11 +697,11 @@ class DeliveryController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         if ($delivery->transporter_id !== $transporter->id) {
-            return response()->json(['message' => 'Usafirishaji huu hauhusiani na wewe.'], 403);
+            return response()->json(['message' => __('This delivery is not assigned to you.')], 403);
         }
 
         $validated = $request->validate([
@@ -711,7 +711,7 @@ class DeliveryController extends Controller
         $newStatus = $validated['status'];
 
         if (in_array($delivery->status, ['delivered', 'cancelled'])) {
-            return response()->json(['message' => 'Hali ya usafirishaji haiwezi kubadilishwa zaidi.'], 422);
+            return response()->json(['message' => __('The delivery status can no longer be changed.')], 422);
         }
 
         $validTransitions = [
@@ -723,13 +723,13 @@ class DeliveryController extends Controller
         $allowed = $validTransitions[$delivery->status] ?? [];
         if (!in_array($newStatus, $allowed)) {
             return response()->json([
-                'message' => "Hali ya usafirishaji haiwezi kubadilishwa kutoka '{$delivery->status}' hadi '{$newStatus}'.",
+                'message' => __('The delivery status cannot change from ":from" to ":to".', ['from' => $delivery->status, 'to' => $newStatus]),
             ], 422);
         }
 
         if ($newStatus === 'delivered') {
             return response()->json([
-                'message' => 'Ingiza Delivery Completion Code kutoka kwa mpokeaji baada ya kukagua mzigo.',
+                'message' => __('Enter the Delivery Completion Code from the receiver after they inspect the goods.'),
                 'requires_completion_code' => true,
             ], 422);
         }
@@ -740,7 +740,7 @@ class DeliveryController extends Controller
         ]));
 
         return response()->json([
-            'message' => 'Hali ya usafirishaji imesasishwa.',
+            'message' => __('Delivery status updated.'),
             'delivery' => $this->loadRelations($delivery->fresh()),
         ]);
     }
@@ -757,10 +757,10 @@ class DeliveryController extends Controller
         $this->authorizeReceiver($user, $delivery);
 
         if (! in_array($delivery->status, ['accepted', 'in_transit'], true)) {
-            return response()->json(['message' => 'Nambari ya kukamilisha inatolewa tu kwa usafirishaji unaoendelea.'], 422);
+            return response()->json(['message' => __('A completion code is only issued for a delivery in progress.')], 422);
         }
         if ($delivery->transporter_id === null) {
-            return response()->json(['message' => 'Usafirishaji huu hauna msafirishaji bado.'], 422);
+            return response()->json(['message' => __('This delivery has no transporter yet.')], 422);
         }
 
         $code = (string) random_int(100000, 999999);
@@ -772,7 +772,7 @@ class DeliveryController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Nambari ya kukamilisha imetolewa. Kagua mzigo kwanza, kisha mpe msafirishaji nambari hii.',
+            'message' => __('Completion code issued. Inspect the goods first, then give this code to the transporter.'),
             'delivery_id' => $delivery->id,
             'completion_code' => $code,
             'expires_at' => $delivery->fresh()->completion_code_expires_at,
@@ -789,7 +789,7 @@ class DeliveryController extends Controller
         $user = $request->user();
         $isTransporter = $delivery->isAssignedTransporter($user);
         if (! $isTransporter && $user->role !== 'admin') {
-            abort(403, 'Msafirishaji aliyepewa mzigo ndiye anaingiza nambari ya kukamilisha.');
+            abort(403, __('Only the assigned transporter can enter the completion code.'));
         }
 
         $validated = $request->validate([
@@ -797,20 +797,20 @@ class DeliveryController extends Controller
         ]);
 
         if ($delivery->status !== 'in_transit') {
-            return response()->json(['message' => 'Usafirishaji lazima uwe njiani (in transit) ili ukamilishwe.'], 422);
+            return response()->json(['message' => __('The delivery must be in transit before it can be completed.')], 422);
         }
         if ($delivery->completion_code_used_at) {
-            return response()->json(['message' => 'Nambari hii tayari imetumika.'], 422);
+            return response()->json(['message' => __('This code has already been used.')], 422);
         }
         $stored = $delivery->completion_code;
         if (! $stored || ! $delivery->completion_code_expires_at) {
-            return response()->json(['message' => 'Mpokeaji bado hajatoa nambari ya kukamilisha.'], 422);
+            return response()->json(['message' => __('The receiver has not issued a completion code yet.')], 422);
         }
         if (now()->greaterThan($delivery->completion_code_expires_at)) {
-            return response()->json(['message' => 'Nambari ya kukamilisha imeisha muda wake. Mpokeaji aombe nambari mpya.'], 422);
+            return response()->json(['message' => __('The completion code has expired. The receiver should issue a new one.')], 422);
         }
         if (! hash_equals((string) $stored, trim((string) $validated['completion_code']))) {
-            return response()->json(['message' => 'Nambari ya kukamilisha si sahihi.'], 422);
+            return response()->json(['message' => __('The completion code is incorrect.')], 422);
         }
 
         $delivery->update([
@@ -824,7 +824,7 @@ class DeliveryController extends Controller
                 PushNotificationController::sendNotification(
                     $delivery->customer->user,
                     'Delivered',
-                    "Usafirishaji umekamilika na umefika {$delivery->destination}.",
+                    __('The delivery is complete and arrived at :place.', ['place' => $delivery->destination]),
                     ['type' => 'delivery_status', 'delivery_id' => $delivery->id, 'status' => 'delivered']
                 );
             } catch (\Throwable $e) {
@@ -842,7 +842,7 @@ class DeliveryController extends Controller
     public function invalidateCompletionCode(Request $request, Delivery $delivery)
     {
         if ($delivery->completion_code_used_at) {
-            return response()->json(['message' => 'Nambari tayari imetumika; haiwezi kubatilishwa.'], 422);
+            return response()->json(['message' => __('The code has already been used; it cannot be revoked.')], 422);
         }
 
         $delivery->update([
@@ -850,20 +850,20 @@ class DeliveryController extends Controller
             'completion_code_expires_at' => null,
         ]);
 
-        return response()->json(['message' => 'Nambari ya kukamilisha imebatilishwa.']);
+        return response()->json(['message' => __('Completion code revoked.')]);
     }
 
     private function authorizeDeliveryParty($user, Delivery $delivery): void
     {
         if (! ($delivery->isReceiver($user) || $delivery->isAssignedTransporter($user))) {
-            abort(403, 'Huna ruhusa ya kuona usafirishaji huu.');
+            abort(403, __('You do not have permission to view this delivery.'));
         }
     }
 
     private function authorizeReceiver($user, Delivery $delivery): void
     {
         if (! $delivery->isReceiver($user)) {
-            abort(403, 'Mpokeaji tu anaweza kushughulikia nambari ya kukamilisha.');
+            abort(403, __('Only the receiver can manage the completion code.'));
         }
     }
 
@@ -876,7 +876,7 @@ class DeliveryController extends Controller
     {
         $user = $request->user();
         if (! $delivery->isReceiver($user)) {
-            abort(403, 'Huna ruhusa ya kuchagua msafirishaji.');
+            abort(403, __('You do not have permission to choose a transporter.'));
         }
 
         $busy = Delivery::whereNotNull('transporter_id')
@@ -942,10 +942,10 @@ class DeliveryController extends Controller
     {
         $user = $request->user();
         if (! $delivery->isReceiver($user)) {
-            abort(403, 'Huna ruhusa ya kuchagua msafirishaji.');
+            abort(403, __('You do not have permission to choose a transporter.'));
         }
         if ($delivery->status !== 'pending') {
-            return response()->json(['message' => 'Msafirishaji anaweza kuchaguliwa tu kwa usafirishaji unaosubiri.'], 422);
+            return response()->json(['message' => __('A transporter can only be chosen for a pending delivery.')], 422);
         }
 
         $validated = $request->validate([
@@ -954,7 +954,7 @@ class DeliveryController extends Controller
 
         $transporter = Transporter::findOrFail($validated['transporter_id']);
         if (! $transporter->is_active) {
-            return response()->json(['message' => 'Msafirishaji hayupo tayari kwa sasa.'], 422);
+            return response()->json(['message' => __('The transporter is not available right now.')], 422);
         }
 
         DB::transaction(function () use ($delivery, $transporter) {
@@ -978,7 +978,7 @@ class DeliveryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Msafirishaji amechaguliwa. Subiri akubali ombi.',
+            'message' => __('Transporter chosen. Wait for them to accept.'),
             'delivery' => $this->loadRelations($delivery->fresh())->revealCompletionCodeFor($user),
         ]);
     }

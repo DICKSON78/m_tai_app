@@ -82,7 +82,7 @@ class CreditSaleController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($creditSale->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kuona kopesha hii.');
+            abort(403, __('You do not have permission to view this credit sale.'));
         }
 
         return response()->json(['credit_sale' => $creditSale]);
@@ -93,7 +93,7 @@ class CreditSaleController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($creditSale->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kubadilisha kopesha hii.');
+            abort(403, __('You do not have permission to edit this credit sale.'));
         }
 
         $validated = $request->validate([
@@ -109,7 +109,7 @@ class CreditSaleController extends Controller
         $creditSale->update($validated);
 
         return response()->json([
-            'message' => 'Kopesha imesasishwa.',
+            'message' => __('Credit sale updated.'),
             'credit_sale' => $creditSale->fresh(),
         ]);
     }
@@ -119,12 +119,12 @@ class CreditSaleController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($creditSale->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kufuta kopesha hii.');
+            abort(403, __('You do not have permission to delete this credit sale.'));
         }
 
         $creditSale->delete();
 
-        return response()->json(['message' => 'Kopesha imefutwa.']);
+        return response()->json(['message' => __('Credit sale deleted.')]);
     }
 
     public function pay(Request $request, Business $business, CreditSale $creditSale)
@@ -132,7 +132,7 @@ class CreditSaleController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($creditSale->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kulipa kopesha hii.');
+            abort(403, __('You do not have permission to pay this credit sale.'));
         }
 
         $validated = $request->validate([
@@ -153,7 +153,7 @@ class CreditSaleController extends Controller
         $creditSale->save();
 
         return response()->json([
-            'message' => 'Malipo yamepokelewa kwa mafanikio.',
+            'message' => __('Payment received successfully.'),
             'credit_sale' => $creditSale->fresh(),
         ]);
     }
@@ -176,7 +176,7 @@ class CreditSaleController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

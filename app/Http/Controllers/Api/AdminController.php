@@ -123,7 +123,7 @@ class AdminController extends Controller
             PushNotificationController::sendNotification(
                 $business->user,
                 'Shop approved',
-                "Hongera! Biashara yako \"{$business->business_name}\" imethibitishwa na sasa iko hai.",
+                __('Congratulations! Your business ":name" has been verified and is now live.', ['name' => $business->business_name]),
                 ['type' => 'shop_approval', 'business_id' => $business->id],
             );
         }

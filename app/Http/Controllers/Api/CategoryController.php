@@ -13,7 +13,7 @@ class CategoryController extends Controller
     public function index(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $categories = Category::with(['children:id,name,slug,parent_id'])
@@ -29,7 +29,7 @@ class CategoryController extends Controller
     public function store(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $validated = $request->validate([
@@ -42,7 +42,7 @@ class CategoryController extends Controller
         if (!empty($validated['parent_id'])) {
             $parent = Category::find($validated['parent_id']);
             if (!$parent || $parent->business_id !== $business->id) {
-                return response()->json(['message' => 'Kategoria mzazi si sahihi.'], 422);
+                return response()->json(['message' => __('The parent category is invalid.')], 422);
             }
         }
 
@@ -58,7 +58,7 @@ class CategoryController extends Controller
         $business = $category->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $category->load(['children']);
@@ -72,7 +72,7 @@ class CategoryController extends Controller
         $business = $category->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $validated = $request->validate([
@@ -84,12 +84,12 @@ class CategoryController extends Controller
         // Prevent circular reference
         if (isset($validated['parent_id'])) {
             if ((int) $validated['parent_id'] === $category->id) {
-                return response()->json(['message' => 'Kategoria haiwezi kuwa mzazi wake wenyewe.'], 422);
+                return response()->json(['message' => __('A category cannot be its own parent.')], 422);
             }
             // Check that new parent belongs to same business
             $parent = Category::find($validated['parent_id']);
             if (!$parent || $parent->business_id !== $business->id) {
-                return response()->json(['message' => 'Kategoria mzazi si sahihi.'], 422);
+                return response()->json(['message' => __('The parent category is invalid.')], 422);
             }
         }
 
@@ -103,26 +103,26 @@ class CategoryController extends Controller
         $business = $category->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         if ($category->products()->count() > 0) {
-            return response()->json(['message' => 'Haiwezi kufuta kategoria iliyo na bidhaa.'], 422);
+            return response()->json(['message' => __('A category that has products cannot be deleted.')], 422);
         }
 
         if ($category->children()->count() > 0) {
-            return response()->json(['message' => 'Haiwezi kufuta kategoria iliyo na vijana; futa vijana kwanza.'], 422);
+            return response()->json(['message' => __('A category with subcategories cannot be deleted; delete the subcategories first.')], 422);
         }
 
         $category->delete();
 
-        return response()->json(['message' => 'Kategoria imefutwa.']);
+        return response()->json(['message' => __('Category deleted.')]);
     }
 
     public function tree(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $categories = Category::with(['children.children'])

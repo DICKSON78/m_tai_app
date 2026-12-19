@@ -41,7 +41,7 @@ class SubscriptionReadOnlyMiddleware
         $status = strtolower((string) $subscription->status);
         if (in_array($status, ['suspended', 'cancelled'], true)) {
             return response()->json([
-                'message' => 'Usajili wako umesimamishwa. Unaweza kuona taarifa tu mpaka ulipie.',
+                'message' => __('Your subscription is suspended. You can only view data until payment is made.'),
                 'subscription_status' => $status,
             ], 423);
         }
@@ -49,7 +49,7 @@ class SubscriptionReadOnlyMiddleware
         // D-17: grace is 7 days after the due date, EAT cutoff 23:59:59.
         if ($lifecycle->stateFromSubscription($subscription)['state'] === 'dormant') {
             return response()->json([
-                'message' => 'Kipindi cha malipo kimeisha (ikiwa ni pamoja na siku 7 za grace). Akaunti iko read-only mpaka ulipie.',
+                'message' => __('The subscription period has ended (including the 7-day grace period). The account is read-only until payment is made.'),
                 'subscription_status' => 'read_only',
             ], 423);
         }

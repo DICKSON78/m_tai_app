@@ -55,7 +55,7 @@ class SettingController extends Controller
         $business->update(['settings' => array_merge($current, $validated)]);
 
         return response()->json([
-            'message' => 'Mipangilio imesasishwa.',
+            'message' => __('Settings updated.'),
             'settings' => $business->fresh()->settings,
         ]);
     }

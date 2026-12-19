@@ -20,9 +20,9 @@ class FinanceReportController extends Controller
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
         ], [
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -92,9 +92,9 @@ class FinanceReportController extends Controller
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
         ], [
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -222,9 +222,9 @@ class FinanceReportController extends Controller
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
         ], [
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;

@@ -57,7 +57,7 @@ class CouponController extends Controller
         $coupon = Coupon::create($validated);
 
         return response()->json([
-            'message' => 'Kuponi imeundwa.',
+            'message' => __('Coupon created.'),
             'coupon' => $coupon,
         ], 201);
     }
@@ -99,7 +99,7 @@ class CouponController extends Controller
         $coupon->update($validated);
 
         return response()->json([
-            'message' => 'Kuponi imesasishwa.',
+            'message' => __('Coupon updated.'),
             'coupon' => $coupon->fresh(),
         ]);
     }
@@ -116,7 +116,7 @@ class CouponController extends Controller
 
         $coupon->delete();
 
-        return response()->json(['message' => 'Kuponi imefutwa.']);
+        return response()->json(['message' => __('Coupon deleted.')]);
     }
 
     public function validateCoupon(Request $request)
@@ -132,7 +132,7 @@ class CouponController extends Controller
             ->first();
 
         if (!$coupon) {
-            return response()->json(['message' => 'Kuponi haijapatikana.'], 404);
+            return response()->json(['message' => __('Coupon not found.')], 404);
         }
 
         if (!$coupon->isValid()) {
@@ -141,7 +141,7 @@ class CouponController extends Controller
 
         if ($validated['order_amount'] < $coupon->min_order_amount) {
             return response()->json([
-                'message' => "Kiasi cha chini cha amri ni TZS " . number_format($coupon->min_order_amount),
+                'message' => __('The minimum order amount is TZS :amount', ['amount' => number_format($coupon->min_order_amount)]),
             ], 422);
         }
 

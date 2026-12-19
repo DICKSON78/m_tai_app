@@ -76,7 +76,7 @@ class ImportGoodController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Bidhaa imewekekwa kwa mafanikio.',
+            'message' => __('Import added successfully.'),
             'import_good' => $import->fresh(),
             'transport_cost_calculated' => $request->filled('transport_cost') ? false : ($transportCost > 0),
         ], 201);
@@ -87,7 +87,7 @@ class ImportGoodController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($importGood->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kuona bidhaa hii.');
+            abort(403, __('You do not have permission to view this item.'));
         }
 
         return response()->json(['import_good' => $importGood]);
@@ -98,7 +98,7 @@ class ImportGoodController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($importGood->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kubadilisha bidhaa hii.');
+            abort(403, __('You do not have permission to edit this item.'));
         }
 
         $validated = $request->validate([
@@ -114,7 +114,7 @@ class ImportGoodController extends Controller
         $importGood->update($validated);
 
         return response()->json([
-            'message' => 'Bidhaa imesasishwa.',
+            'message' => __('Item updated.'),
             'import_good' => $importGood->fresh(),
         ]);
     }
@@ -124,12 +124,12 @@ class ImportGoodController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($importGood->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kufuta bidhaa hii.');
+            abort(403, __('You do not have permission to delete this item.'));
         }
 
         $importGood->delete();
 
-        return response()->json(['message' => 'Bidhaa imefutwa.']);
+        return response()->json(['message' => __('Item deleted.')]);
     }
 
     public function updateStatus(Request $request, Business $business, ImportGood $importGood)
@@ -137,7 +137,7 @@ class ImportGoodController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($importGood->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kubadilisha hali ya bidhaa hii.');
+            abort(403, __('You do not have permission to change this item\'s status.'));
         }
 
         $validated = $request->validate([
@@ -154,7 +154,7 @@ class ImportGoodController extends Controller
         }
 
         return response()->json([
-            'message' => 'Hali ya bidhaa imesasishwa.',
+            'message' => __('Item status updated.'),
             'import_good' => $importGood->fresh(),
         ]);
     }
@@ -294,7 +294,7 @@ class ImportGoodController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

@@ -402,11 +402,11 @@ class OrderController extends Controller
             ->unique();
 
         if (! $allowedIds->contains($order->business_id)) {
-            return response()->json(['message' => 'Huna ruhusa ya kuthibitisha upatikanaji wa agizo hili.'], 403);
+            return response()->json(['message' => __('You do not have permission to confirm stock for this order.')], 403);
         }
 
         if (in_array($order->status, ['completed', 'cancelled'])) {
-            return response()->json(['message' => 'Upatikanaji wa agizo hili tayari umefungwa.'], 422);
+            return response()->json(['message' => __('Stock confirmation for this order is already closed.')], 422);
         }
 
         $orderItems = $order->items()->with('product')->get()->keyBy('id');
@@ -415,7 +415,7 @@ class OrderController extends Controller
         if ($submitted->count() !== count($validated['items'])
             || $submitted->keys()->diff($orderItems->keys())->isNotEmpty()
             || $orderItems->keys()->diff($submitted->keys())->isNotEmpty()) {
-            return response()->json(['message' => 'Thibitisha kila bidhaa iliyoko kwenye agizo hili.'], 422);
+            return response()->json(['message' => __('Confirm every item in this order.')], 422);
         }
 
         $confirmations = [];
@@ -430,7 +430,7 @@ class OrderController extends Controller
             if ($availability === 'out_of_stock') {
                 if ($confirmedQuantity !== null && $confirmedQuantity !== 0) {
                     return response()->json([
-                        'message' => "Bidhaa '{$item->product?->name}' imewekwa kama isiyopatikana lakini ina idadi iliyothibitishwa.",
+                        'message' => __('":name" is marked unavailable but has a confirmed quantity.', ['name' => $item->product?->name]),
                     ], 422);
                 }
                 $confirmedQuantity = 0;
@@ -440,14 +440,14 @@ class OrderController extends Controller
 
             if ($availability === 'available' && $confirmedQuantity !== $requestedQuantity) {
                 return response()->json([
-                    'message' => "Bidhaa '{$item->product?->name}' imethibitishwa kama inayopatikana kwa idadi kamili iliyoombwa.",
+                    'message' => __('":name" is already confirmed as available for the full requested quantity.', ['name' => $item->product?->name]),
                 ], 422);
             }
 
             if ($availability === 'partially_available'
                 && ($confirmedQuantity <= 0 || $confirmedQuantity >= $requestedQuantity)) {
                 return response()->json([
-                    'message' => "Idadi iliyothibitishwa kwa '{$item->product?->name}' lazima iwe kati ya 1 na ".($requestedQuantity - 1).'.',
+                    'message' => __('The confirmed quantity for ":name" must be between 1 and :max.', ['name' => $item->product?->name, 'max' => $requestedQuantity - 1]),
                 ], 422);
             }
 
@@ -528,7 +528,7 @@ class OrderController extends Controller
             DB::rollBack();
             Log::error('Order stock confirmation failed: '.$e->getMessage(), ['trace' => $e->getTraceAsString()]);
 
-            return response()->json(['message' => 'Hitilafu wakati wa kuthibitisha upatikanaji wa agizo.'], 500);
+            return response()->json(['message' => __('Error while confirming stock for the order.')], 500);
         }
     }
 
@@ -917,16 +917,16 @@ class OrderController extends Controller
         $allowedIds = $businessIds->merge($employeeBusinessIds)->unique();
 
         if (! $allowedIds->contains($order->business_id)) {
-            return response()->json(['message' => 'Huna ruhusa ya kuthibitisha agizo hili.'], 403);
+            return response()->json(['message' => __('You do not have permission to confirm this order.')], 403);
         }
 
         if ($order->status === 'completed') {
-            return response()->json(['message' => 'Agizo hili tayari limethibitishwa.'], 422);
+            return response()->json(['message' => __('This order has already been confirmed.')], 422);
         }
 
         if ($request->filled('transaction_code') && $amount !== (float) $order->total) {
             return response()->json([
-                'message' => 'Kiasi hakilingani na jumla ya agizo. Ikilingani ni '.number_format($order->total, 2),
+                'message' => __('The amount does not match the order total. It should be :amount', ['amount' => number_format($order->total, 2)]),
                 'expected' => $order->total,
                 'provided' => $validated['amount'],
             ], 422);
@@ -975,11 +975,11 @@ class OrderController extends Controller
         $allowedIds = $businessIds->merge($employeeBusinessIds)->unique();
 
         if (! $allowedIds->contains($order->business_id)) {
-            return response()->json(['message' => 'Huna ruhusa ya kubadilisha hali ya agizo hili.'], 403);
+            return response()->json(['message' => __('You do not have permission to change this order\'s status.')], 403);
         }
 
         if ($order->status === 'completed' || $order->status === 'cancelled') {
-            return response()->json(['message' => 'Agizo haliwezi kubadilishwa kwa kuwa tayari limekamilika.'], 422);
+            return response()->json(['message' => __('The order cannot be changed because it is already completed.')], 422);
         }
 
         $order->update(['status' => $validated['status']]);

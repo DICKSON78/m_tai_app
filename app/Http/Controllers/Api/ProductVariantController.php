@@ -22,7 +22,7 @@ class ProductVariantController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $variants = ProductVariant::where('product_id', $request->product_id)
@@ -55,7 +55,7 @@ class ProductVariantController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $variant = ProductVariant::create($validated);
@@ -68,7 +68,7 @@ class ProductVariantController extends Controller
         $business = $variant->product->business;
 
         if ($business->user_id !== request()->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $variant->load('product');
@@ -81,7 +81,7 @@ class ProductVariantController extends Controller
         $business = $variant->product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $validated = $request->validate([
@@ -103,11 +103,11 @@ class ProductVariantController extends Controller
         $business = $variant->product->business;
 
         if ($business->user_id !== request()->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $variant->delete();
 
-        return response()->json(['message' => 'Variant imefutwa.']);
+        return response()->json(['message' => __('Variant deleted.')]);
     }
 }

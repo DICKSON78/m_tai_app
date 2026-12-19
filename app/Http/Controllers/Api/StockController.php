@@ -104,7 +104,7 @@ class StockController extends Controller
             $product->increment('quantity', $validated['quantity']);
         } elseif ($validated['type'] === 'out') {
             if ($product->quantity < $validated['quantity']) {
-                return response()->json(['message' => 'Stok haiwezi kuwa chini ya sifuri.'], 422);
+                return response()->json(['message' => __('Stock cannot go below zero.')], 422);
             }
             $product->decrement('quantity', $validated['quantity']);
         } else {
@@ -121,7 +121,7 @@ class StockController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Hifadhi imesajiliwa.',
+            'message' => __('Stock recorded.'),
             'movement' => $movement->load(['product:id,name', 'movedBy:id,name']),
             'new_quantity' => $product->fresh()->quantity,
         ], 201);
@@ -192,7 +192,7 @@ class StockController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

@@ -35,19 +35,19 @@ class SendSubscriptionReminders extends Command
             if ($days === 3) {
                 $type = 'before_due';
                 $title = 'Subscription renewal reminder';
-                $body = "Usajili wa {$sub->business?->business_name} utaisha tarehe {$end->toDateString()}. Tafadhali andaa malipo.";
+                $body = __('The subscription for :name ends on :date. Please prepare payment.', ['name' => $sub->business?->business_name, 'date' => $end->toDateString()]);
             } elseif ($days === 0) {
                 $type = 'due_today';
                 $title = 'Subscription due today';
-                $body = "Usajili wa {$sub->business?->business_name} unaisha leo. Lipia kuendelea kutumia huduma bila kusimama.";
+                $body = __('The subscription for :name ends today. Pay to keep using the service without interruption.', ['name' => $sub->business?->business_name]);
             } elseif ($days === -2) {
                 $type = 'grace_day_2';
                 $title = 'Subscription overdue (grace period)';
-                $body = "Usajili wa {$sub->business?->business_name} umeisha. Upo kwenye kipindi cha siku 7 cha grace. Lipia kabla hakijaisha.";
+                $body = __('The subscription for :name has ended. You are in the 7-day grace period. Pay before it ends.', ['name' => $sub->business?->business_name]);
             } elseif ($days === -6) {
                 $type = 'grace_day_6';
                 $title = 'Subscription grace ending soon';
-                $body = "Kesho ni siku ya mwisho ya grace kwa {$sub->business?->business_name}. Baada ya hapo akaunti itaingia read-only mpaka ulipie.";
+                $body = __('Tomorrow is the last grace day for :name. After that the account becomes read-only until payment.', ['name' => $sub->business?->business_name]);
             }
 
             if (!$type) continue;

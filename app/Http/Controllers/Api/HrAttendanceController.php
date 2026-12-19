@@ -114,7 +114,7 @@ class HrAttendanceController extends Controller
     {
         $employee = $this->resolveEmployee($request);
         if (! $employee) {
-            return response()->json(['message' => 'Profaili ya mfanyakazi haijapatikana.'], 404);
+            return response()->json(['message' => __('Employee profile not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -129,7 +129,7 @@ class HrAttendanceController extends Controller
 
         if ($validated['action'] === 'clock_in') {
             if ($record->exists && $record->clock_in) {
-                return response()->json(['message' => 'Umeshaingia leo.'], 422);
+                return response()->json(['message' => __('You have already checked in today.')], 422);
             }
             $record->clock_in = now()->format('H:i:s');
             $record->status = now()->hour >= 9 ? 'late' : 'present';

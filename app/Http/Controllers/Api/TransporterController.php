@@ -16,7 +16,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $pendingDeliveries = $transporter->deliveries()
@@ -80,7 +80,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $query = $transporter->deliveries()
@@ -111,11 +111,11 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         if ($delivery->transporter_id !== $transporter->id) {
-            return response()->json(['message' => 'Usafirishaji huu hauhusiani na wewe.'], 403);
+            return response()->json(['message' => __('This delivery is not assigned to you.')], 403);
         }
 
         $validated = $request->validate([
@@ -125,7 +125,7 @@ class TransporterController extends Controller
         $newStatus = $validated['status'];
 
         if (in_array($delivery->status, ['delivered', 'cancelled'])) {
-            return response()->json(['message' => 'Hali ya usafirishaji haiwezi kubadilishwa zaidi.'], 422);
+            return response()->json(['message' => __('The delivery status can no longer be changed.')], 422);
         }
 
         $validTransitions = [
@@ -137,14 +137,14 @@ class TransporterController extends Controller
         $allowed = $validTransitions[$delivery->status] ?? [];
         if (!in_array($newStatus, $allowed)) {
             return response()->json([
-                'message' => "Hali ya usafirishaji haiwezi kubadilishwa kutoka '{$delivery->status}' hadi '{$newStatus}'.",
+                'message' => __('The delivery status cannot change from ":from" to ":to".', ['from' => $delivery->status, 'to' => $newStatus]),
             ], 422);
         }
 
         // Transport spec §7 / D-10: completion goes through the receiver's code only.
         if ($newStatus === 'delivered') {
             return response()->json([
-                'message' => 'Ingiza Delivery Completion Code kutoka kwa mpokeaji baada ya kukagua mzigo.',
+                'message' => __('Enter the Delivery Completion Code from the receiver after they inspect the goods.'),
                 'requires_completion_code' => true,
             ], 422);
         }
@@ -157,8 +157,8 @@ class TransporterController extends Controller
         if ($newStatus === 'in_transit' && $delivery->customer && $delivery->customer->user) {
             PushNotificationController::sendNotification(
                 $delivery->customer->user,
-                'Mzigo uko njiani',
-                "Mzigo wako umechukuliwa na uko njiani kwenda {$delivery->destination}.",
+                __('Your goods are on the way'),
+                __('Your goods have been picked up and are on the way to :place.', ['place' => $delivery->destination]),
                 [
                     'type' => 'delivery_update',
                     'status' => $newStatus,
@@ -172,7 +172,7 @@ class TransporterController extends Controller
             PushNotificationController::sendNotification(
                 $delivery->customer->user,
                 'Mzigo umefika',
-                "Usafirishaji umekamilika na umefika {$delivery->destination}.",
+                __('The delivery is complete and arrived at :place.', ['place' => $delivery->destination]),
                 [
                     'type' => 'delivery_update',
                     'status' => $newStatus,
@@ -183,10 +183,10 @@ class TransporterController extends Controller
         }
 
         $message = match ($newStatus) {
-            'accepted' => 'Umekubali usafirishaji.',
-            'in_transit' => 'Usafirishaji uko njiani.',
-            'delivered' => 'Usafirishaji umekamilika.',
-            default => 'Hali imesasishwa.',
+            'accepted' => __('You accepted the delivery.'),
+            'in_transit' => __('Delivery is in transit.'),
+            'delivered' => __('Delivery completed.'),
+            default => __('Status updated.'),
         };
 
         return response()->json([
@@ -204,7 +204,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $transporter->load('user:id,name,email,phone');
@@ -237,7 +237,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -257,7 +257,7 @@ class TransporterController extends Controller
         app(DeliveryDispatchService::class)->offerPendingFor($transporter->fresh());
 
         return response()->json([
-            'message' => 'Eneo limesasishwa.',
+            'message' => __('Location updated.'),
             'latitude' => (float) $transporter->latitude,
             'longitude' => (float) $transporter->longitude,
             'is_online' => (bool) $transporter->is_online,
@@ -270,7 +270,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -288,7 +288,7 @@ class TransporterController extends Controller
 
         return response()->json([
             'message' => $online
-                ? 'Uko mtandaoni. Utapokea ofa za mzigo.'
+                ? __('You are online. You will receive load offers.')
                 : 'Umekaa mbali na mtandao. Hutapokea ofa mpya.',
             'is_online' => (bool) $transporter->is_online,
             'is_available' => (bool) $transporter->is_online,
@@ -300,7 +300,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $deliveries = $transporter->deliveries();
@@ -318,7 +318,7 @@ class TransporterController extends Controller
         $transporter = $request->user()->transporter;
 
         if (!$transporter) {
-            return response()->json(['message' => 'Msafirishaji hajapatikana.'], 404);
+            return response()->json(['message' => __('Transporter not found.')], 404);
         }
 
         $validated = $request->validate([

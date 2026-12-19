@@ -80,7 +80,7 @@ class CartController extends Controller
 
         $request->session()->put('cart', $cart);
 
-        return response()->json(['message' => 'Imeongezwa kwenye kikapu.', 'cart_count' => count($cart)]);
+        return response()->json(['message' => __('Added to cart.'), 'cart_count' => count($cart)]);
     }
 
     public function update(Request $request, $key)

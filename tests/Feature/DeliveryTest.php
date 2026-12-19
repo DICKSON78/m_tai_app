@@ -48,7 +48,7 @@ class DeliveryTest extends TestCase
             ]);
 
         $response->assertStatus(201)
-            ->assertJsonPath('message', 'Ofa ya usafirishaji imetolewa.');
+            ->assertJsonPath('message', 'Delivery offer created.');
 
         $this->assertDatabaseHas('deliveries', [
             'business_id' => $this->business->id,

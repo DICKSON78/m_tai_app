@@ -44,7 +44,7 @@ class SavedOrderController extends Controller
             return $saved;
         });
 
-        return response()->json(['message' => 'Orodha imehifadhiwa.', 'data' => $this->present($saved->fresh())], 201);
+        return response()->json(['message' => __('List saved.'), 'data' => $this->present($saved->fresh())], 201);
     }
 
     public function show(Request $request, SavedOrder $savedOrder)
@@ -80,7 +80,7 @@ class SavedOrderController extends Controller
         $this->authorizeOwner($request, $savedOrder);
         $savedOrder->delete();
 
-        return response()->json(['message' => 'Orodha imefutwa.']);
+        return response()->json(['message' => __('List deleted.')]);
     }
 
     private function validateList(Request $request, bool $partial = false): array

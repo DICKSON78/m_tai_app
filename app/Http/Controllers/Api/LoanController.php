@@ -60,7 +60,7 @@ class LoanController extends Controller
 
         if ($customer->business_id !== $business->id) {
             return response()->json([
-                'message' => 'Mteja huyu si wa biashara hii.',
+                'message' => __('This customer does not belong to this business.'),
             ], 422);
         }
 
@@ -94,7 +94,7 @@ class LoanController extends Controller
         $loan->load('customer:id,full_name,phone');
 
         return response()->json([
-            'message' => 'Hisa limeundwa kwa mafanikio.',
+            'message' => __('Loan created successfully.'),
             'loan' => $loan,
         ], 201);
     }
@@ -128,7 +128,7 @@ class LoanController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($loan->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kuona hisa hili.');
+            abort(403, __('You do not have permission to view this loan.'));
         }
 
         $totalPaid = $loan->totalPaid();
@@ -158,13 +158,13 @@ class LoanController extends Controller
         }
 
         if ($loan->approved_at) {
-            return response()->json(['message' => 'Hisa hili tayari limeidhinishwa.'], 422);
+            return response()->json(['message' => __('This loan has already been approved.')], 422);
         }
 
         $loan->update(['approved_at' => now(), 'status' => 'active']);
 
         return response()->json([
-            'message' => 'Hisa limeidhinishwa.',
+            'message' => __('Loan approved.'),
             'loan' => $loan->fresh()->load('customer:id,full_name,phone'),
         ]);
     }
@@ -211,7 +211,7 @@ class LoanController extends Controller
         $loan->update($validated);
 
         return response()->json([
-            'message' => 'Hisa limenasishwa.',
+            'message' => __('Loan updated.'),
             'loan' => $loan->fresh()->load('customer:id,full_name,phone'),
         ]);
     }
@@ -226,7 +226,7 @@ class LoanController extends Controller
 
         if ($loan->status === 'paid') {
             return response()->json([
-                'message' => 'Hisa hili tayari limezidi kulipia.',
+                'message' => __('This loan is already fully paid.'),
             ], 422);
         }
 
@@ -244,7 +244,7 @@ class LoanController extends Controller
 
         if ($validated['amount'] > $remaining) {
             return response()->json([
-                'message' => 'Kiasi kilichowekwa ni kikubwa kuliko deni lililobaki. Deni lililobaki ni ' . number_format($remaining, 2),
+                'message' => __('The amount is larger than the remaining balance. Remaining balance: :amount', ['amount' => number_format($remaining, 2)]),
                 'remaining' => $remaining,
             ], 422);
         }
@@ -289,7 +289,7 @@ class LoanController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
-                'message' => 'Hitilafu wakati wa kurekodi malipo. Tafadhali jaribu tena.',
+                'message' => __('Error while recording the payment. Please try again.'),
             ], 500);
         }
     }
@@ -376,7 +376,7 @@ class LoanController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

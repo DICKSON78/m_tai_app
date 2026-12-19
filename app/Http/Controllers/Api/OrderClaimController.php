@@ -23,7 +23,7 @@ class OrderClaimController extends Controller
         $this->authorizeStaff($request, $order);
 
         if (in_array($order->status, ['completed', 'cancelled'], true)) {
-            return response()->json(['message' => 'Agizo hili limeshafungwa.'], 422);
+            return response()->json(['message' => __('This order is already closed.')], 422);
         }
 
         $claimed = Order::whereKey($order->id)
@@ -33,7 +33,7 @@ class OrderClaimController extends Controller
         $order->refresh();
         if (! $claimed && (int) $order->claimed_by !== (int) $user->id) {
             return response()->json([
-                'message' => 'Agizo hili tayari limechukuliwa na '.($order->claimer?->name ?? 'mfanyakazi mwingine').'.',
+                'message' => __('This order is already claimed by :name.', ['name' => $order->claimer?->name ?? __('another employee')]),
                 'claimed_by' => $order->claimer?->only(['id', 'name']),
                 'claimed_at' => $order->claimed_at,
             ], 409);
@@ -43,7 +43,7 @@ class OrderClaimController extends Controller
             $this->audit($request, $order, 'order_claimed', [], ['claimed_by' => $user->id, 'packaging_stage' => 'preparing']);
         }
 
-        return response()->json(['message' => 'Umechukua agizo hili.', 'order' => $this->payload($order)]);
+        return response()->json(['message' => __('You claimed this order.'), 'order' => $this->payload($order)]);
     }
 
     public function release(Request $request, Order $order)
@@ -54,7 +54,7 @@ class OrderClaimController extends Controller
         $isClaimer = (int) $order->claimed_by === (int) $user->id;
         $isOwner = $user->businesses()->whereKey($order->business_id)->exists();
         if (! $order->claimed_by) {
-            return response()->json(['message' => 'Agizo hili halijachukuliwa.'], 422);
+            return response()->json(['message' => __('This order has not been claimed.')], 422);
         }
         if (! $isClaimer && ! $isOwner) {
             return response()->json(['message' => 'Aliyechukua agizo au mmiliki tu anaweza kuliachia.'], 403);
@@ -75,13 +75,13 @@ class OrderClaimController extends Controller
         $validated = $request->validate(['stage' => 'required|in:'.implode(',', self::STAGES)]);
 
         if ((int) $order->claimed_by !== (int) $user->id) {
-            return response()->json(['message' => 'Chukua agizo kwanza kabla ya kubadilisha hatua ya ufungashaji.'], 409);
+            return response()->json(['message' => __('Claim the order before changing its packing stage.')], 409);
         }
 
         $current = array_search($order->packaging_stage, self::STAGES, true);
         $next = array_search($validated['stage'], self::STAGES, true);
         if ($current !== false && $next < $current) {
-            return response()->json(['message' => 'Hatua ya ufungashaji haiwezi kurudi nyuma.'], 422);
+            return response()->json(['message' => __('The packing stage cannot move backwards.')], 422);
         }
 
         $old = ['packaging_stage' => $order->packaging_stage];
@@ -91,7 +91,7 @@ class OrderClaimController extends Controller
         ]);
         $this->audit($request, $order, 'order_stage', $old, ['packaging_stage' => $validated['stage']]);
 
-        return response()->json(['message' => 'Hatua imesasishwa.', 'order' => $this->payload($order->fresh())]);
+        return response()->json(['message' => __('Stage updated.'), 'order' => $this->payload($order->fresh())]);
     }
 
     private function authorizeStaff(Request $request, Order $order): void

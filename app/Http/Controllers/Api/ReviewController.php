@@ -40,7 +40,7 @@ class ReviewController extends Controller
             ->first();
 
         if ($existing) {
-            return response()->json(['message' => 'Tayari umetoa maoni kwa bidhaa hii.'], 422);
+            return response()->json(['message' => __('You have already reviewed this product.')], 422);
         }
 
         $review = Review::create([
@@ -61,7 +61,7 @@ class ReviewController extends Controller
     public function update(Request $request, Review $review)
     {
         if ($review->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kusasisha maoni haya.');
+            abort(403, __('You do not have permission to update this review.'));
         }
 
         $validated = $request->validate([
@@ -80,7 +80,7 @@ class ReviewController extends Controller
     public function destroy(Request $request, Review $review)
     {
         if ($review->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufuta maoni haya.');
+            abort(403, __('You do not have permission to delete this review.'));
         }
 
         $review->delete();

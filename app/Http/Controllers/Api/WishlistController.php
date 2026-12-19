@@ -30,7 +30,7 @@ class WishlistController extends Controller
             ->first();
 
         if ($existing) {
-            return response()->json(['message' => 'Bidhaa tayari kwenye orodha ya mfuataji.'], 422);
+            return response()->json(['message' => __('Product is already in your wishlist.')], 422);
         }
 
         Wishlist::create([
@@ -38,7 +38,7 @@ class WishlistController extends Controller
             'product_id' => $validated['product_id'],
         ]);
 
-        return response()->json(['message' => 'Bidhaa imeongezwa kwenye mfuataji.'], 201);
+        return response()->json(['message' => __('Product added to your wishlist.')], 201);
     }
 
     public function remove(Request $request, Wishlist $wishlist)

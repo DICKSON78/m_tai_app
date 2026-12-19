@@ -35,7 +35,7 @@ class WishlistTest extends TestCase
         $this->actingAs($this->customer)
             ->postJson('/api/wishlist', ['product_id' => $this->product->id])
             ->assertStatus(201)
-            ->assertJsonPath('message', 'Bidhaa imeongezwa kwenye mfuataji.');
+            ->assertJsonPath('message', 'Product added to your wishlist.');
 
         $this->assertDatabaseHas('wishlists', [
             'user_id' => $this->customer->id,

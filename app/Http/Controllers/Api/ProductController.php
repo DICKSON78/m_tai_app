@@ -23,7 +23,7 @@ class ProductController extends Controller
         ]);
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $products = $business->products()
@@ -50,7 +50,7 @@ class ProductController extends Controller
     public function productStats(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $base = $business->products();
@@ -93,7 +93,7 @@ class ProductController extends Controller
         $business = $request->input('business_id') ? Business::findOrFail($request->input('business_id')) : $business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $validated['business_id'] = $business->id;
@@ -117,7 +117,7 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $product->load('category');
@@ -131,7 +131,7 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $validated = $request->validate([
@@ -177,16 +177,16 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         if ($product->orderItems()->count() > 0) {
-            return response()->json(['message' => 'Haiwezi kufuta bidhaa iliyounganishwa na maagizo.'], 422);
+            return response()->json(['message' => __('A product linked to orders cannot be deleted.')], 422);
         }
 
         $product->delete();
 
-        return response()->json(['message' => 'Bidhaa imefutwa.']);
+        return response()->json(['message' => __('Item deleted.')]);
     }
 
     public function publish(Request $request, Product $product)
@@ -194,7 +194,7 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $product->update([
@@ -203,7 +203,7 @@ class ProductController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Bidhaa imechapishwa.',
+            'message' => __('Product published.'),
             'product' => $product,
         ]);
     }
@@ -213,7 +213,7 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $wasPublished = (bool) $product->is_published;
@@ -224,7 +224,7 @@ class ProductController extends Controller
         ]);
 
         return response()->json([
-            'message' => $product->is_published ? 'Bidhaa imechapishwa.' : 'Bidhaa imewekwa kama rasimu.',
+            'message' => $product->is_published ? __('Product published.') : __('Product saved as draft.'),
             'product' => $product->fresh(),
         ]);
     }
@@ -234,7 +234,7 @@ class ProductController extends Controller
         $business = $product->business;
 
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa');
+            abort(403, __('You do not have permission'));
         }
 
         $data = $request->validate([
@@ -246,7 +246,7 @@ class ProductController extends Controller
             $product->increment('quantity', $data['quantity']);
         } else {
             if ($product->quantity < $data['quantity']) {
-                return response()->json(['message' => 'Hakuna bidhaa za kutosha kwenye stock.'], 400);
+                return response()->json(['message' => __('Not enough stock.')], 400);
             }
             $product->decrement('quantity', $data['quantity']);
         }
@@ -254,7 +254,7 @@ class ProductController extends Controller
         $product->refresh();
 
         return response()->json([
-            'message' => 'Staki imesasishwa.',
+            'message' => __('Stock updated.'),
             'quantity' => $product->quantity,
         ]);
     }

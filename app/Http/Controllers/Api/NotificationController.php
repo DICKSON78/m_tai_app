@@ -61,7 +61,7 @@ class NotificationController extends Controller
         $request->validate([
             'is_read' => 'nullable|boolean',
         ], [
-            'is_read.boolean' => 'Thamani ya usomaji si sahihi.',
+            'is_read.boolean' => __('Invalid read value.'),
         ]);
 
         $notification->update(['is_read' => true, 'read_at' => now()]);

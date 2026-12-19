@@ -75,7 +75,7 @@ class CustomerController extends Controller
 
         if ($existingCustomer) {
             return response()->json([
-                'message' => 'Mteja kwa nambari hii ya simu tayariupo kwenye biashara hii.',
+                'message' => __('A customer with this phone number already exists in this business.'),
             ], 422);
         }
 
@@ -92,7 +92,7 @@ class CustomerController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Mteja ameongezwa kwa mafanikio.',
+            'message' => __('Customer added successfully.'),
             'customer' => $customer,
         ], 201);
     }
@@ -102,7 +102,7 @@ class CustomerController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($customer->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kuona mteja huyu.');
+            abort(403, __('You do not have permission to view this customer.'));
         }
 
         $totalSpent = (float) $customer->orders()->sum('total');
@@ -165,7 +165,7 @@ class CustomerController extends Controller
         }
 
         return response()->json([
-            'message' => 'Mteja amesasishwa.',
+            'message' => __('Customer updated.'),
             'customer' => $customer->fresh(),
         ]);
     }
@@ -175,7 +175,7 @@ class CustomerController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($customer->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kufuta mteja huyu.');
+            abort(403, __('You do not have permission to delete this customer.'));
         }
 
         $hasOrders = $customer->orders()->count() > 0;
@@ -183,14 +183,14 @@ class CustomerController extends Controller
 
         if ($hasOrders || $hasLoans) {
             return response()->json([
-                'message' => 'Haiwezi kufuta mteja aliye na maagizo au mikopo inayotumika.',
+                'message' => __('A customer with active orders or credit cannot be deleted.'),
             ], 422);
         }
 
         $customer->delete();
 
         return response()->json([
-            'message' => 'Mteja amefutwa.',
+            'message' => __('Customer deleted.'),
         ]);
     }
 
@@ -247,7 +247,7 @@ class CustomerController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

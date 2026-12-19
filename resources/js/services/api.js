@@ -14,6 +14,8 @@ api.interceptors.request.use((config) => {
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
+    const lng = (localStorage.getItem('i18nextLng') || 'en').slice(0, 2);
+    config.headers['X-Locale'] = lng === 'sw' ? 'sw' : 'en';
     return config;
 });
 

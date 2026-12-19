@@ -19,7 +19,7 @@ class WarehouseController extends Controller
         $id = $r->user()->current_business_id ?? $r->user()->businesses()->first()?->id;
         if (! $id) {
             // e.g. an admin without a shop: answer clearly instead of a TypeError (500).
-            abort(422, 'Chagua biashara kwanza ili kutumia moduli hii.');
+            abort(422, __('Select a business first to use this module.'));
         }
 
         return (int) $id;
@@ -210,7 +210,7 @@ class WarehouseController extends Controller
             if (($transfer->from_warehouse_id || $fromBin)
                 && (!$fromBin || $fromBin->quantity < $qty)
                 && $product->quantity < $qty) {
-                abort(422, 'Stock haitoshi kwa transfer hii');
+                abort(422, __('Not enough stock for this transfer'));
             }
             if ($fromBin && $fromBin->quantity < $qty) {
                 abort(422, "Stock haitoshi katika bin {$fromBin->code}");

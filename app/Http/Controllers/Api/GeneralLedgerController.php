@@ -19,10 +19,10 @@ class GeneralLedgerController extends Controller
             'per_page' => 'nullable|integer|min:1|max:100',
         ], [
             'account_id.exists' => 'Akaunti hiyo haipatikani.',
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
-            'per_page.max' => 'Idadi ya kurasa kwa ukurasa haizidi 100.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
+            'per_page.max' => __('Per-page cannot exceed 100.'),
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -49,9 +49,9 @@ class GeneralLedgerController extends Controller
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
         ], [
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;

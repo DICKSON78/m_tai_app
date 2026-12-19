@@ -21,10 +21,10 @@ class AuditLogController extends Controller
             'page' => 'nullable|integer|min:1',
         ], [
             'user_id.exists' => 'Mtumiaji huyu haipatikani.',
-            'date_from.date' => 'Tarehe ya kuanza si sahihi.',
-            'date_to.date' => 'Tarehe ya mwisho si sahihi.',
-            'date_to.after_or_equal' => 'Tarehe ya mwisho lazima iwe sawa au baada ya tarehe ya kuanza.',
-            'per_page.max' => 'Idadi ya kurasa kwa ukurasa haizidi 100.',
+            'date_from.date' => __('The start date is invalid.'),
+            'date_to.date' => __('The end date is invalid.'),
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
+            'per_page.max' => __('Per-page cannot exceed 100.'),
         ]);
 
         $query = AuditLog::with('user:id,name,email');
@@ -74,6 +74,6 @@ class AuditLogController extends Controller
     public function destroy(AuditLog $auditLog)
     {
         $auditLog->delete();
-        return response()->json(['message' => 'Log ya kitendo imeondolewa.']);
+        return response()->json(['message' => __('Audit log entry removed.')]);
     }
 }

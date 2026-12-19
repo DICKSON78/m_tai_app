@@ -16,8 +16,15 @@ class LanguageController extends Controller
         ]);
 
         $locale = $request->input('locale');
-        Session::put('locale', $locale);
+        if ($request->hasSession()) {
+            Session::put('locale', $locale);
+        }
         App::setLocale($locale);
+
+        $user = $request->user() ?? $request->user('sanctum');
+        if ($user) {
+            $user->forceFill(['locale' => $locale])->save();
+        }
 
         return response()->json([
             'success' => true,

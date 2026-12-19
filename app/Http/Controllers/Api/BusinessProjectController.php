@@ -183,7 +183,7 @@ class BusinessProjectController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($project->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa kufuta mradi huu.');
+            abort(403, __('You do not have permission to delete this project.'));
         }
 
         $project->delete();
@@ -194,7 +194,7 @@ class BusinessProjectController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

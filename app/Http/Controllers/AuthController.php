@@ -36,14 +36,14 @@ class AuthController extends Controller
 
         if ($user && Hash::check($credentials['password'], $user->password)) {
             if (!$user->is_active) {
-                return back()->withErrors(['login' => 'Akaunti yako imesimamishwa.']);
+                return back()->withErrors(['login' => __('Your account has been suspended.')]);
             }
             Auth::login($user);
             $request->session()->regenerate();
             return $this->redirectBasedOnRole($user);
         }
 
-        return back()->withErrors(['login' => 'Kiwango au nenosiri si sahihi.'])->onlyInput('login');
+        return back()->withErrors(['login' => __('The login or password is incorrect.')])->onlyInput('login');
     }
 
     // Show registration form (determines customer vs seller by route name)

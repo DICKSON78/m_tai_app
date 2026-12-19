@@ -19,7 +19,7 @@ class EmployeePermissionMiddleware
 
         if (!$employee) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Hakuna kazi iliyopangiwa mfanyakazi huyu.'], 403)
+                ? response()->json(['message' => __('No role has been assigned to this employee.')], 403)
                 : abort(403);
         }
 
@@ -32,7 +32,7 @@ class EmployeePermissionMiddleware
 
         if (!$hasPermission) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Huna ruhusa ya kufanya operesheni hii.'], 403)
+                ? response()->json(['message' => __('You do not have permission to perform this action.')], 403)
                 : abort(403);
         }
 

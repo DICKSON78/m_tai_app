@@ -119,7 +119,7 @@ class IncidentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Ripoti ya tukio imepokelewa. Hakuna hatua ya kiotomatiki iliyochukuliwa.',
+            'message' => __('Incident report received. No automatic action has been taken.'),
             'incident' => $this->present($incident->fresh(), $user),
         ], 201);
     }
@@ -132,7 +132,7 @@ class IncidentController extends Controller
     {
         $user = $request->user();
         if (! $this->isDeliveryParty($user, $delivery)) {
-            abort(403, 'Huna ruhusa ya kuona usafirishaji huu.');
+            abort(403, __('You do not have permission to view this delivery.'));
         }
 
         $incidents = $delivery->incidents()->latest()->get()->map(fn ($i) => $this->present($i, $user));
@@ -174,7 +174,7 @@ class IncidentController extends Controller
             abort(403, 'Aliyeripoti tu anaweza kuongeza taarifa.');
         }
         if ($incident->status === 'resolved') {
-            return response()->json(['message' => 'Tukio hili limeshafungwa.'], 422);
+            return response()->json(['message' => __('This incident is already closed.')], 422);
         }
 
         $validated = $request->validate([
@@ -262,10 +262,10 @@ class IncidentController extends Controller
             abort(403, 'Msafirishaji wa leg hii tu anaweza kuwasilisha ripoti ya makabidhiano.');
         }
         if (! $delivery->incident_id || ! $delivery->parent_delivery_id) {
-            return response()->json(['message' => 'Ripoti ya makabidhiano ni kwa leg iliyotokana na cargo shifting tu.'], 422);
+            return response()->json(['message' => __('A handover report is only for a leg created by cargo shifting.')], 422);
         }
         if (! in_array($delivery->status, ['accepted', 'in_transit'], true)) {
-            return response()->json(['message' => 'Kubali kazi kwanza kabla ya kuwasilisha ripoti ya makabidhiano.'], 422);
+            return response()->json(['message' => __('Accept the job before submitting a handover report.')], 422);
         }
 
         $validated = $request->validate([
@@ -303,7 +303,7 @@ class IncidentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Ripoti ya makabidhiano imepokelewa. Ada inasubiri tathmini ya M TAI.',
+            'message' => __('Handover report received. The fee is awaiting M TAI review.'),
         ], 201);
     }
 
@@ -315,7 +315,7 @@ class IncidentController extends Controller
             abort(403);
         }
         if ($delivery->loading_cost_verified_at) {
-            return response()->json(['message' => 'Gharama ya upakiaji tayari imethibitishwa na mteja.'], 422);
+            return response()->json(['message' => __('The loading cost has already been confirmed by the customer.')], 422);
         }
 
         $validated = $request->validate(['amount' => 'required|numeric|min:0|max:100000000', 'note' => 'nullable|string|max:500']);
@@ -337,7 +337,7 @@ class IncidentController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Gharama ya upakiaji imewasilishwa. Inasubiri uthibitisho wa mteja.', 'delivery' => $delivery->fresh()]);
+        return response()->json(['message' => __('Loading cost submitted. Awaiting customer confirmation.'), 'delivery' => $delivery->fresh()]);
     }
 
     public function verifyLoadingCost(Request $request, Delivery $delivery)
@@ -354,13 +354,13 @@ class IncidentController extends Controller
     {
         $user = $request->user();
         if (! $delivery->isReceiver($user)) {
-            abort(403, 'Mteja/mpokeaji tu anaweza kuthibitisha gharama ya upakiaji.');
+            abort(403, __('Only the customer/receiver can confirm the loading cost.'));
         }
         if ($delivery->loading_cost === null) {
-            return response()->json(['message' => 'Hakuna gharama ya upakiaji iliyowasilishwa.'], 422);
+            return response()->json(['message' => __('No loading cost has been submitted.')], 422);
         }
         if ($delivery->loading_cost_verified_at) {
-            return response()->json(['message' => 'Gharama hii tayari imethibitishwa.'], 422);
+            return response()->json(['message' => __('This cost has already been confirmed.')], 422);
         }
 
         $validated = $request->validate([
@@ -383,7 +383,7 @@ class IncidentController extends Controller
         });
 
         return response()->json([
-            'message' => $verify ? 'Gharama ya upakiaji imethibitishwa.' : 'Pingamizi la gharama ya upakiaji limerekodiwa.',
+            'message' => $verify ? __('Loading cost confirmed.') : __('Your dispute of the loading cost has been recorded.'),
             'delivery' => $delivery->fresh(),
         ]);
     }
@@ -397,7 +397,7 @@ class IncidentController extends Controller
         $isReceiverOrAdmin = $delivery->isReceiver($user);
         $ownLeg = $legs->first(fn (Delivery $leg) => $leg->isAssignedTransporter($user));
         if (! $isReceiverOrAdmin && ! $ownLeg) {
-            abort(403, 'Huna ruhusa ya kuona historia hii.');
+            abort(403, __('You do not have permission to view this history.'));
         }
 
         // Spec §10: a transporter sees only what they need for their own leg.
@@ -485,7 +485,7 @@ class IncidentController extends Controller
             return response()->json(['message' => 'Tukio lililofungwa haliwezi kubadilishwa.'], 422);
         }
         if ($from === 'in_progress' && ! in_array($to, ['resolved', 'under_review'], true)) {
-            return response()->json(['message' => 'Leg mpya tayari imeanzishwa; tukio linaweza kufungwa au kupitiwa upya tu.'], 422);
+            return response()->json(['message' => __('A new leg has already been created; the incident can only be closed or reviewed.')], 422);
         }
 
         $user = $request->user();
@@ -502,7 +502,7 @@ class IncidentController extends Controller
             $this->notify($incident->reporter, 'Incident '.$incident->reference_no.' updated', 'Status: '.str_replace('_', ' ', $to));
         }
 
-        return response()->json(['message' => 'Tathmini imehifadhiwa.', 'data' => $this->present($incident->fresh(), $user, true)]);
+        return response()->json(['message' => __('Assessment saved.'), 'data' => $this->present($incident->fresh(), $user, true)]);
     }
 
     /** Create the linked next leg after shifting was approved. */
@@ -517,7 +517,7 @@ class IncidentController extends Controller
         $leg = $shifting->createNextLeg($incident, $request->user(), $validated);
 
         return response()->json([
-            'message' => 'Leg mpya ya usafirishaji imeundwa na imeunganishwa na oda na tukio.',
+            'message' => __('A new delivery leg has been created and linked to the order and incident.'),
             'leg' => $leg,
         ], 201);
     }
@@ -533,13 +533,13 @@ class IncidentController extends Controller
         ]);
 
         if ($validated['decision'] === 'approved' && $incident->status === 'disputed') {
-            return response()->json(['message' => 'Tukio lina pingamizi. Lipitie (under review) kabla ya kuidhinisha ada.'], 422);
+            return response()->json(['message' => __('The incident is disputed. Review it (under review) before approving the fee.')], 422);
         }
 
         $legId = $validated['delivery_id'] ?? $incident->shiftedLegs()->latest('id')->value('id') ?? $incident->delivery_id;
         $allowedLegIds = $incident->shiftedLegs()->pluck('id')->push($incident->delivery_id);
         if (! $allowedLegIds->contains($legId)) {
-            return response()->json(['message' => 'Leg hiyo haihusiani na tukio hili.'], 422);
+            return response()->json(['message' => __('That leg is not linked to this incident.')], 422);
         }
 
         $event = DB::transaction(function () use ($incident, $validated, $legId, $request) {
@@ -577,13 +577,13 @@ class IncidentController extends Controller
         ]);
 
         if ($incident->status === 'disputed') {
-            return response()->json(['message' => 'Tukio lina pingamizi. Lipitie kabla ya kuamua uwajibikaji.'], 422);
+            return response()->json(['message' => __('The incident is disputed. Review it before deciding responsibility.')], 422);
         }
 
         $deduction = (float) ($validated['deduction_amount'] ?? 0);
         if ($deduction > 0) {
             if ($validated['responsible_party'] !== 'first_transporter') {
-                return response()->json(['message' => 'Makato yanaweza kurekodiwa tu kwa msafirishaji wa kwanza aliyeonekana kuwajibika.'], 422);
+                return response()->json(['message' => __('A deduction can only be recorded for the original transporter found responsible.')], 422);
             }
             $approved = (float) DeliveryFeeEvent::where('incident_id', $incident->id)->where('type', 'shifting_fee_approved')->sum('amount');
             if ($approved <= 0 || $deduction > $approved) {

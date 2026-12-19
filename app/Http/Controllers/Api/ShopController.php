@@ -34,7 +34,7 @@ class ShopController extends Controller
     public function openShop(Request $request, Business $business)
     {
         if (! $this->isPubliclyAvailable($business)) {
-            return response()->json(['message' => 'Duka hili halijafunguliwa.'], 404);
+            return response()->json(['message' => __('This shop is not open.')], 404);
         }
 
         $business->loadCount('products');
@@ -53,7 +53,7 @@ class ShopController extends Controller
     public function shopProducts(Request $request, Business $business)
     {
         if (! $this->isPubliclyAvailable($business)) {
-            return response()->json(['message' => 'Duka hili halijafunguliwa.'], 404);
+            return response()->json(['message' => __('This shop is not open.')], 404);
         }
 
         $products = $business->products()
@@ -172,13 +172,13 @@ class ShopController extends Controller
     public function productDetail(Request $request, Product $product)
     {
         if (! $product->is_published || $product->is_draft) {
-            return response()->json(['message' => 'Bidhaa hii haipatikani.'], 404);
+            return response()->json(['message' => __('This product is not available.')], 404);
         }
 
         $product->load(['category', 'business', 'images']);
 
         if (! $product->business || ! $this->isPubliclyAvailable($product->business)) {
-            return response()->json(['message' => 'Bidhaa hii haipatikani.'], 404);
+            return response()->json(['message' => __('This product is not available.')], 404);
         }
 
         return new PublicProductResource($product);

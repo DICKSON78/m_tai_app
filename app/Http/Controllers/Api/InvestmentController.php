@@ -87,7 +87,7 @@ class InvestmentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Kiasi kimegawanywa kwa mafanikio.',
+            'message' => __('Amount distributed successfully.'),
             'total_amount' => $amount,
             'investments' => $created,
         ], 201);
@@ -122,7 +122,7 @@ class InvestmentController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($investment->business_id !== $business->id) {
-            abort(403, 'Huna ruhusa ya kufuta uwekezaji huu.');
+            abort(403, __('You do not have permission to delete this investment.'));
         }
 
         $investment->delete();
@@ -133,7 +133,7 @@ class InvestmentController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

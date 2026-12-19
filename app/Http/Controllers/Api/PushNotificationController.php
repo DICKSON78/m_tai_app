@@ -62,7 +62,7 @@ class PushNotificationController extends Controller
         $sent = self::sendNotification(
             $request->user(),
             'Taarifa ya Majaribio',
-            'Hii ni taarifa ya majaribio kutoka M-TAI.',
+            __('This is a test notification from M-TAI.'),
             ['type' => 'test']
         );
 
@@ -70,7 +70,7 @@ class PushNotificationController extends Controller
             return response()->json(['message' => 'Hauna kifaa kilichosajiliwa au taarifa imeshindikana kutumwa.'], 422);
         }
 
-        return response()->json(['message' => 'Taarifa ya majaribio imetumwa.']);
+        return response()->json(['message' => __('Test notification sent.')]);
     }
 
     public static function sendNotification(User $user, string $title, string $body, array $data = [])

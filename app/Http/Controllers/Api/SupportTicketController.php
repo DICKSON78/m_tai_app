@@ -23,7 +23,7 @@ class SupportTicketController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Ujumbe wako umetumwa. Tutajibu ndani ya saa 24.',
+            'message' => __('Your message has been sent. We will reply within 24 hours.'),
             'ticket' => $ticket,
         ], 201);
     }

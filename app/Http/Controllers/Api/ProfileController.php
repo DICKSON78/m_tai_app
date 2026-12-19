@@ -44,7 +44,7 @@ class ProfileController extends Controller
         }
 
         return response()->json([
-            'message' => 'Profaili imesasishwa.',
+            'message' => __('Profile updated.'),
             'user' => $request->user()->fresh(),
         ]);
     }
@@ -57,7 +57,7 @@ class ProfileController extends Controller
         ]);
 
         if (!Hash::check($validated['current_password'], $request->user()->password)) {
-            return response()->json(['message' => 'Nenosiri la zamani si sahihi.'], 422);
+            return response()->json(['message' => __('The current password is incorrect.')], 422);
         }
 
         $request->user()->update([
@@ -77,7 +77,7 @@ class ProfileController extends Controller
         $request->user()->update(['avatar' => $path]);
 
         return response()->json([
-            'message' => 'Picha ya profaili imewekwa.',
+            'message' => __('Profile photo updated.'),
             'avatar' => Storage::url($path),
         ]);
     }
@@ -87,7 +87,7 @@ class ProfileController extends Controller
         $request->user()->delete();
 
         return response()->json([
-            'message' => 'Akaunti imefutwa.',
+            'message' => __('Account deleted.'),
         ]);
     }
 }

@@ -103,12 +103,12 @@ class BusinessController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($business->orders()->count() > 0) {
-            return response()->json(['message' => 'Haiwezi kufuta biashara yenye maagizo.'], 422);
+            return response()->json(['message' => __('A business with orders cannot be deleted.')], 422);
         }
 
         $business->delete();
 
-        return response()->json(['message' => 'Biashara imefutwa.']);
+        return response()->json(['message' => __('Business deleted.')]);
     }
 
     public function switch(Request $request, Business $business)
@@ -116,13 +116,13 @@ class BusinessController extends Controller
         $this->authorizeBusiness($request, $business);
 
         if ($business->status !== 'active') {
-            return response()->json(['message' => 'Biashara hii haijaamilishwa.'], 422);
+            return response()->json(['message' => __('This business is not active.')], 422);
         }
 
         $request->session()->put('active_business_id', $business->id);
 
         return response()->json([
-            'message' => 'Umefanikiwa kubadilisha biashara.',
+            'message' => __('Business switched successfully.'),
             'business' => $business,
         ]);
     }
@@ -205,7 +205,7 @@ class BusinessController extends Controller
     protected function authorizeBusiness(Request $request, Business $business)
     {
         if ($business->user_id !== $request->user()->id) {
-            abort(403, 'Huna ruhusa ya kufanya operesheni hii.');
+            abort(403, __('You do not have permission to perform this action.'));
         }
     }
 }

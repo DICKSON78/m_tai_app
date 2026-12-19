@@ -96,13 +96,13 @@ class SendReminders extends Command
 
         foreach ($upcoming as $cs) {
             $type = 'credit_sale_upcoming';
-            $label = 'muda wake ukifika leo';
+            $label = __('is due today');
             if ($cs->due_date->isAfter(now()->startOfDay()) && $cs->due_date->isBefore(now()->addDays($days + 1)->startOfDay())) {
-                $label = 'likifika siku ' . $cs->due_date->format('d/m/Y');
+                $label = __('is due on :date', ['date' => $cs->due_date->format('d/m/Y')]);
             }
             $idType = $type . '_' . $cs->id;
-            if ($this->notify($owner->id, $idType, 'Mkopo (Kopesha) unakaribia kukomaa',
-                "Mkopo wa {$cs->customer_name} (TZS " . number_format((float) $cs->amount - (float) $cs->amount_paid, 0) . ") {$label}.", ['entity' => 'credit_sale', 'id' => $cs->id])) {
+            if ($this->notify($owner->id, $idType, __('Credit sale due soon'),
+                __('Credit for :name (TZS :amount) :label.', ['name' => $cs->customer_name, 'amount' => number_format((float) $cs->amount - (float) $cs->amount_paid, 0), 'label' => $label]), ['entity' => 'credit_sale', 'id' => $cs->id])) {
                 $count++;
             }
         }
@@ -114,8 +114,8 @@ class SendReminders extends Command
 
         foreach ($overdue as $cs) {
             $type = 'credit_sale_overdue_' . $cs->id;
-            if ($this->notify($owner->id, $type, 'Deni la Kopesha limekwisha muda',
-                "Mkopo wa {$cs->customer_name} (TZS " . number_format((float) $cs->amount - (float) $cs->amount_paid, 0) . ") umechelewa tangu {$cs->due_date->format('d/m/Y')}.", ['entity' => 'credit_sale', 'id' => $cs->id])) {
+            if ($this->notify($owner->id, $type, __('Credit sale overdue'),
+                __('Credit for :name (TZS :amount) has been overdue since :date.', ['name' => $cs->customer_name, 'amount' => number_format((float) $cs->amount - (float) $cs->amount_paid, 0), 'date' => $cs->due_date->format('d/m/Y')]), ['entity' => 'credit_sale', 'id' => $cs->id])) {
                 $count++;
             }
         }
@@ -134,8 +134,8 @@ class SendReminders extends Command
 
         foreach ($upcoming as $loan) {
             $type = 'loan_due_' . $loan->id;
-            if ($this->notify($owner->id, $type, 'Malipo ya Hisa yanakaribia',
-                "Hisa (TZS " . number_format((float) $loan->loan_balance, 0) . ") kwa mteja linastahili kulipwa ifikapo {$loan->due_date->format('d/m/Y')}.",
+            if ($this->notify($owner->id, $type, __('Loan payment due soon'),
+                __('A loan (TZS :amount) is due by :date.', ['amount' => number_format((float) $loan->loan_balance, 0), 'date' => $loan->due_date->format('d/m/Y')]),
                 ['entity' => 'loan', 'id' => $loan->id])) {
                 $count++;
             }
@@ -151,8 +151,8 @@ class SendReminders extends Command
                 $loan->update(['status' => 'overdue']);
             }
             $type = 'loan_overdue_' . $loan->id;
-            if ($this->notify($owner->id, $type, 'Hisa limekwisha muda',
-                "Hisa (TZS " . number_format((float) $loan->loan_balance, 0) . ") limechelewa kulipwa tangu {$loan->due_date->format('d/m/Y')}.",
+            if ($this->notify($owner->id, $type, __('Loan overdue'),
+                __('A loan (TZS :amount) has been overdue since :date.', ['amount' => number_format((float) $loan->loan_balance, 0), 'date' => $loan->due_date->format('d/m/Y')]),
                 ['entity' => 'loan', 'id' => $loan->id])) {
                 $count++;
             }
