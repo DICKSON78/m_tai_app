@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -15,8 +16,10 @@ import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
+import { showMessage } from '../../src/utils/dialog';
 
 interface OwnerProduct {
+  is_discontinued?: boolean;
   id: number;
   name: string;
   description?: string;
@@ -63,6 +66,20 @@ export default function OwnerProductDetailScreen() {
   const productId = Array.isArray(params.id) ? params.id[0] : params.id;
 
   const [product, setProduct] = useState<OwnerProduct | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+
+  const toggleDiscontinued = async (value: boolean) => {
+    if (!product) return;
+    setSavingStatus(true);
+    try {
+      await api.put(`/owner/products/${product.id}`, { is_discontinued: value });
+      setProduct({ ...product, is_discontinued: value });
+    } catch (e: any) {
+      showMessage('Could not update product', e?.response?.data?.message || 'Please try again.', undefined, { tone: 'error' });
+    } finally {
+      setSavingStatus(false);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -160,6 +177,27 @@ export default function OwnerProductDetailScreen() {
               <Text style={styles.infoLabel}>Active</Text>
               <Text style={styles.infoValue}>{product.is_active ? 'Yes' : 'No'}</Text>
             </View>
+
+            {/* Create Order §8: discontinued is separate from temporary zero stock. */}
+            <View style={styles.infoRow}>
+              <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+                <Text style={styles.infoLabel}>Discontinued</Text>
+                <Text style={styles.hint}>
+                  {product.is_discontinued
+                    ? 'Hidden from customers.'
+                    : product.quantity <= 0
+                      ? 'Out of stock: stays listed for 29 days, then hides automatically.'
+                      : 'Listed for customers.'}
+                </Text>
+              </View>
+              <Switch
+                testID="toggle-discontinued"
+                value={!!product.is_discontinued}
+                disabled={savingStatus}
+                onValueChange={toggleDiscontinued}
+                trackColor={{ true: COLORS.primary, false: COLORS.gray[300] }}
+              />
+            </View>
           </Card>
 
           <Card style={styles.card}>
@@ -230,6 +268,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   infoLabel: { fontSize: FONTS.size.md, color: COLORS.textLight },
+  hint: { fontSize: FONTS.size.sm, color: COLORS.gray[500], marginTop: 2 },
   infoValue: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.gray[200], marginVertical: SPACING.xs },
   stockBar: {

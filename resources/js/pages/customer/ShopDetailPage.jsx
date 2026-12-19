@@ -6,6 +6,7 @@ import Pagination from '../../components/Pagination';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import StoreCreateOrderPanel from '../../components/StoreCreateOrderPanel';
 import ClosureNoticeBanner from '../../components/ClosureNoticeBanner';
+import TrustedStockButton from '../../components/TrustedStockButton';
 import { Store, ShoppingBag, ClipboardList } from 'lucide-react';
 
 export default function ShopDetailPage() {
@@ -165,7 +166,8 @@ export default function ShopDetailPage() {
                 <div className="flex items-center gap-2 text-sm text-gray-500">
                     <Link to={`${base}/shops`} className="hover:text-primary transition">Shop</Link>
                     <span>/</span>
-                    <span className="text-gray-900 font-medium">{shop.business_name}</span>
+                    <span className="text-gray-900 font-medium flex-1">{shop.business_name}</span>
+                    <TrustedStockButton businessId={shop.id} />
                 </div>
                 <div className="mt-3 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div className="flex items-center space-x-4">

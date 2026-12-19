@@ -749,6 +749,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/deliveries/{delivery}/status', [DeliveryController::class, 'updateStatus']);
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
     Route::get('/deliveries/{delivery}/tracking', [DeliveryController::class, 'tracking']);
+
+    // Create Order §9: Trusted Customer Stock View (owner issues/revokes; customer reads).
+    Route::middleware(['role:business_owner', 'subscription.readonly'])->prefix('owner')->group(function () {
+        Route::get('/businesses/{business}/trusted-access', [\App\Http\Controllers\Api\TrustedStockController::class, 'index']);
+        Route::post('/businesses/{business}/trusted-access', [\App\Http\Controllers\Api\TrustedStockController::class, 'store']);
+        Route::delete('/businesses/{business}/trusted-access/{access}', [\App\Http\Controllers\Api\TrustedStockController::class, 'revoke']);
+    });
+    Route::post('/shops/{business}/trusted-view', [\App\Http\Controllers\Api\TrustedStockController::class, 'view'])
+        ->middleware('throttle:6,1');
     Route::post('/deliveries/{delivery}/completion-code', [DeliveryController::class, 'issueCompletionCode']);
     Route::post('/deliveries/{delivery}/confirm-completion', [DeliveryController::class, 'confirmCompletion']);
     Route::post('/deliveries/{delivery}/incidents', [IncidentController::class, 'storeForDelivery']);

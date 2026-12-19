@@ -149,7 +149,7 @@ class SavedOrderController extends Controller
 
         foreach ($saved->items as $item) {
             $p = $item->product;
-            $visible = $p && ! $p->trashed() && $p->is_published && ! $p->is_draft && (int) $p->business_id === (int) $saved->business_id;
+            $visible = $p && ! $p->trashed() && $p->isOrderable() && (int) $p->business_id === (int) $saved->business_id;
             $row = [
                 'id' => $item->id,
                 'product_id' => $item->product_id,

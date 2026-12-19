@@ -36,6 +36,7 @@ export default function ProductFormPage() {
         low_stock_threshold: '5',
         reorder_quantity: '10',
         is_track_stock: true,
+        is_discontinued: false,
         location: '',
     });
 
@@ -93,6 +94,7 @@ export default function ProductFormPage() {
                         low_stock_threshold: p.low_stock_threshold || '5',
                         reorder_quantity: p.reorder_quantity || '10',
                         is_track_stock: p.is_track_stock !== false,
+                        is_discontinued: !!p.is_discontinued,
                         location: p.location || '',
                     });
                     if (p.image_url || p.image) {
@@ -150,6 +152,7 @@ export default function ProductFormPage() {
         fd.append('reorder_quantity', form.reorder_quantity);
         fd.append('is_track_stock', form.is_track_stock ? '1' : '0');
         fd.append('location', form.location);
+        if (isEdit) fd.append('is_discontinued', form.is_discontinued ? '1' : '0');
         fd.append('status', status);
         if (form.image) {
             fd.append('image', form.image);
@@ -579,6 +582,21 @@ export default function ProductFormPage() {
                                     <option value="false">No — service / non-stock</option>
                                 </select>
                             </FormField>
+
+                            {isEdit && (
+                                <FormField label="Availability" icon={<Package size={16} />} error={errors.is_discontinued?.[0]}>
+                                    <select
+                                        name="is_discontinued"
+                                        data-testid="product-discontinued"
+                                        value={form.is_discontinued ? 'true' : 'false'}
+                                        onChange={(e) => setForm({ ...form, is_discontinued: e.target.value === 'true' })}
+                                        className={inputClasses}
+                                    >
+                                        <option value="false">Selling — zero stock hides after 30 days</option>
+                                        <option value="true">Discontinued — hidden from customers</option>
+                                    </select>
+                                </FormField>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -92,6 +92,7 @@ const navConfig = {
         ]},
         { label: 'People', items: [
             { to: '/owner/customers', label: 'Customers', icon: 'users' },
+            { to: '/owner/trusted-access', label: 'Trusted stock view', icon: 'shield' },
             { to: '/owner/employees', label: 'Employees', icon: 'user-group' },
         ]},
         { label: 'Business', items: [

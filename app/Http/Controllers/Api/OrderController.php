@@ -104,9 +104,9 @@ class OrderController extends Controller
                 // A published listing is not a stock confirmation. The store
                 // confirms availability (and any externally sourced quantity)
                 // after submission, so zero recorded stock is not rejected here.
-                if (! $product || ! $product->is_published || $product->is_draft) {
+                if (! $product || ! $product->isOrderable()) {
                     return response()->json([
-                        'message' => "Product '{$product?->name}' is not available for ordering.",
+                        'message' => __('":name" is not available for ordering.', ['name' => $product?->name]),
                     ], 422);
                 }
 

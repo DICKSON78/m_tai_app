@@ -152,6 +152,8 @@ class ProductController extends Controller
             'is_track_stock' => 'nullable|boolean',
             'location' => 'nullable|string|max:255',
             'status' => 'sometimes|in:published,draft',
+            // Create Order §8: merchant-managed, separate from zero stock.
+            'is_discontinued' => 'sometimes|boolean',
         ]);
 
         if ($request->hasFile('image')) {

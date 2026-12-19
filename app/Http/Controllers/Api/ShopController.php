@@ -42,6 +42,7 @@ class ShopController extends Controller
             $q->where('is_published', true)
               ->where('is_draft', false)
               ->where('quantity', '>', 0)
+              ->where('is_discontinued', false)
               ->with('category');
         }]);
 
@@ -68,8 +69,12 @@ class ShopController extends Controller
         $products = $business->products()
             ->where('is_published', true)
             ->where('is_draft', false)
+            ->where('is_discontinued', false)
             ->when(! $request->boolean('include_out_of_stock'), function ($q) {
                 $q->where('quantity', '>', 0);
+            }, function ($q) {
+                // Create Order §8: 1–29 days at zero stay orderable; 30+ hide.
+                $q->visibleToCustomers();
             })
             ->with(['category', 'images']);
 
@@ -111,6 +116,7 @@ class ShopController extends Controller
     {
         $query = Product::where('is_published', true)
             ->where('quantity', '>', 0)
+            ->where('is_discontinued', false)
             ->whereHas('business', function ($q) {
                 $q->where('status', 'active')
                   ->where('is_published', true);
@@ -155,6 +161,7 @@ class ShopController extends Controller
         $query = Product::where('is_published', true)
             ->where('is_draft', false)
             ->where('quantity', '>', 0)
+            ->where('is_discontinued', false)
             ->whereHas('business', function ($q) {
                 $q->where('status', 'active')
                   ->where('is_published', true);

@@ -30,6 +30,7 @@ import PriceTag from '../../src/components/PriceTag';
 import SearchBar from '../../src/components/SearchBar';
 import SavedOrdersBar, { type SavedOrderDetail } from '../../src/components/SavedOrdersBar';
 import ClosureNoticeBanner, { type ClosureNotice } from '../../src/components/ClosureNoticeBanner';
+import TrustedStockButton from '../../src/components/TrustedStockButton';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
@@ -424,13 +425,16 @@ export default function ShopDetailScreen() {
         subtitle={shopCode}
         onBack={() => router.back()}
         rightAction={
-          <TouchableOpacity
-            onPress={handleShareShop}
-            style={styles.headerShareBtn}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <MaterialIcons name="share" size={20} color={COLORS.primaryDark} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TrustedStockButton businessId={shop.id} style={styles.headerShareBtn} />
+            <TouchableOpacity
+              onPress={handleShareShop}
+              style={styles.headerShareBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <MaterialIcons name="share" size={20} color={COLORS.primaryDark} />
+            </TouchableOpacity>
+          </View>
         }
       />
 
