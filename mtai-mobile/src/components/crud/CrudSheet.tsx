@@ -300,6 +300,8 @@ export default function CrudSheet({
           return r;
         });
       } else out[f.key] = v === '' ? null : v;
+      // On create, leave blank fields out so the server's defaults apply.
+      if (!isEdit && (out[f.key] === null || out[f.key] === undefined)) delete out[f.key];
     }
     void run(() => onSubmit(out));
   };

@@ -29,7 +29,7 @@ const money = (v: unknown) => `TZS ${Math.round(Number(v) || 0).toLocaleString('
 export async function productOptions(): Promise<Option[]> {
   const biz = await getBusinessId();
   if (!biz) return [];
-  const res = await api.get(`/owner/businesses/${biz}/products`, { params: { per_page: 500 } });
+  const res = await api.get(`/owner/businesses/${biz}/products`, { params: { per_page: 200 } });
   return rows(res.data).map((p) => ({
     value: p.id,
     label: p.name,

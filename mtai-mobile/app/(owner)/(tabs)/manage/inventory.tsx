@@ -19,6 +19,18 @@ import EmptyState from '../../../../src/components/EmptyState';
 import Header from '../../../../src/components/Header';
 import SearchBar from '../../../../src/components/SearchBar';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import * as ImagePicker from 'expo-image-picker';
+import CrudSheet, { AddFab, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
+import { categoryOptions, safe } from '../../../../src/api/manageOptions';
+import { appendAsset, postMultipart } from '../../../../src/api/upload';
+
+const PRODUCT_STATUSES: Option[] = [
+  { value: 'published', label: 'Published' },
+  { value: 'draft', label: 'Draft' },
+];
+
+/** Prices come back as "1500.00"; show them without the trailing zeros in the form. */
+const num = (v: unknown) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100));
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -29,6 +41,7 @@ interface ProductItem {
   quantity: number;
   low_stock_threshold: number;
   location?: string;
+  raw?: any;
 }
 
 interface StockStatus {
@@ -72,6 +85,7 @@ function normalizeProduct(raw: any, index: number): ProductItem | null {
     quantity: Number.isFinite(qty) ? qty : 0,
     low_stock_threshold: Number.isFinite(threshold) ? threshold : 5,
     location: raw.location ?? raw.location_name ?? raw.shelf_location ?? undefined,
+    raw,
   };
 }
 
@@ -100,6 +114,8 @@ export default function OwnerInventoryScreen() {
   const [error, setError] = useState<string | null>(null);
   const [businessId, setBusinessId] = useState<string | null>(null);
 
+  const [sheet, setSheet] = useState<{ record?: any } | null>(null);
+  const [categoryOpts, setCategoryOpts] = useState<Option[]>([]);
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
 
@@ -127,7 +143,7 @@ export default function OwnerInventoryScreen() {
         setBusinessId(bizId);
       }
 
-      const res = await api.get(`/owner/businesses/${bizId}/products`);
+      const res = await api.get(`/owner/businesses/${bizId}/products`, { params: { per_page: 200 } });
 
       if (requestId !== requestSeqRef.current) return;
       setItems(normalizeProductList(res.data));
@@ -210,7 +226,7 @@ export default function OwnerInventoryScreen() {
     ({ item }: { item: StockItem }) => {
       const status = getStockStatus(item.quantity, item.low_stock_threshold);
       return (
-        <TouchableOpacity activeOpacity={0.85}>
+        <TouchableOpacity activeOpacity={0.85} testID="inv-product" onPress={() => setSheet({ record: item.raw })}>
           <Card style={styles.itemCard}>
             <View style={styles.itemMain}>
               <View style={styles.itemTopRow}>
@@ -315,6 +331,49 @@ export default function OwnerInventoryScreen() {
     );
   }, [initialLoading, refreshing, error, items.length, searchText, handleRetry]);
 
+  useEffect(() => {
+    if (sheet) void safe(categoryOptions).then(setCategoryOpts);
+  }, [sheet]);
+
+  const record = sheet?.record;
+  const productFields: FieldDef[] = [
+    { key: 'name', label: 'Product name', type: 'text', required: true, icon: 'inventory-2' },
+    { key: 'category_id', label: 'Category', type: 'picker', options: categoryOpts, icon: 'category' },
+    { key: 'selling_price', label: 'Selling price (TZS)', type: 'number', required: true, icon: 'sell' },
+    { key: 'buying_price', label: 'Buying price (TZS)', type: 'number', icon: 'shopping-cart' },
+    { key: 'wholesale_price', label: 'Wholesale price (TZS)', type: 'number', icon: 'local-shipping' },
+    { key: 'quantity', label: record ? 'Quantity in stock' : 'Opening quantity', type: 'number', required: true, icon: 'tag' },
+    { key: 'unit', label: 'Unit', type: 'text', icon: 'straighten', placeholder: 'pcs, kg, box…' },
+    { key: 'low_stock_threshold', label: 'Low stock alert at', type: 'number', icon: 'notification-important' },
+    { key: 'reorder_quantity', label: 'Reorder quantity', type: 'number', icon: 'replay' },
+    { key: 'sku', label: 'SKU', type: 'text', icon: 'qr-code' },
+    { key: 'barcode', label: 'Barcode', type: 'text', icon: 'qr-code-scanner' },
+    { key: 'location', label: 'Shelf / location', type: 'text', icon: 'location-on' },
+    { key: 'status', label: 'Visibility', type: 'select', options: PRODUCT_STATUSES },
+    { key: 'description', label: 'Description', type: 'multiline' },
+  ];
+  const productInitial = record
+    ? {
+        ...record,
+        selling_price: num(record.selling_price),
+        buying_price: num(record.buying_price),
+        wholesale_price: num(record.wholesale_price),
+        status: record.is_published === false || record.is_draft ? 'draft' : 'published',
+      }
+    : { status: 'published', low_stock_threshold: '5', unit: 'pcs' };
+
+  const changePhoto = async () => {
+    if (!record) return;
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (res.canceled || !res.assets?.[0]) return;
+    const form = new FormData();
+    form.append('_method', 'PUT');
+    await appendAsset(form, 'image', res.assets[0], 0);
+    await postMultipart(`/owner/products/${record.id}`, form);
+    appAlert('Photo updated', 'The product photo was saved.');
+    fetchData();
+  };
+
   if (initialLoading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
@@ -369,6 +428,51 @@ export default function OwnerInventoryScreen() {
           />
         }
       />
+      <AddFab testID="inv-add" label="New product" onPress={() => setSheet({})} />
+      {sheet ? (
+        <CrudSheet
+          visible
+          title={record ? record.name : 'New product'}
+          subtitle={record ? record.category?.name ?? 'Edit product' : 'Add to your catalogue'}
+          icon={record ? 'inventory-2' : 'add-box'}
+          fields={productFields}
+          initial={productInitial}
+          isEdit={!!record}
+          deleteLabel="Delete product"
+          onSubmit={async (v) => {
+            if (record) await api.put(`/owner/products/${record.id}`, v);
+            else await api.post(`/owner/businesses/${businessId}/products`, v);
+            setSheet(null);
+            fetchData();
+          }}
+          onDelete={
+            record
+              ? async () => {
+                  await api.delete(`/owner/products/${record.id}`);
+                  setSheet(null);
+                  fetchData();
+                }
+              : undefined
+          }
+          extraActions={
+            record
+              ? [
+                  { label: 'Change photo', icon: 'photo-camera', tone: 'neutral', onPress: changePhoto },
+                  {
+                    label: 'Full details',
+                    icon: 'open-in-new',
+                    tone: 'neutral',
+                    onPress: () => {
+                      setSheet(null);
+                      router.push({ pathname: '/(owner)/product-detail', params: { id: String(record.id) } });
+                    },
+                  },
+                ]
+              : []
+          }
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -391,7 +495,7 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
   },
   listContent: {
-    paddingBottom: SPACING.xl,
+    paddingBottom: 190,
     flexGrow: 1,
   },
   itemCard: {

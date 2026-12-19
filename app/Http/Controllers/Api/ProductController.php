@@ -102,6 +102,8 @@ class ProductController extends Controller
         $validated['is_draft'] = ! $validated['is_published'];
         unset($validated['status']);
         $validated['slug'] = Str::slug($validated['name']) . '-' . Str::random(5);
+        $validated = $this->withoutNullDefaults($validated);
+        $validated['buying_price'] = $validated['buying_price'] ?? 0;
 
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')->store('products', 'public');
@@ -163,6 +165,11 @@ class ProductController extends Controller
             $validated['image'] = $request->file('image')->store('products', 'public');
         }
 
+        $validated = $this->withoutNullDefaults($validated);
+        if (array_key_exists('buying_price', $validated) && $validated['buying_price'] === null) {
+            unset($validated['buying_price']);
+        }
+
         if (array_key_exists('status', $validated)) {
             $validated['is_published'] = $validated['status'] === 'published';
             $validated['is_draft'] = ! $validated['is_published'];
@@ -172,6 +179,18 @@ class ProductController extends Controller
         $product->update($validated);
 
         return response()->json($product);
+    }
+
+    /** Drop nulls for NOT NULL columns so the column defaults apply instead of failing the insert. */
+    private function withoutNullDefaults(array $validated): array
+    {
+        foreach (['low_stock_threshold', 'reorder_quantity', 'is_track_stock'] as $key) {
+            if (array_key_exists($key, $validated) && $validated[$key] === null) {
+                unset($validated[$key]);
+            }
+        }
+
+        return $validated;
     }
 
     public function destroy(Request $request, Product $product)
