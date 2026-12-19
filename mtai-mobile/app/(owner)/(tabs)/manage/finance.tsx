@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,8 @@ import Header from '../../../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
 import Gradient from '../../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../../src/components/Header';
+import CrudSheet, { AddFab, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
+import { accountOptions, safe } from '../../../../src/api/manageOptions';
 
 interface Account {
   id: number;
@@ -23,6 +26,7 @@ interface Account {
   code: string;
   type: string;
   balance: number;
+  raw?: any;
 }
 
 interface JournalEntry {
@@ -32,6 +36,7 @@ interface JournalEntry {
   reference?: string;
   total_debit: number;
   total_credit: number;
+  raw?: any;
 }
 
 interface FinanceSummary {
@@ -73,6 +78,7 @@ function normalizeAccount(raw: unknown): Account | null {
     code: String(a.code ?? ''),
     type: String(a.type ?? a.account_type ?? '').toLowerCase(),
     balance: Number(a.balance ?? a.current_balance ?? 0),
+    raw: a,
   };
 }
 
@@ -86,6 +92,7 @@ function normalizeEntry(raw: unknown): JournalEntry | null {
     reference: e.reference ? String(e.reference) : undefined,
     total_debit: Number(e.total_debit ?? e.debit ?? 0),
     total_credit: Number(e.total_credit ?? e.credit ?? 0),
+    raw: e,
   };
 }
 
@@ -121,12 +128,33 @@ const ACCOUNT_TYPE_STYLES: Record<
   expense: { icon: 'payments', bg: COLORS.red[50], text: COLORS.red[700] },
 };
 
+const ACCOUNT_TYPES: Option[] = [
+  { value: 'asset', label: 'Asset' },
+  { value: 'liability', label: 'Liability' },
+  { value: 'equity', label: 'Equity' },
+  { value: 'revenue', label: 'Revenue' },
+  { value: 'expense', label: 'Expense' },
+];
+
+const ACTIVE_OPTIONS: Option[] = [
+  { value: 1, label: 'Active' },
+  { value: 0, label: 'Inactive' },
+];
+
+type SheetKind = 'account' | 'journal';
+
 export default function OwnerFinanceScreen() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ kind: SheetKind; record?: any } | null>(null);
+  const [accountOpts, setAccountOpts] = useState<Option[]>([]);
+
+  useEffect(() => {
+    if (sheet?.kind === 'journal' && !sheet.record) void safe(accountOptions).then(setAccountOpts);
+  }, [sheet]);
 
   const fetchData = useCallback(async () => {
     setError(null);
@@ -191,6 +219,74 @@ export default function OwnerFinanceScreen() {
     }
     return groups;
   }, [accounts]);
+
+  const sheetConfig = (() => {
+    if (!sheet) return null;
+    const r = sheet.record;
+    if (sheet.kind === 'account') {
+      const fields: FieldDef[] = [
+        { key: 'code', label: 'Code', type: 'text', required: true, icon: 'tag', only: 'create', placeholder: 'e.g. 1010' },
+        { key: 'name', label: 'Account name', type: 'text', required: true, icon: 'account-balance' },
+        { key: 'type', label: 'Type', type: 'select', options: ACCOUNT_TYPES, required: true, only: 'create' },
+        { key: 'sub_type', label: 'Sub type', type: 'text', icon: 'label', only: 'create' },
+        { key: 'opening_balance', label: 'Opening balance (TZS)', type: 'number', icon: 'payments' },
+        { key: 'is_active', label: 'Status', type: 'select', options: ACTIVE_OPTIONS, only: 'edit' },
+        { key: 'description', label: 'Description', type: 'multiline' },
+      ];
+      return {
+        title: r ? 'Edit account' : 'New account',
+        subtitle: r ? `${r.code} · ${String(r.type ?? '').toUpperCase()}` : 'Chart of accounts',
+        icon: 'account-balance' as const,
+        fields,
+        initial: r ? { ...r, is_active: r.is_active === false || r.is_active === 0 ? 0 : 1 } : { type: 'asset' },
+        submit: (v: Values) =>
+          r
+            ? api.put(`/owner/finance/accounts/${r.id}`, { ...v, is_active: v.is_active == null ? undefined : !!Number(v.is_active) })
+            : api.post('/owner/finance/accounts', v),
+        remove: r ? () => api.delete(`/owner/finance/accounts/${r.id}`) : undefined,
+      };
+    }
+    if (r) {
+      return {
+        title: r.description || 'Journal entry',
+        subtitle: [formatDate(r.date ?? r.entry_date ?? ''), r.reference].filter(Boolean).join(' · '),
+        icon: 'receipt-long' as const,
+        fields: [] as FieldDef[],
+        initial: r,
+        readOnly: true,
+        submit: async () => undefined,
+        remove: () => api.delete(`/owner/finance/journal/${r.id}`),
+      };
+    }
+    const fields: FieldDef[] = [
+      { key: 'date', label: 'Date', type: 'date', required: true },
+      { key: 'description', label: 'Description', type: 'text', required: true, icon: 'notes' },
+      { key: 'reference', label: 'Reference', type: 'text', icon: 'tag' },
+      {
+        key: 'lines',
+        label: 'Lines (debits must equal credits)',
+        type: 'lines',
+        minRows: 2,
+        addLabel: 'Add line',
+        columns: [
+          { key: 'account_id', label: 'Account', type: 'picker', options: accountOpts },
+          { key: 'debit', label: 'Debit', type: 'number' },
+          { key: 'credit', label: 'Credit', type: 'number' },
+        ],
+      },
+    ];
+    return {
+      title: 'New journal entry',
+      subtitle: 'Double-entry transaction',
+      icon: 'post-add' as const,
+      fields,
+      initial: {},
+      submit: (v: Values) => api.post('/owner/finance/journal', v),
+      remove: undefined,
+    };
+  })();
+
+  const journalLines: any[] = sheet?.kind === 'journal' && sheet.record ? sheet.record.lines ?? [] : [];
 
   if (initialLoading) {
     return (
@@ -283,8 +379,11 @@ export default function OwnerFinanceScreen() {
             {entries.slice(0, 10).map((entry, index) => {
               const isOut = entry.total_debit > 0;
               return (
-                <View
+                <TouchableOpacity
                   key={entry.id}
+                  activeOpacity={0.8}
+                  testID="finance-entry"
+                  onPress={() => setSheet({ kind: 'journal', record: entry.raw })}
                   style={[styles.statementRow, index < Math.min(entries.length, 10) - 1 && styles.statementDivider]}
                 >
                   <View style={[styles.statementIcon, isOut ? styles.statementIconOut : styles.statementIconIn]}>
@@ -309,7 +408,7 @@ export default function OwnerFinanceScreen() {
                     {isOut ? '−' : '+'}
                     {formatTZS(Math.abs(isOut ? entry.total_debit : entry.total_credit))}
                   </Text>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </Card>
@@ -339,8 +438,11 @@ export default function OwnerFinanceScreen() {
                   </View>
                 </View>
                 {accts.map((a, idx) => (
-                  <View
+                  <TouchableOpacity
                     key={a.id || idx}
+                    activeOpacity={0.8}
+                    testID="finance-account"
+                    onPress={() => setSheet({ kind: 'account', record: a.raw })}
                     style={[styles.accountRow, idx < accts.length - 1 && styles.accountDivider]}
                   >
                     <View style={styles.accountInfo}>
@@ -350,18 +452,81 @@ export default function OwnerFinanceScreen() {
                     <Text style={[styles.accountBalance, { color: COLORS.text }]}>
                       {formatTZS(a.balance)}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </Card>
             );
           })
         )}
       </ScrollView>
+      <AddFab
+        testID="finance-add"
+        label={accounts.length === 0 ? 'New account' : 'New entry'}
+        onPress={() => setSheet({ kind: accounts.length === 0 ? 'account' : 'journal' })}
+      />
+      {sheetConfig ? (
+        <CrudSheet
+          visible
+          title={sheetConfig.title}
+          subtitle={sheetConfig.subtitle}
+          icon={sheetConfig.icon}
+          fields={sheetConfig.fields}
+          initial={sheetConfig.initial}
+          isEdit={!!sheet?.record}
+          hideSubmit={(sheetConfig as { readOnly?: boolean }).readOnly}
+          deleteLabel={sheet?.kind === 'journal' ? 'Delete entry' : 'Delete account'}
+          onSubmit={async (v) => {
+            await sheetConfig.submit(v);
+            setSheet(null);
+            fetchData();
+          }}
+          onDelete={
+            sheetConfig.remove
+              ? async () => {
+                  await sheetConfig.remove!();
+                  setSheet(null);
+                  fetchData();
+                }
+              : undefined
+          }
+          extraActions={
+            sheet?.kind === 'journal' && !sheet.record
+              ? [{ label: 'New account instead', icon: 'account-balance', tone: 'neutral', onPress: () => setSheet({ kind: 'account' }) }]
+              : []
+          }
+          onClose={() => setSheet(null)}
+        >
+          {journalLines.length ? (
+            <View style={styles.jTable}>
+              <View style={[styles.jRow, styles.jHead]}>
+                <Text style={[styles.jCell, styles.jHeadText, { flex: 2 }]}>Account</Text>
+                <Text style={[styles.jCell, styles.jHeadText, styles.jNum]}>Debit</Text>
+                <Text style={[styles.jCell, styles.jHeadText, styles.jNum]}>Credit</Text>
+              </View>
+              {journalLines.map((l, i) => (
+                <View key={l.id ?? i} style={[styles.jRow, i % 2 === 1 && { backgroundColor: COLORS.gray[50] }]}>
+                  <Text style={[styles.jCell, { flex: 2 }]} numberOfLines={2}>
+                    {l.account ? `${l.account.code} · ${l.account.name}` : `#${l.account_id}`}
+                  </Text>
+                  <Text style={[styles.jCell, styles.jNum]}>{Number(l.debit) ? formatTZS(Number(l.debit)) : '—'}</Text>
+                  <Text style={[styles.jCell, styles.jNum]}>{Number(l.credit) ? formatTZS(Number(l.credit)) : '—'}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </CrudSheet>
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  jTable: { borderRadius: RADIUS.lg, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.gray[200] },
+  jRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.sm, paddingVertical: 10 },
+  jHead: { backgroundColor: '#073B35' },
+  jHeadText: { color: COLORS.white, fontFamily: FONTS.semibold },
+  jCell: { flex: 1, fontSize: FONTS.size.xs, color: COLORS.text, fontFamily: FONTS.regular },
+  jNum: { textAlign: 'right' },
   safe: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -379,7 +544,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: SPACING.md,
-    paddingBottom: SPACING.xxl + SPACING.lg,
+    paddingBottom: 190,
   },
   errorBanner: {
     backgroundColor: COLORS.red[100],

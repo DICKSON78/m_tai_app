@@ -207,6 +207,8 @@ export default function CrudSheet({
   onDelete,
   deleteLabel = 'Delete',
   extraActions = [],
+  hideSubmit,
+  children,
   onClose,
 }: {
   visible: boolean;
@@ -221,6 +223,10 @@ export default function CrudSheet({
   onDelete?: () => Promise<void>;
   deleteLabel?: string;
   extraActions?: ExtraAction[];
+  /** Read-only sheets (e.g. a posted journal entry) show no save button. */
+  hideSubmit?: boolean;
+  /** Extra content shown above the fields, such as a read-only summary. */
+  children?: React.ReactNode;
   onClose: () => void;
 }) {
   const [values, setValues] = useState<Values>({});
@@ -445,6 +451,7 @@ export default function CrudSheet({
                 <Text style={styles.bannerText}>{message}</Text>
               </View>
             ) : null}
+            {children}
             {shown.map(renderField)}
 
             {extraActions.length ? (
@@ -476,13 +483,19 @@ export default function CrudSheet({
                 <MaterialIcons name="delete-outline" size={20} color={COLORS.red[700]} />
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity style={[styles.saveBtn, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy} testID="crud-save">
-              {busy ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <Text style={styles.saveText}>{submitLabel ?? (isEdit ? 'Save changes' : 'Create')}</Text>
-              )}
-            </TouchableOpacity>
+            {hideSubmit ? (
+              <TouchableOpacity style={[styles.saveBtn, styles.closeBtn]} onPress={onClose} testID="crud-done">
+                <Text style={[styles.saveText, { color: COLORS.primaryDark }]}>Close</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={[styles.saveBtn, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy} testID="crud-save">
+                {busy ? (
+                  <ActivityIndicator color={COLORS.white} />
+                ) : (
+                  <Text style={styles.saveText}>{submitLabel ?? (isEdit ? 'Save changes' : 'Create')}</Text>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -555,6 +568,7 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.gray[100] },
   deleteBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
   saveBtn: { flex: 1, height: 52, borderRadius: RADIUS.full, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { backgroundColor: COLORS.teal[50], borderWidth: 1.5, borderColor: '#A7EBDC' },
   saveText: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.white },
   fab: {
     position: 'absolute',

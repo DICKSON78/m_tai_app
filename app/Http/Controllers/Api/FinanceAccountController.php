@@ -31,6 +31,7 @@ class FinanceAccountController extends Controller
         $business = Business::findOrFail($request->user()->current_business_id ?? $request->user()->businesses()->first()?->id);
         $validated['business_id'] = $business->id;
         $validated['is_active'] = true;
+        $validated['opening_balance'] = $validated['opening_balance'] ?? 0;
         $account = Account::create($validated);
         return response()->json($account, 201);
     }
@@ -50,6 +51,9 @@ class FinanceAccountController extends Controller
             'is_active' => 'sometimes|boolean',
             'opening_balance' => 'nullable|numeric|min:0',
         ]);
+        if (array_key_exists('opening_balance', $validated) && $validated['opening_balance'] === null) {
+            $validated['opening_balance'] = 0;
+        }
         $account->update($validated);
         return response()->json($account);
     }
