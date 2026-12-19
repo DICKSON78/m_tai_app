@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -65,7 +66,7 @@ export default function BudgetsPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Are you sure you want to delete this budget?')) return;
+        if (!(await confirmDialog('Are you sure you want to delete this budget?'))) return;
         try { await api.delete(`/owner/finance/budgets/${id}`); fetchBudgets(); } catch (err) { console.error('Failed to delete budget:', err); alert(err.response?.data?.message || 'Failed to delete'); }
     };
 

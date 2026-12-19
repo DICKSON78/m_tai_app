@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -50,7 +51,7 @@ export default function ChartOfAccountsPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Delete this account?')) return;
+        if (!(await confirmDialog('Delete this account?'))) return;
         try { await api.delete(`/owner/finance/accounts/${id}`); fetchAccounts(); } catch (err) { alert(err.response?.data?.message || 'Cannot delete'); }
     };
 

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -43,7 +44,7 @@ export default function CostCentersPage() {
   };
 
   const handleDelete = async (center) => {
-    if (!confirm(`Delete cost center "${center.name}"?`)) return;
+    if (!(await confirmDialog(`Delete cost center "${center.name}"?`))) return;
     try { await api.delete(`/owner/finance/cost-centers/${center.id}`); fetchCenters(); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };

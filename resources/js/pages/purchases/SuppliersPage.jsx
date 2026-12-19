@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -66,7 +67,7 @@ export default function SuppliersPage() {
   };
 
   const handleDelete = async (supplier) => {
-    if (!confirm(`Delete supplier "${supplier.name}"?`)) return;
+    if (!(await confirmDialog(`Delete supplier "${supplier.name}"?`))) return;
     try {
       await api.delete(`/owner/purchases/suppliers/${supplier.id}`);
       fetchSuppliers(); fetchSummary();

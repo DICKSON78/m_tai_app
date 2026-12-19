@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -82,7 +83,7 @@ export default function CrmPage() {
     };
 
     const handleDelete = async (item) => {
-        if (!confirm('Delete this item?')) return;
+        if (!(await confirmDialog('Delete this item?'))) return;
         try {
             const endpoints = { leads: 'leads', deals: 'deals', activities: 'activities', campaigns: 'campaigns' };
             await api.delete(`/owner/crm/${endpoints[tab]}/${item.id}`);

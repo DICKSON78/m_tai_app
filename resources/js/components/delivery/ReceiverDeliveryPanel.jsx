@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardCheck, ShieldCheck, Star, Truck } from 'lucide-react';
 import api from '../../services/api';
@@ -45,8 +46,16 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged, onReportInc
         }
     };
 
-    const choose = (t) => {
-        if (!window.confirm(`Offer this load to ${t.full_name}? They must accept it.`)) return;
+    const choose = async (t) => {
+        const ok = await confirmDialog('They must accept the load before pickup.', {
+            title: `Offer this load to ${t.full_name}?`,
+            confirmText: 'Offer load',
+            details: [
+                { label: 'Vehicle', value: [t.vehicle_type, t.plate_number].filter(Boolean).join(' · ') || '—' },
+                ...(t.distance_km != null ? [{ label: 'Distance', value: `${t.distance_km} km away` }] : []),
+            ],
+        });
+        if (!ok) return;
         run(`pick-${t.id}`, async () => {
             await api.post(`/deliveries/${delivery.id}/select-transporter`, { transporter_id: t.id });
             setPicking(false);
@@ -54,8 +63,8 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged, onReportInc
         });
     };
 
-    const issueCode = () => {
-        if (!window.confirm('Have you inspected the goods? Sharing the code confirms you received them.')) return;
+    const issueCode = async () => {
+        if (!(await confirmDialog('Have you inspected the goods? Sharing the code confirms you received them.'))) return;
         run('code', async () => {
             await api.post(`/deliveries/${delivery.id}/completion-code`);
             setRevealed(true);

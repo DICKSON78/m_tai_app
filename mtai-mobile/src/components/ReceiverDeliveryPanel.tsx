@@ -58,7 +58,7 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
   }, [status, loadOptions]);
 
   const select = (t: TransporterOption) => {
-    confirmAction('Choose this transporter?', `${t.full_name}${t.vehicle_type ? ` · ${t.vehicle_type}` : ''}\nThey will be asked to accept your load.`, async () => {
+    confirmAction('Choose this transporter?', 'They will be asked to accept your load.', async () => {
       setSelectingId(t.id);
       try {
         await api.post(`/deliveries/${delivery.id}/select-transporter`, { transporter_id: t.id });
@@ -69,7 +69,14 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
       } finally {
         setSelectingId(null);
       }
-    }, 'Choose');
+    }, 'Choose', false, {
+      icon: 'local-shipping',
+      details: [
+        { icon: 'person', label: 'Transporter', value: t.full_name },
+        ...(t.vehicle_type || t.plate_number ? [{ icon: 'directions-car' as const, label: 'Vehicle', value: [t.vehicle_type, t.plate_number].filter(Boolean).join(' · ') }] : []),
+        ...(t.distance_km != null ? [{ icon: 'near-me' as const, label: 'Distance', value: `${t.distance_km} km away` }] : []),
+      ],
+    });
   };
 
   const issueCode = () => {

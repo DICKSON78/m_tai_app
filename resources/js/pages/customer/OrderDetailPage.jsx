@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
@@ -160,7 +161,7 @@ export default function OrderDetailPage() {
     const formatPrice = (price) => `TZS ${Number(price || 0).toLocaleString()}`;
 
     const handleCancel = async () => {
-        if (!confirm('Are you sure you want to cancel this order?')) return;
+        if (!(await confirmDialog('Are you sure you want to cancel this order?'))) return;
         setCancelling(true);
         try {
             await api.post(personalApiPath(`/customer/orders/${id}/cancel`));

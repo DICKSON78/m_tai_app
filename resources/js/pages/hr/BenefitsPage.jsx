@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -50,12 +51,12 @@ export default function BenefitsPage() {
     };
 
     const handleUnassign = async (assignmentId) => {
-        if (!confirm('Remove this employee from the benefit?')) return;
+        if (!(await confirmDialog('Remove this employee from the benefit?'))) return;
         try { await api.delete(`/owner/hr/benefits/assignments/${assignmentId}`); fetchBenefits(); } catch (err) { console.error('Failed to unassign benefit:', err); alert(err.response?.data?.message || 'Failed'); }
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Delete this benefit? All assignments will be removed.')) return;
+        if (!(await confirmDialog('Delete this benefit? All assignments will be removed.'))) return;
         try { await api.delete(`/owner/hr/benefits/${id}`); fetchBenefits(); } catch (err) { console.error('Failed to delete benefit:', err); alert(err.response?.data?.message || 'Failed'); }
     };
 

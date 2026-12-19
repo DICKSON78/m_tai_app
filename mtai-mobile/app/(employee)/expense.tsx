@@ -1,6 +1,6 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Modal,
   RefreshControl,
@@ -192,10 +192,10 @@ export default function ExpenseScreen() {
         date: formDate.trim(),
       });
       setFormVisible(false);
-      Alert.alert('Expense submitted', 'Your expense report has been submitted for approval.');
+      appAlert('Expense submitted', 'Your expense report has been submitted for approval.');
       fetchExpenses(1, 'replace');
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Submission failed',
         err?.response?.data?.message || err?.message || 'Could not submit expense. Please try again.'
       );

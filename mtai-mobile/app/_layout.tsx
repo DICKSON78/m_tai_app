@@ -1,3 +1,4 @@
+import DialogHost from '../src/components/DialogHost';
 import { useEffect } from 'react';
 import { Text, TextInput, StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -77,6 +78,7 @@ export default function RootLayout() {
           <Stack.Screen name="(owner)" />
           <Stack.Screen name="(admin)" />
         </Stack>
+        <DialogHost />
       </ErrorBoundary>
     </SafeAreaProvider>
   );

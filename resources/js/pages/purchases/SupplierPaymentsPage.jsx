@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -84,13 +85,13 @@ export default function SupplierPaymentsPage() {
   });
 
   const handleConfirm = async (payment) => {
-    if (!confirm('Confirm this payment?')) return;
+    if (!(await confirmDialog('Confirm this payment?'))) return;
     try { await api.post(`/owner/purchases/payments/${payment.id}/confirm`); fetchPayments(); fetchSummary(); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };
 
   const handleCancel = async (payment) => {
-    if (!confirm('Cancel this payment?')) return;
+    if (!(await confirmDialog('Cancel this payment?'))) return;
     try { await api.post(`/owner/purchases/payments/${payment.id}/cancel`); fetchPayments(); fetchSummary(); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };

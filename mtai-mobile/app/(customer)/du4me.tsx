@@ -1,5 +1,6 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import api from '../../src/api/client';
@@ -30,25 +31,25 @@ export default function Du4meScreen() {
   useEffect(() => { load(); }, [load]);
 
   const submit = async () => {
-    if (!title.trim()) { Alert.alert('Missing title', 'Enter what you want us to buy.'); return; }
+    if (!title.trim()) { appAlert('Missing title', 'Enter what you want us to buy.'); return; }
     setSaving(true);
     try {
       await api.post('/personal/du4me', { title: title.trim(), description: description.trim() || undefined });
       setTitle(''); setDescription('');
       await load();
-      Alert.alert('Request sent', 'Your Du4Me request was created.');
+      appAlert('Request sent', 'Your Du4Me request was created.');
     } catch (e:any) {
-      Alert.alert('Failed', e?.response?.data?.message || 'Could not create request.');
+      appAlert('Failed', e?.response?.data?.message || 'Could not create request.');
     } finally { setSaving(false); }
   };
 
   const confirm = async (id:number) => {
     try { await api.post(`/personal/du4me/${id}/confirm`); await load(); }
-    catch (e:any) { Alert.alert('Failed', e?.response?.data?.message || 'Could not confirm.'); }
+    catch (e:any) { appAlert('Failed', e?.response?.data?.message || 'Could not confirm.'); }
   };
   const cancel = async (id:number) => {
     try { await api.post(`/personal/du4me/${id}/cancel`); await load(); }
-    catch (e:any) { Alert.alert('Failed', e?.response?.data?.message || 'Could not cancel.'); }
+    catch (e:any) { appAlert('Failed', e?.response?.data?.message || 'Could not cancel.'); }
   };
 
   if (loading) return <LoadingScreen />;

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -78,13 +79,13 @@ export default function FixedAssetsPage() {
   };
 
   const handleDelete = async (a) => {
-    if (!confirm(`Delete fixed asset "${a.name}"?`)) return;
+    if (!(await confirmDialog(`Delete fixed asset "${a.name}"?`))) return;
     try { await api.delete(`/owner/finance/fixed-assets/${a.id}`); if (showDetail?.id === a.id) { setShowDetail(null); setDetail(null); } fetchAssets(); }
     catch (err) { alert(err.response?.data?.message || 'Failed to delete'); }
   };
 
   const handleDepreciate = async (a) => {
-    if (!confirm(`Run depreciation for "${a.name}"?`)) return;
+    if (!(await confirmDialog(`Run depreciation for "${a.name}"?`))) return;
     try { await api.post(`/owner/finance/fixed-assets/${a.id}/depreciate`); alert('Depreciation recorded'); setShowDetail(null); setDetail(null); fetchAssets(); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };

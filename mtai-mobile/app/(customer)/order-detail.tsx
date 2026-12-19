@@ -1,5 +1,6 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -233,7 +234,7 @@ export default function OrderDetailScreen() {
 
   const handleCancelOrder = useCallback(async () => {
     if (!order || cancelling) return;
-    Alert.alert(
+    appAlert(
       'Cancel order?',
       `This will cancel order #${order.order_number}. This cannot be undone.`,
       [
@@ -246,12 +247,12 @@ export default function OrderDetailScreen() {
             try {
               await api.post(personalApiPath(`/customer/orders/${order.id}/cancel`));
               await fetchOrder();
-              Alert.alert(
+              appAlert(
                 'Order cancelled',
                 `Order #${order.order_number} has been cancelled.`
               );
             } catch (err: any) {
-              Alert.alert(
+              appAlert(
                 'Could not cancel order',
                 err?.response?.data?.message || err?.message || 'Please try again.'
               );
@@ -693,7 +694,7 @@ function ReceiptModal({
             <Text style={styles.receiptCardTitle}>Receipt</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {receipt && !loading ? (
-                <TouchableOpacity onPress={() => saveReceiptPdf(receipt as PdfReceipt).catch(() => Alert.alert('Error', 'Could not generate PDF.'))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={() => saveReceiptPdf(receipt as PdfReceipt).catch(() => appAlert('Error', 'Could not generate PDF.'))} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <MaterialIcons name="picture-as-pdf" size={22} color="#00D4AA" />
                 </TouchableOpacity>
               ) : null}

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -97,7 +98,7 @@ export default function BankReconciliationPage() {
     };
 
     const handleDelete = async (rec) => {
-        if (!confirm('Delete this draft reconciliation?')) return;
+        if (!(await confirmDialog('Delete this draft reconciliation?'))) return;
         try { await api.delete(`/owner/finance/bank-reconciliations/${rec.id}`); fetchReconciliations(); } catch (err) { alert(err.response?.data?.message || 'Failed to delete'); }
     };
 

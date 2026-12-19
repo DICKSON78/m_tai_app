@@ -127,14 +127,14 @@ export default function DeliveryListPage() {
     };
 
     const useCurrentPickupLocation = () => {
-        if (!navigator.geolocation) { alert('Ramani haipatikani kwenye kivinjari hiki.'); return; }
+        if (!navigator.geolocation) { alert('Location is not available in this browser.'); return; }
         setLocating(true);
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 setCreateForm(prev => ({ ...prev, pickup_latitude: position.coords.latitude.toFixed(7), pickup_longitude: position.coords.longitude.toFixed(7) }));
                 setLocating(false);
             },
-            () => { setLocating(false); alert('Haikuweza kupata eneo lako. Tafadhali weka viwianzo kwa mkono.'); },
+            () => { setLocating(false); alert('Could not get your location. Please enter the coordinates manually.'); },
             { enableHighAccuracy: true, timeout: 10000 }
         );
     };

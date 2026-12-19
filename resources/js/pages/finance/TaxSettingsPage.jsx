@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -45,7 +46,7 @@ export default function TaxSettingsPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Are you sure you want to delete this tax rate?')) return;
+        if (!(await confirmDialog('Are you sure you want to delete this tax rate?'))) return;
         try { await api.delete(`/owner/finance/tax-rates/${id}`); fetchRates(); } catch (err) { console.error('Failed to delete tax rate:', err); alert(err.response?.data?.message || 'Failed to delete'); }
     };
 

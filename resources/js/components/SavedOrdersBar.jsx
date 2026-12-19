@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bookmark, EyeOff, Trash2 } from 'lucide-react';
 import api from '../services/api';
@@ -67,8 +68,8 @@ export default function SavedOrdersBar({ shopId, items, onLoad, onNew }) {
         }, 'Changes saved.');
     };
 
-    const remove = () => {
-        if (!window.confirm(`Delete "${active.name}"? Past orders are not affected.`)) return;
+    const remove = async () => {
+        if (!(await confirmDialog(`Delete "${active.name}"? Past orders are not affected.`))) return;
         wrap(async () => {
             await api.delete(`/saved-orders/${active.id}`);
             setActive(null);

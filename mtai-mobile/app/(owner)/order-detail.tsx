@@ -1,6 +1,6 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -202,9 +202,9 @@ export default function OwnerOrderDetailScreen() {
         const res = await api.post(`/owner/orders/${order.id}/status`, { status: newStatus });
         const updated = unwrap<OrderDetail>(res.data);
         setOrder((prev) => (prev ? { ...prev, ...updated, status: updated.status ?? newStatus } : prev));
-        Alert.alert('Status Updated', `Order #${order.order_number} is now ${newStatus}.`);
+        appAlert('Status Updated', `Order #${order.order_number} is now ${newStatus}.`);
       } catch (err: any) {
-        Alert.alert(
+        appAlert(
           'Update Failed',
           err?.response?.data?.message || err?.message || 'Could not update order status.'
         );
@@ -257,9 +257,9 @@ export default function OwnerOrderDetailScreen() {
       const updated = (body as { order?: OrderDetail }).order || unwrap<OrderDetail>(body);
       setOrder((prev) => (prev ? { ...prev, ...updated } : updated));
       setStockRows(buildStockRows(updated.items || []));
-      Alert.alert('Availability Saved', 'Store feedback has been recorded for this order.');
+      appAlert('Availability Saved', 'Store feedback has been recorded for this order.');
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Save Failed',
         err?.response?.data?.message || err?.message || 'Could not confirm stock availability.'
       );
@@ -458,10 +458,10 @@ export default function OwnerOrderDetailScreen() {
                   if (rcBody?.receipt) {
                     await saveReceiptPdf(rcBody.receipt);
                   } else {
-                    Alert.alert('Receipt', 'Receipt data is unavailable for PDF generation.');
+                    appAlert('Receipt', 'Receipt data is unavailable for PDF generation.');
                   }
                 } catch {
-                  Alert.alert('Receipt', 'Could not generate the receipt PDF.');
+                  appAlert('Receipt', 'Could not generate the receipt PDF.');
                 }
               }}
             />

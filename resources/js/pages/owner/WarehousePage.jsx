@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -89,7 +90,7 @@ export default function WarehousePage() {
     };
 
     const handleDelete = async (item) => {
-        if (!confirm('Delete this item?')) return;
+        if (!(await confirmDialog('Delete this item?'))) return;
         try {
             if (tab === 'warehouses') await api.delete(`/owner/warehouses/${item.id}`);
             else await api.delete(`/owner/warehouses/transfers/${item.id}`);

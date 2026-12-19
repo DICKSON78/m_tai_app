@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -91,7 +92,7 @@ export default function ManufacturingPage() {
     };
 
     const handleDelete = async (item) => {
-        if (!confirm('Delete this item?')) return;
+        if (!(await confirmDialog('Delete this item?'))) return;
         try { await api.delete(`/owner/manufacturing/${tab}/${item.id}`); fetchSummary(); if (tab === 'boms') fetchBoms(); else fetchWorkOrders(); } catch (err) { console.error('Failed to delete:', err); alert(err.response?.data?.message || 'Failed'); }
     };
 

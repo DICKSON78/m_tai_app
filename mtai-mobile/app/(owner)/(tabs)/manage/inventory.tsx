@@ -1,7 +1,7 @@
+import { appAlert } from '../../../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -180,7 +180,7 @@ export default function OwnerInventoryScreen() {
           )
         );
       } catch (err: any) {
-        Alert.alert(
+        appAlert(
           'Adjustment Failed',
           err?.response?.data?.message || err?.message || 'Could not update stock.'
         );

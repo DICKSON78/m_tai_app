@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -174,7 +175,7 @@ export default function PurchaseReturnsPage() {
 
   const handleAction = async (ret, action) => {
     const labels = { approve: 'Approve this return? Stock levels will be reduced.', reject: 'Reject this return?' };
-    if (!confirm(labels[action])) return;
+    if (!(await confirmDialog(labels[action]))) return;
     setActionLoading(true);
     try {
       await api.post(`/owner/purchases/returns/${ret.id}/${action}`);
@@ -186,7 +187,7 @@ export default function PurchaseReturnsPage() {
   };
 
   const handleDelete = async (ret) => {
-    if (!confirm('Delete this return? This cannot be undone.')) return;
+    if (!(await confirmDialog('Delete this return? This cannot be undone.'))) return;
     setActionLoading(true);
     try {
       await api.delete(`/owner/purchases/returns/${ret.id}`);

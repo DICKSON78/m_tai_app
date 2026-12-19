@@ -1,6 +1,6 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -100,7 +100,7 @@ export default function AdminAnnouncementsScreen() {
     const trimmedTitle = newTitle.trim();
     const trimmedBody = newBody.trim();
     if (!trimmedTitle || !trimmedBody) {
-      Alert.alert('Missing fields', 'Both title and body are required.');
+      appAlert('Missing fields', 'Both title and body are required.');
       return;
     }
     setSubmitting(true);
@@ -111,7 +111,7 @@ export default function AdminAnnouncementsScreen() {
       setNewBody('');
       fetchAnnouncements();
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Error',
         err?.response?.data?.message || err?.message || 'Failed to create announcement.'
       );
@@ -122,7 +122,7 @@ export default function AdminAnnouncementsScreen() {
 
   const handleDelete = useCallback(
     (item: Announcement) => {
-      Alert.alert(
+      appAlert(
         'Delete Announcement',
         `Delete "${item.title}"? This cannot be undone.`,
         [
@@ -136,7 +136,7 @@ export default function AdminAnnouncementsScreen() {
                 await api.delete(`/admin/announcements/${item.id}`);
                 setAnnouncements((prev) => prev.filter((a) => a.id !== item.id));
               } catch (err: any) {
-                Alert.alert(
+                appAlert(
                   'Error',
                   err?.response?.data?.message || 'Failed to delete announcement.'
                 );

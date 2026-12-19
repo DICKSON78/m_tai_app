@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -61,7 +62,7 @@ export default function TrainingPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Delete this training program?')) return;
+        if (!(await confirmDialog('Delete this training program?'))) return;
         try { await api.delete(`/owner/hr/training/${id}`); fetchPrograms(); } catch (err) { console.error('Failed to delete training program:', err); alert(err.response?.data?.message || 'Failed'); }
     };
 

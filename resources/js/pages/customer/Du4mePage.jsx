@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { isPersonalPath, personalApiPath } from '../../services/personalMode';
@@ -40,12 +41,12 @@ export default function Du4mePage() {
   };
 
   const confirm = async (id) => {
-    if (!window.confirm('Confirm you received this Du4Me request? This will close it.')) return;
+    if (!(await confirmDialog('Confirm you received this Du4Me request? This will close it.'))) return;
     await api.post(`/personal/du4me/${id}/confirm`);
     load();
   };
   const cancel = async (id) => {
-    if (!window.confirm('Cancel this request?')) return;
+    if (!(await confirmDialog('Cancel this request?'))) return;
     await api.post(`/personal/du4me/${id}/cancel`);
     load();
   };

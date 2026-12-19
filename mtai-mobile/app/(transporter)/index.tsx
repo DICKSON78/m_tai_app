@@ -145,7 +145,7 @@ export default function TransporterHome() {
   };
 
   const accept = (d: Delivery) => {
-    confirmAction('Accept this load?', `${pickupOf(d)} → ${destinationOf(d)}\n${formatMoney(d.offered_price)}`, async () => {
+    confirmAction('Accept this load?', 'You commit to collect and deliver this cargo.', async () => {
       setAcceptingId(d.id);
       try {
         await api.post(`/transporter/deliveries/${d.id}/accept`);
@@ -156,7 +156,14 @@ export default function TransporterHome() {
       } finally {
         setAcceptingId(null);
       }
-    }, 'Accept');
+    }, 'Accept load', false, {
+      icon: 'local-shipping',
+      details: [
+        { icon: 'trip-origin', label: 'Pickup', value: pickupOf(d) },
+        { icon: 'place', label: 'Drop-off', value: destinationOf(d) },
+        { icon: 'payments', label: 'Fare', value: formatMoney(d.offered_price) },
+      ],
+    });
   };
 
   if (loading) return <LoadingScreen />;

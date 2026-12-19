@@ -1,7 +1,7 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -114,7 +114,7 @@ export default function PosScreen() {
   const addProductToCart = useCallback(
     (product: Product) => {
       if (product.quantity <= 0) {
-        Alert.alert('Out of Stock', `“${product.name}” has no stock available.`);
+        appAlert('Out of Stock', `“${product.name}” has no stock available.`);
         return false;
       }
       addItem(product, businessId ?? 0);
@@ -141,12 +141,12 @@ export default function PosScreen() {
           ) ?? (products.length === 1 ? products[0] : null);
 
         if (!exact) {
-          Alert.alert('Not Found', `No product matches “${code}”.`);
+          appAlert('Not Found', `No product matches “${code}”.`);
           return false;
         }
         return addProductToCart(exact);
       } catch {
-        Alert.alert('Error', 'Could not look up that code. Please try again.');
+        appAlert('Error', 'Could not look up that code. Please try again.');
         return false;
       } finally {
         setLookupLoading(false);
@@ -187,7 +187,7 @@ export default function PosScreen() {
       const orderId = order?.id;
       const orderLabel = order?.order_number ? `Order #${order.order_number}` : 'The sale';
 
-      Alert.alert(
+      appAlert(
         'Sale Complete',
         `${orderLabel} was recorded successfully.`,
         [
@@ -201,17 +201,17 @@ export default function PosScreen() {
                 if (rcBody?.receipt) {
                   await saveReceiptPdf(rcBody.receipt);
                 } else {
-                  Alert.alert('Receipt', 'Receipt data is unavailable for PDF generation.');
+                  appAlert('Receipt', 'Receipt data is unavailable for PDF generation.');
                 }
               } catch {
-                Alert.alert('Receipt', 'Could not generate the receipt PDF.');
+                appAlert('Receipt', 'Could not generate the receipt PDF.');
               }
             },
           },
         ]
       );
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         'Sale Failed',
         err?.response?.data?.message ||
           err?.response?.data?.error ||

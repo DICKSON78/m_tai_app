@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -41,7 +42,7 @@ export default function FiscalPeriodsPage() {
     };
 
     const handleClose = async (period) => {
-        if (!confirm(`Close period "${period.name}"? This will generate closing entries and cannot be undone.`)) return;
+        if (!(await confirmDialog(`Close period "${period.name}"? This will generate closing entries and cannot be undone.`))) return;
         try {
             await api.post(`/owner/finance/fiscal-periods/${period.id}/close`);
             fetchPeriods();
@@ -50,7 +51,7 @@ export default function FiscalPeriodsPage() {
     };
 
     const handleDelete = async (id) => {
-        if (!confirm('Delete this period?')) return;
+        if (!(await confirmDialog('Delete this period?'))) return;
         try { await api.delete(`/owner/finance/fiscal-periods/${id}`); fetchPeriods(); } catch (err) { alert(err.response?.data?.message || 'Failed to delete'); }
     };
 

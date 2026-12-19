@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -134,13 +135,13 @@ export default function PurchaseReceptionsPage() {
   };
 
   const handleConfirm = async (reception) => {
-    if (!confirm('Confirm this reception? Stock will be updated.')) return;
+    if (!(await confirmDialog('Confirm this reception? Stock will be updated.'))) return;
     try { await api.post(`/owner/purchases/receptions/${reception.id}/confirm`); fetchReceptions(); fetchSummary(); if (showDetail?.id === reception.id) viewDetail(reception); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };
 
   const handleDelete = async (reception) => {
-    if (!confirm('Delete this draft reception?')) return;
+    if (!(await confirmDialog('Delete this draft reception?'))) return;
     try { await api.delete(`/owner/purchases/receptions/${reception.id}`); fetchReceptions(); fetchSummary(); if (showDetail?.id === reception.id) setShowDetail(null); }
     catch (err) { alert(err.response?.data?.message || 'Failed'); }
   };

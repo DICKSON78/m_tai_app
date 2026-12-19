@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -151,7 +152,7 @@ export default function SupplierPriceListsPage() {
 
   const handleDelete = async (item) => {
     const label = item.supplier?.name || `#${item.id}`;
-    if (!confirm(`Delete this price entry for "${label}"?`)) return;
+    if (!(await confirmDialog(`Delete this price entry for "${label}"?`))) return;
     try {
       await api.delete(`/owner/purchases/price-lists/${item.id}`);
       if (items.length === 1 && currentPage > 1) fetchItems(currentPage - 1);

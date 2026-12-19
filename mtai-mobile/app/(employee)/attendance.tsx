@@ -1,7 +1,7 @@
+import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -237,7 +237,7 @@ export default function AttendanceScreen() {
           disableDeviceFallback: false,
         });
         if (!result.success) {
-          Alert.alert(
+          appAlert(
             'Authentication Failed',
             'Fingerprint verification did not complete. Your time was not recorded.'
           );
@@ -257,7 +257,7 @@ export default function AttendanceScreen() {
       await api.post('/employee/attendance', payload);
       await fetchAttendance();
     } catch (err: any) {
-      Alert.alert(
+      appAlert(
         isClockedIn ? 'Clock Out Failed' : 'Clock In Failed',
         err?.response?.data?.message ||
           err?.response?.data?.error ||

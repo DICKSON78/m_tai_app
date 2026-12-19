@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -49,7 +50,7 @@ export default function JournalEntriesPage() {
         } catch (err) { console.error('Failed to create journal entry:', err); alert(err.response?.data?.message || 'Failed'); } finally { setSaving(false); }
     };
 
-    const handleDelete = async (id) => { if (!confirm('Delete?')) return; try { await api.delete(`/owner/finance/journal/${id}`); fetchData(); } catch (err) { console.error('Failed to delete journal entry:', err); alert(err.response?.data?.message || 'Cannot delete'); } };
+    const handleDelete = async (id) => { if (!(await confirmDialog('Delete?'))) return; try { await api.delete(`/owner/finance/journal/${id}`); fetchData(); } catch (err) { console.error('Failed to delete journal entry:', err); alert(err.response?.data?.message || 'Cannot delete'); } };
 
     return (
         <div className="space-y-6">

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../services/dialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import PageHeader from '../../components/casfeta/PageHeader';
@@ -42,7 +43,7 @@ export default function BankAccountsPage() {
         try { const res = await api.get(`/owner/finance/bank-accounts/${account.id}/transactions`); setTransactions(res.data.data || []); } catch { setTransactions([]); } finally { setTxLoading(false); }
     };
 
-    const handleDelete = async (id) => { if (!confirm('Delete?')) return; try { await api.delete(`/owner/finance/bank-accounts/${id}`); fetchAccounts(); } catch (err) { alert(err.response?.data?.message); } };
+    const handleDelete = async (id) => { if (!(await confirmDialog('Delete?'))) return; try { await api.delete(`/owner/finance/bank-accounts/${id}`); fetchAccounts(); } catch (err) { alert(err.response?.data?.message); } };
 
     return (
         <div className="space-y-6">
