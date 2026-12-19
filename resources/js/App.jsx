@@ -48,6 +48,8 @@ import StockPage from './pages/owner/StockPage';
 import ReportPage from './pages/owner/ReportPage';
 import ExpensePage from './pages/owner/ExpensePage';
 import TrustedAccessPage from './pages/owner/TrustedAccessPage';
+import AssistOrderPage from './pages/AssistOrderPage';
+import AssistRequestsPage from './pages/AssistRequestsPage';
 import CustomerListPage from './pages/owner/CustomerListPage';
 import EmployeeListPage from './pages/owner/EmployeeListPage';
 import LoanListPage from './pages/owner/LoanListPage';
@@ -334,6 +336,10 @@ function AppRoutes() {
             {/* Owner - Phase 5 Routes */}
             <Route path="/owner/customers" element={<ProtectedRoute roles={['business_owner']}><CustomerListPage /></ProtectedRoute>} />
             <Route path="/owner/trusted-access" element={<ProtectedRoute roles={['business_owner']}><TrustedAccessPage /></ProtectedRoute>} />
+            <Route path="/owner/du4me-assist" element={<ProtectedRoute roles={['business_owner']}><AssistOrderPage /></ProtectedRoute>} />
+            <Route path="/owner/assist-requests" element={<ProtectedRoute roles={['business_owner']}><AssistRequestsPage /></ProtectedRoute>} />
+            <Route path="/employee/du4me-assist" element={<ProtectedRoute roles={['employee']}><AssistOrderPage /></ProtectedRoute>} />
+            <Route path="/customer/assist-requests" element={<ProtectedRoute roles={['customer']}><AssistRequestsPage /></ProtectedRoute>} />
             <Route path="/owner/employees" element={<ProtectedRoute roles={['business_owner']}><EmployeeListPage /></ProtectedRoute>} />
             <Route path="/owner/loans" element={<ProtectedRoute roles={['business_owner']}><LoanListPage /></ProtectedRoute>} />
 

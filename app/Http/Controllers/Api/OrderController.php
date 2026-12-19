@@ -776,7 +776,7 @@ class OrderController extends Controller
             $query->orderBy('created_at', 'desc');
         }
 
-        $orders = $query->with(['items.product', 'business', 'payments'])
+        $orders = $query->with(['items.product', 'business', 'payments', 'placedBy:id,name'])
             ->paginate($validated['per_page'] ?? 15);
 
         return response()->json($orders);
@@ -794,7 +794,7 @@ class OrderController extends Controller
             abort(403);
         }
 
-        $order->load(['items.product.category', 'payments', 'business', 'customer']);
+        $order->load(['items.product.category', 'payments', 'business', 'customer', 'placedBy:id,name']);
         if ($isOwner || $isEmployee || $isAdmin) {
             $order->load('claimer:id,name');
         }
@@ -808,7 +808,7 @@ class OrderController extends Controller
             abort(404);
         }
 
-        $order->load(['items.product.category', 'payments', 'business', 'customer']);
+        $order->load(['items.product.category', 'payments', 'business', 'customer', 'placedBy:id,name']);
 
         return response()->json($order);
     }
@@ -830,7 +830,7 @@ class OrderController extends Controller
         $businessIds = $user->businesses()->pluck('id');
 
         $query = Order::whereIn('business_id', $businessIds)
-            ->with(['customer', 'items.product', 'claimer:id,name']);
+            ->with(['customer', 'items.product', 'claimer:id,name', 'placedBy:id,name']);
 
         if (! empty($validated['business_id'])) {
             $query->where('business_id', $validated['business_id']);
@@ -894,7 +894,7 @@ class OrderController extends Controller
         $businessIds = $user->employees()->pluck('business_id');
 
         $orders = Order::whereIn('business_id', $businessIds)
-            ->with(['customer', 'items.product', 'claimer:id,name'])
+            ->with(['customer', 'items.product', 'claimer:id,name', 'placedBy:id,name'])
             ->orderBy('created_at', 'desc')
             ->paginate($request->per_page ?? 100);
 

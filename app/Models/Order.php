@@ -38,6 +38,17 @@ class Order extends Model
         return $this->belongsTo(Currency::class);
     }
 
+    /** Du4Me: the shop assistant who prepared this order for the customer (Req §5 step 11). */
+    public function placedBy()
+    {
+        return $this->belongsTo(User::class, 'placed_by');
+    }
+
+    public function assistedSession()
+    {
+        return $this->belongsTo(AssistedSession::class);
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class);

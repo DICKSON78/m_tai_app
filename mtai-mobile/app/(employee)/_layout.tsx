@@ -85,6 +85,8 @@ export default function EmployeeLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen name="du4me-assist" options={{ title: 'Du4Me', href: null }} />
+      <Tabs.Screen name="devices" options={{ title: 'Devices', href: null }} />
     </Tabs>
   );
 }

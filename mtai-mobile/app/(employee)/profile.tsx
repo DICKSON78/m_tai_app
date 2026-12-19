@@ -204,6 +204,8 @@ export default function EmployeeProfileScreen() {
       { icon: 'point-of-sale' as const, label: 'POS', onPress: () => router.navigate('/') },
       { icon: 'inventory-2' as const, label: 'Inventory', onPress: () => router.navigate('/inventory') },
       { icon: 'schedule' as const, label: 'Attendance', onPress: () => router.navigate('/attendance') },
+      { icon: 'support-agent' as const, label: 'Du4Me', onPress: () => router.push('/(employee)/du4me-assist') },
+      { icon: 'devices' as const, label: 'Devices', onPress: () => router.push('/(employee)/devices') },
       {
         icon: 'shopping-bag' as const,
         label: 'Personal Shop',

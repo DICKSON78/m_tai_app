@@ -93,6 +93,8 @@ const navConfig = {
         { label: 'People', items: [
             { to: '/owner/customers', label: 'Customers', icon: 'users' },
             { to: '/owner/trusted-access', label: 'Trusted stock view', icon: 'shield' },
+            { to: '/owner/du4me-assist', label: 'Du4Me (order for a customer)', icon: 'shopping-bag' },
+            { to: '/owner/assist-requests', label: 'Du4Me requests', icon: 'users' },
             { to: '/owner/employees', label: 'Employees', icon: 'user-group' },
         ]},
         { label: 'Business', items: [
@@ -169,6 +171,7 @@ const navConfig = {
             { to: '/employee/inventory', label: 'Inventory', icon: 'clipboard' },
             { to: '/employee/expenses', label: 'Expenses', icon: 'currency-dollar' },
             { to: '/employee/deliveries', label: 'Deliveries', icon: 'truck' },
+            { to: '/employee/du4me-assist', label: 'Du4Me (order for a customer)', icon: 'shopping-bag' },
         ]},
         { label: 'Account', items: [
             { to: '/employee/profile', label: 'Profile', icon: 'user' },
@@ -182,7 +185,8 @@ const navConfig = {
             { to: '/customer/deliveries', label: 'Deliveries', icon: 'truck' },
             { to: '/customer/incident-reports', label: 'Incident Reports', icon: 'shield' },
             { to: '/customer/wishlist', label: 'Wishlist', icon: 'heart' },
-            { to: '/customer/du4me', label: 'Du4Me', icon: 'shopping-bag' },
+            { to: '/customer/assist-requests', label: 'Du4Me requests', icon: 'users' },
+            { to: '/customer/du4me', label: 'Request a purchase', icon: 'shopping-bag' },
         ]},
         { label: 'Account', items: [
             { to: '/customer/profile', label: 'Profile', icon: 'user' },

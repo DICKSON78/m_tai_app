@@ -83,6 +83,11 @@ export default function SettingsScreen() {
       onPress: () => router.push('/change-password'),
     },
     {
+      icon: 'support-agent',
+      label: 'Du4Me requests',
+      onPress: () => router.push('/(customer)/assist-requests'),
+    },
+    {
       icon: 'devices',
       label: 'Devices',
       onPress: () => router.push('/(customer)/devices'),

@@ -171,6 +171,7 @@ export default function CustomerLayout() {
       <Tabs.Screen name="du4me" options={{ title: 'Du4Me', href: null }} />
       <Tabs.Screen name="transport-services" options={{ title: 'Transport services', href: null }} />
       <Tabs.Screen name="devices" options={{ title: 'Devices', href: null }} />
+      <Tabs.Screen name="assist-requests" options={{ title: 'Du4Me requests', href: null }} />
     </Tabs>
   );
 }

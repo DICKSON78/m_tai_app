@@ -102,7 +102,7 @@ class OrderClaimController extends Controller
             ->unique();
 
         if (! $allowed->contains($order->business_id)) {
-            abort(403, 'Huna ruhusa kwa agizo hili.');
+            abort(403, __('You do not have access to this order.'));
         }
     }
 

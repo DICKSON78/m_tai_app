@@ -12,6 +12,8 @@ export default function OwnerRootLayout() {
       <Stack.Screen name="order-detail" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="product-detail" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="devices" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="du4me-assist" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="assist-requests" options={{ animation: 'slide_from_right' }} />
     </Stack>
   );
 }

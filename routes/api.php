@@ -754,6 +754,23 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/deliveries/{delivery}/tracking', [DeliveryController::class, 'tracking']);
 
     // Req §4: signed-in devices (Guest Device sessions can be revoked remotely).
+    // Du4Me assisted purchasing (Req §5–6)
+    Route::prefix('assisted-sessions')->group(function () {
+        Route::get('/shops', [\App\Http\Controllers\Api\AssistedSessionController::class, 'shops']);
+        Route::post('/lookup', [\App\Http\Controllers\Api\AssistedSessionController::class, 'lookup'])->middleware('throttle:20,1');
+        Route::post('/', [\App\Http\Controllers\Api\AssistedSessionController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/', [\App\Http\Controllers\Api\AssistedSessionController::class, 'index']);
+        Route::get('/incoming', [\App\Http\Controllers\Api\AssistedSessionController::class, 'incoming']);
+        Route::get('/{session}', [\App\Http\Controllers\Api\AssistedSessionController::class, 'show'])->whereNumber('session');
+        Route::post('/{session}/verify', [\App\Http\Controllers\Api\AssistedSessionController::class, 'verify'])->middleware('throttle:10,1');
+        Route::put('/{session}/draft', [\App\Http\Controllers\Api\AssistedSessionController::class, 'saveDraft']);
+        Route::post('/{session}/submit', [\App\Http\Controllers\Api\AssistedSessionController::class, 'submit']);
+        Route::post('/{session}/cancel', [\App\Http\Controllers\Api\AssistedSessionController::class, 'cancel']);
+        Route::post('/{session}/approve', [\App\Http\Controllers\Api\AssistedSessionController::class, 'approve']);
+        Route::post('/{session}/decline', [\App\Http\Controllers\Api\AssistedSessionController::class, 'decline']);
+        Route::post('/{session}/send-back', [\App\Http\Controllers\Api\AssistedSessionController::class, 'sendBack']);
+        Route::post('/{session}/confirm', [\App\Http\Controllers\Api\AssistedSessionController::class, 'confirm']);
+    });
     Route::get('/sessions', [\App\Http\Controllers\Api\SessionController::class, 'index']);
     Route::delete('/sessions/others', [\App\Http\Controllers\Api\SessionController::class, 'destroyOthers']);
     Route::delete('/sessions/{session}', [\App\Http\Controllers\Api\SessionController::class, 'destroy'])->whereNumber('session');

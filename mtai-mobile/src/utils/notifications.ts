@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import { useAuthStore } from '../store/authStore';
 
 interface NotificationData {
-  type?: 'order_update' | 'delivery_update';
+  type?: 'order_update' | 'delivery_update' | 'assisted_session';
+  session_id?: number | string;
+  side?: 'customer' | 'assistant';
   order_id?: number | string;
   delivery_id?: number | string;
   [key: string]: unknown;
@@ -64,6 +67,17 @@ export function handleNotificationResponse(response: Notifications.NotificationR
             : '/(transporter)/delivery-detail',
           params: { id: String(data.delivery_id) },
         });
+      }
+      break;
+    }
+    case 'assisted_session': {
+      // Du4Me: the account holder approves/confirms; the assistant returns to the workspace.
+      const role = useAuthStore.getState().user?.role;
+      const group = role === 'business_owner' ? '/(owner)' : role === 'employee' ? '/(employee)' : '/(customer)';
+      if (data.side === 'assistant') {
+        router.push({ pathname: `${group}/du4me-assist` as any, params: { session: String(data.session_id ?? '') } });
+      } else {
+        router.push(`${group}/assist-requests` as any);
       }
       break;
     }

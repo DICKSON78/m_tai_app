@@ -237,6 +237,18 @@ export default function OwnerProfileScreen() {
       onPress: () => router.push('/reports'),
     },
     {
+      icon: 'support-agent',
+      label: 'Du4Me',
+      subtitle: 'Prepare an order for a customer',
+      onPress: () => router.push('/(owner)/du4me-assist'),
+    },
+    {
+      icon: 'how-to-reg',
+      label: 'Du4Me requests',
+      subtitle: 'Approve orders a supplier prepares for you',
+      onPress: () => router.push('/(owner)/assist-requests'),
+    },
+    {
       icon: 'devices',
       label: 'Devices',
       subtitle: 'Where you are signed in',
