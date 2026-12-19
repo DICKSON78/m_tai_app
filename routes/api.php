@@ -101,6 +101,7 @@ Route::post('/locations/streets', [LocationController::class, 'learnStreet']);
 Route::get('/public/shops/search', [ShopController::class, 'searchShops']);
 Route::get('/public/shops/{business}', [ShopController::class, 'openShop']);
 Route::get('/public/shops/{business}/products', [ShopController::class, 'shopProducts']);
+Route::get('/public/shops/{business}/closure-notice', [ShopController::class, 'closureNotice']);
 Route::get('/public/products', [ShopController::class, 'publicProducts']);
 Route::get('/public/shop/products/{product}', [ShopController::class, 'productDetail']);
 

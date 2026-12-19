@@ -50,6 +50,15 @@ class ShopController extends Controller
         ]);
     }
 
+    /** Req §14: warn at checkout when the shop is in its closure-warning window. */
+    public function closureNotice(Business $business)
+    {
+        return response()->json([
+            'business_id' => $business->id,
+            'closure_notice' => $this->lifecycle()->closureNotice($business),
+        ]);
+    }
+
     public function shopProducts(Request $request, Business $business)
     {
         if (! $this->isPubliclyAvailable($business)) {

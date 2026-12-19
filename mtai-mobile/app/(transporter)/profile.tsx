@@ -187,6 +187,7 @@ export default function TransporterProfileScreen() {
     { icon: 'map', label: 'Deliveries map', subtitle: 'Pickup points around you', onPress: () => router.push('/map') },
     { icon: 'report-problem', label: 'My Reports', subtitle: 'Incident reports and their status', onPress: () => router.push('/(transporter)/reports') },
     { icon: 'add-alert', label: 'Report an incident', subtitle: 'Accident, breakdown, theft or other', onPress: () => router.push('/(transporter)/report-incident'), testID: 'menu-report' },
+    { icon: 'info-outline', label: 'Transport services', subtitle: 'Delivery options and the inspection rule', onPress: () => router.push('/(transporter)/transport-services') },
     { icon: 'shopping-bag', label: 'Personal Shop', subtitle: 'Buy for yourself', onPress: () => { enterPersonalMode(); router.replace('/(customer)'); } },
   ];
   const account: MenuItem[] = [

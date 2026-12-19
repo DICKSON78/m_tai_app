@@ -94,6 +94,12 @@ export default function ProfileScreen() {
       onPress: () => router.push('/(customer)/du4me'),
     },
     {
+      icon: 'info-outline',
+      label: 'Transport services',
+      subtitle: 'Delivery options and how M-TAI transport works',
+      onPress: () => router.push('/(customer)/transport-services'),
+    },
+    {
       icon: 'report-problem',
       label: 'My Incident Reports',
       subtitle: 'Report and follow delivery incidents',

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import ClosureNoticeBanner from '../../components/ClosureNoticeBanner';
 import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import { useAuth } from '../../contexts/AuthContext';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
@@ -47,6 +48,18 @@ export default function CheckoutPage() {
     const base = isPersonalPath() ? '/personal' : '/customer';
 
     const [items, setItems] = useState([]);
+    const [closureNotice, setClosureNotice] = useState(null);
+    const cartBusinessId = items[0]?.business_id;
+
+    // Req §14: warn before ordering from a shop that may close soon.
+    useEffect(() => {
+        if (!cartBusinessId) { setClosureNotice(null); return; }
+        let alive = true;
+        api.get(`/public/shops/${cartBusinessId}/closure-notice`)
+            .then((res) => { if (alive) setClosureNotice(res.data?.closure_notice || null); })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [cartBusinessId]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('mobile_money');
@@ -235,6 +248,7 @@ export default function CheckoutPage() {
             />
 
             <div className="px-4 pb-8 flex flex-col gap-4" style={{ background: '#F8FAFC' }}>
+                <ClosureNoticeBanner notice={closureNotice} />
                 {error && (
                     <div className="text-[12px] px-4 py-3 rounded-lg" style={{ background: '#FEE2E2', color: '#B91C1C' }}>
                         {error}

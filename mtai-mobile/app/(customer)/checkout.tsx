@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -14,6 +14,7 @@ import { personalApiPath } from '../../src/api/personalMode';
 import AlertModal from '../../src/components/AlertModal';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
+import ClosureNoticeBanner, { ClosureNotice } from '../../src/components/ClosureNoticeBanner';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import Input from '../../src/components/Input';
@@ -78,6 +79,20 @@ export default function CheckoutScreen() {
   const [orderError, setOrderError] = useState<string | null>(null);
 
   const businessId = useCartStore((s) => s.businessId);
+  const [closureNotice, setClosureNotice] = useState<ClosureNotice | null>(null);
+
+  // Req §14: warn before ordering from a shop that may close soon.
+  useEffect(() => {
+    if (businessId == null) return;
+    let alive = true;
+    api
+      .get(`/public/shops/${businessId}/closure-notice`)
+      .then((res) => alive && setClosureNotice(res.data?.closure_notice ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [businessId]);
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponAppliedCode, setCouponAppliedCode] = useState<string | null>(null);
@@ -248,6 +263,7 @@ export default function CheckoutScreen() {
         />
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ClosureNoticeBanner notice={closureNotice} />
           <Input
             label="Full Name"
             value={fullName}
