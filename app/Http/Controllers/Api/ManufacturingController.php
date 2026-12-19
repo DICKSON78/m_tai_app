@@ -85,13 +85,15 @@ class ManufacturingController extends Controller
         return response()->json($bom->load('items.product:id,name,unit,buying_price'), 201);
     }
 
-    public function showBom(BillOfMaterial $bom)
+    public function showBom(Request $request, BillOfMaterial $bom)
     {
+        $this->ensureOwned($request, $bom);
         return response()->json($bom->load('items.product:id,name,unit,buying_price', 'product:id,name,unit'));
     }
 
     public function updateBom(Request $request, BillOfMaterial $bom)
     {
+        $this->ensureOwned($request, $bom);
         $v = $request->validate([
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
@@ -121,8 +123,9 @@ class ManufacturingController extends Controller
         return response()->json($bom->load('items.product:id,name,unit,buying_price'));
     }
 
-    public function destroyBom(BillOfMaterial $bom)
+    public function destroyBom(Request $request, BillOfMaterial $bom)
     {
+        $this->ensureOwned($request, $bom);
         $bom->items()->delete();
         $bom->delete();
 
@@ -175,13 +178,15 @@ class ManufacturingController extends Controller
         return response()->json($wo->load('billOfMaterial:id,name,code'), 201);
     }
 
-    public function showWorkOrder(WorkOrder $workOrder)
+    public function showWorkOrder(Request $request, WorkOrder $workOrder)
     {
+        $this->ensureOwned($request, $workOrder);
         return response()->json($workOrder->load('billOfMaterial:id,name,code'));
     }
 
     public function updateWorkOrder(Request $request, WorkOrder $workOrder)
     {
+        $this->ensureOwned($request, $workOrder);
         $v = $request->validate([
             'status' => 'sometimes|in:draft,planned,in_progress,on_hold,completed,cancelled',
             'quantity_completed' => 'nullable|integer|min:0',
@@ -246,11 +251,18 @@ class ManufacturingController extends Controller
         return response()->json($workOrder->load('billOfMaterial:id,name,code'));
     }
 
-    public function destroyWorkOrder(WorkOrder $workOrder)
+    public function destroyWorkOrder(Request $request, WorkOrder $workOrder)
     {
+        $this->ensureOwned($request, $workOrder);
         $workOrder->delete();
 
         return response()->json(['message' => 'Work order deleted']);
+    }
+
+    /** Records of another business are reported as not found. */
+    private function ensureOwned(Request $request, $model): void
+    {
+        abort_unless((int) $model->business_id === (int) $this->businessId($request), 404);
     }
 
     // ── Summary ────────────────────────────────────────

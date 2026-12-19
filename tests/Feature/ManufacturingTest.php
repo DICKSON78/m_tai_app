@@ -119,4 +119,36 @@ class ManufacturingTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_owner_cannot_touch_another_business_bom_or_work_order(): void
+    {
+        $bom = BillOfMaterial::create([
+            'business_id' => $this->business->id,
+            'name' => 'Private BOM',
+            'code' => 'BOM-PRV',
+            'product_id' => Product::factory()->create(['business_id' => $this->business->id])->id,
+            'status' => 'active',
+        ]);
+        $wo = WorkOrder::create([
+            'business_id' => $this->business->id,
+            'order_number' => 'WO-PRV',
+            'product_name' => 'Private',
+            'quantity_planned' => 5,
+            'status' => 'planned',
+            'created_by' => $this->owner->id,
+        ]);
+
+        $other = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $otherBiz = Business::factory()->create(['user_id' => $other->id]);
+        $other->update(['current_business_id' => $otherBiz->id]);
+
+        $this->actingAs($other)->getJson("/api/owner/manufacturing/boms/{$bom->id}")->assertNotFound();
+        $this->actingAs($other)->putJson("/api/owner/manufacturing/boms/{$bom->id}", ['name' => 'x'])->assertNotFound();
+        $this->actingAs($other)->deleteJson("/api/owner/manufacturing/boms/{$bom->id}")->assertNotFound();
+        $this->actingAs($other)->putJson("/api/owner/manufacturing/work-orders/{$wo->id}", ['status' => 'cancelled'])->assertNotFound();
+        $this->actingAs($other)->deleteJson("/api/owner/manufacturing/work-orders/{$wo->id}")->assertNotFound();
+
+        $this->assertDatabaseHas('bill_of_materials', ['id' => $bom->id, 'name' => 'Private BOM']);
+        $this->assertDatabaseHas('work_orders', ['id' => $wo->id, 'status' => 'planned']);
+    }
 }
