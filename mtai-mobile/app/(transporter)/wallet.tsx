@@ -8,6 +8,7 @@ import Gradient from '../../src/components/transport/Gradient';
 import { WeekBars, type Wallet } from '../../src/components/transport/WalletCard';
 import { COLORS, FONTS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { formatMoney } from '../../src/utils/transport';
+import SegmentTabs from '../../src/components/SegmentTabs';
 
 const BG = COLORS.background;
 const CARD = COLORS.white;
@@ -64,15 +65,15 @@ export default function TransporterWallet() {
           </Text>
         </View>
 
-        <View style={styles.tabs}>
-          {(['earnings', 'deductions'] as const).map((k) => (
-            <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.tab, tab === k && styles.tabOn]}>
-              <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>
-                {k === 'earnings' ? `Earnings (${wallet?.completed_jobs ?? 0})` : `Deductions (${wallet?.deduction_items.length ?? 0})`}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SegmentTabs
+          style={{ marginHorizontal: 0 }}
+          tabs={[
+            { key: 'earnings', label: 'Earnings', count: wallet?.completed_jobs ?? 0 },
+            { key: 'deductions', label: 'Deductions', count: wallet?.deduction_items.length ?? 0 },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
 
         {tab === 'earnings'
           ? (wallet?.recent ?? []).map((r) => (

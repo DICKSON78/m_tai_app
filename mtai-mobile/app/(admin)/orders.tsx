@@ -17,6 +17,7 @@ import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import SearchBar from '../../src/components/SearchBar';
 import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
+import SegmentTabs from '../../src/components/SegmentTabs';
 
 interface AdminOrder {
   id: number;
@@ -287,28 +288,12 @@ export default function AdminOrdersScreen() {
           onChangeText={setSearchQuery}
           placeholder="Search by order number or customer"
         />
-        <View style={styles.filterRow}>
-          {statusFilters.map((f) => (
-            <TouchableOpacity
-              key={f.value}
-              onPress={() => setStatusFilter(f.value)}
-              activeOpacity={0.7}
-              style={[
-                styles.filterChip,
-                statusFilter === f.value && styles.filterChipActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  statusFilter === f.value && styles.filterChipTextActive,
-                ]}
-              >
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SegmentTabs
+          style={{ marginHorizontal: 0, marginTop: SPACING.sm }}
+          tabs={statusFilters.map((f) => ({ key: f.value || 'all', label: f.label }))}
+          value={statusFilter || 'all'}
+          onChange={(k) => setStatusFilter(k === 'all' ? '' : k)}
+        />
       </View>
       <FlatList
         data={orders}

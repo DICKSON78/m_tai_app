@@ -6,6 +6,7 @@ import { COLORS, FONTS, RADIUS, SPACING } from '../constants/theme';
 import { confirmAction, showMessage } from '../utils/dialog';
 import { extractErrorMessage } from '../utils/transport';
 import Button from './Button';
+import SegmentTabs from './SegmentTabs';
 
 export interface SavedOrderLine {
   id: number;
@@ -130,24 +131,21 @@ export default function SavedOrdersBar({ shopId, items, onLoad, onNew }: Props) 
 
   return (
     <View style={styles.wrap} testID="saved-orders">
-      <View style={styles.segment}>
-        {(['new', 'existing'] as const).map((m) => (
-          <TouchableOpacity
-            key={m}
-            testID={`saved-mode-${m}`}
-            style={[styles.segBtn, mode === m && styles.segBtnActive]}
-            onPress={() => {
-              setMode(m);
-              if (m === 'new') {
-                setActive(null);
-                onNew();
-              }
-            }}
-          >
-            <Text style={[styles.segText, mode === m && styles.segTextActive]}>{m === 'new' ? 'New Order' : `Edit Existing (${lists.length})`}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <SegmentTabs
+        style={{ marginHorizontal: 0, marginBottom: 0 }}
+        tabs={[
+          { key: 'new', label: 'New Order' },
+          { key: 'existing', label: 'Edit Existing', count: lists.length },
+        ]}
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          if (m === 'new') {
+            setActive(null);
+            onNew();
+          }
+        }}
+      />
 
       {mode === 'existing' ? (
         lists.length === 0 ? (

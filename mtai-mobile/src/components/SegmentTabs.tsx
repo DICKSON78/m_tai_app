@@ -21,6 +21,21 @@ const DEFAULT_ICONS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
   pending: 'schedule',
   processing: 'autorenew',
   completed: 'check-circle',
+  today: 'today',
+  week: 'date-range',
+  month: 'calendar-month',
+  custom: 'tune',
+  confirmed: 'thumb-up-off-alt',
+  earnings: 'payments',
+  deductions: 'remove-circle-outline',
+  leads: 'person-search',
+  deals: 'handshake',
+  activities: 'event-note',
+  activity: 'event-note',
+  browse: 'shopping-bag',
+  create_order: 'assignment',
+  new: 'add-circle-outline',
+  existing: 'bookmarks',
 };
 
 /** Pill tab bar: icon over label; the active tab sits on a soft teal pill. */

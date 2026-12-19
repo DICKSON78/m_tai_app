@@ -35,6 +35,7 @@ import ExcelImportButton from '../../src/components/ExcelImportButton';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
+import SegmentTabs from '../../src/components/SegmentTabs';
 
 type ShopMode = 'browse' | 'create_order';
 type CreateOrderStep = 'entry' | 'preview' | 'direct_submit';
@@ -524,38 +525,15 @@ export default function ShopDetailScreen() {
         </Card>
 
         {/* Mode Switcher: Browse & Cart vs Create Order */}
-        <View style={styles.modeTabs}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setMode('browse')}
-            style={[styles.modeTab, mode === 'browse' && styles.modeTabActive]}
-          >
-            <MaterialIcons
-              name="shopping-bag"
-              size={16}
-              color={mode === 'browse' ? COLORS.white : COLORS.gray[600]}
-            />
-            <Text style={[styles.modeTabText, mode === 'browse' && styles.modeTabTextActive]}>
-              Browse & Cart
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setMode('create_order')}
-            style={[styles.modeTab, mode === 'create_order' && styles.modeTabActive]}
-          >
-            <MaterialIcons
-              name="assignment"
-              size={16}
-              color={mode === 'create_order' ? COLORS.white : COLORS.gray[600]}
-            />
-            <Text
-              style={[styles.modeTabText, mode === 'create_order' && styles.modeTabTextActive]}
-            >
-              Create Order
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <SegmentTabs
+          style={{ marginHorizontal: 0 }}
+          tabs={[
+            { key: 'browse', label: 'Browse & Cart' },
+            { key: 'create_order', label: 'Create Order' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
 
         {mode === 'browse' ? (
           <View style={styles.browseWrap}>

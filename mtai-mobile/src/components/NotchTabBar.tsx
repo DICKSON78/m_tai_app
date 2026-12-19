@@ -39,6 +39,8 @@ export default function NotchTabBar({ state, descriptors, navigation }: BottomTa
       };
     })
     .filter((t): t is NonNullable<typeof t> => t !== null);
+  // A hidden screen with no parent tab (e.g. admin orders) keeps the first tab lit.
+  if (tabs.length && !tabs.some((t) => t.active)) tabs[0].active = true;
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.active));
   const activeIcon = tabs[activeIndex]?.icon ?? 'circle';

@@ -17,6 +17,7 @@ import Header from '../../../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
 import Gradient from '../../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../../src/components/Header';
+import SegmentTabs from '../../../../src/components/SegmentTabs';
 
 interface Lead {
   id: number;
@@ -224,27 +225,15 @@ export default function CRMScreen() {
 
   const listComponent = (
     <>
-      <View style={styles.tabWrap}>
-        {SEGMENTS.map((seg) => {
-          const active = segment === seg.key;
-          const count =
-            seg.key === 'leads' ? leads.length : seg.key === 'deals' ? deals.length : activities.length;
-          return (
-            <TouchableOpacity
-              key={seg.key}
-              activeOpacity={0.8}
-              style={styles.tab}
-              onPress={() => setSegment(seg.key)}
-            >
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{seg.label}</Text>
-              <View style={[styles.tabCount, active && styles.tabCountActive]}>
-                <Text style={[styles.tabCountText, active && styles.tabCountTextActive]}>{count}</Text>
-              </View>
-              <View style={[styles.tabIndicator, active && styles.tabIndicatorActive]} />
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <SegmentTabs
+        tabs={SEGMENTS.map((seg) => ({
+          key: seg.key,
+          label: seg.label,
+          count: seg.key === 'leads' ? leads.length : seg.key === 'deals' ? deals.length : activities.length,
+        }))}
+        value={segment}
+        onChange={setSegment}
+      />
 
       {error ? (
         <View style={styles.errorBanner}>

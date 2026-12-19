@@ -21,6 +21,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/
 import { useAuthStore } from '../../../src/store/authStore';
 import Gradient from '../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../src/components/Header';
+import SegmentTabs from '../../../src/components/SegmentTabs';
 
 type RangeKey = 'today' | 'week' | 'month' | 'custom';
 
@@ -492,21 +493,7 @@ export default function OwnerReportsScreen() {
           )}
         </View>
 
-        <View style={styles.chipRow}>
-          {RANGES.map(({ key, label }) => {
-            const isActive = range === key;
-            return (
-              <TouchableOpacity
-                key={key}
-                onPress={() => selectRange(key)}
-                activeOpacity={0.8}
-                style={[styles.chip, isActive && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, isActive && styles.chipTextActive]}>{label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <SegmentTabs style={{ marginHorizontal: 0 }} tabs={RANGES} value={range} onChange={selectRange} />
 
         {range === 'custom' ? (
           <Card style={styles.customCard}>
