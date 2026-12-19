@@ -143,6 +143,7 @@ class DeliveryController extends Controller
             }
         }
 
+        \App\Support\DeliveryCovers::attach([$delivery]);
         return response()->json($delivery->load([
             'order:id,transaction_code,total',
             'customer:id,full_name,phone',

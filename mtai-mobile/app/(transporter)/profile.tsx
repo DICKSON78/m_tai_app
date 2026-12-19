@@ -1,4 +1,6 @@
 import { LanguageRow } from '../../src/components/LanguageToggle';
+import Gradient from '../../src/components/transport/Gradient';
+import WalletCard, { type Wallet } from '../../src/components/transport/WalletCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -77,7 +79,10 @@ export default function TransporterProfileScreen() {
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [savingProfile, setSavingProfile] = useState(false);
 
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+
   const loadData = useCallback(async () => {
+    api.get('/transporter/wallet').then((r) => setWallet(r.data as Wallet)).catch(() => {});
     setLoadError(null);
     const [profileRes, statsRes] = await Promise.allSettled([
       api.get('/transporter/profile'),
@@ -226,6 +231,14 @@ export default function TransporterProfileScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       >
+        <View style={styles.cover}>
+          <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
+          <View style={styles.coverRoad}>
+            {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={styles.coverStripe} />)}
+          </View>
+          <MaterialIcons name="local-shipping" size={92} color="rgba(255,255,255,0.18)" style={styles.coverTruck} />
+          <Text style={styles.coverEyebrow}>M-TAI • TRANSPORT</Text>
+        </View>
         <View style={styles.userCard}>
           {avatarUri ? (
             <Avatar uri={avatarUri} name={name} size={60} />
@@ -259,6 +272,10 @@ export default function TransporterProfileScreen() {
             <Text style={styles.statValue}>{completionRate.toFixed(0)}%</Text>
             <Text style={styles.statLabel}>Completion</Text>
           </View>
+        </View>
+
+        <View style={{ marginTop: SPACING.md }}>
+          <WalletCard wallet={wallet} onPress={() => router.push('/(transporter)/wallet')} />
         </View>
 
         <Text style={styles.groupTitle}>Availability</Text>
@@ -344,7 +361,12 @@ export default function TransporterProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  userCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, ...SHADOWS.md },
+  cover: { height: 140, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'flex-start', padding: SPACING.md },
+  coverRoad: { position: 'absolute', left: 0, right: 0, bottom: 34, flexDirection: 'row', justifyContent: 'space-around', opacity: 0.3 },
+  coverStripe: { width: 28, height: 4, borderRadius: 2, backgroundColor: '#fff' },
+  coverTruck: { position: 'absolute', right: 18, top: 14 },
+  coverEyebrow: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)' },
+  userCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, marginTop: -48, marginHorizontal: SPACING.md, ...SHADOWS.md },
   avatarCircle: { width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.primaryDark },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

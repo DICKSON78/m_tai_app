@@ -6,11 +6,11 @@ import { router, useFocusEffect } from 'expo-router';
 import api from '../../src/api/client';
 import Gradient from '../../src/components/transport/Gradient';
 import { WeekBars, type Wallet } from '../../src/components/transport/WalletCard';
-import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
+import { COLORS, FONTS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { formatMoney } from '../../src/utils/transport';
 
-const BG = '#0B0F1A';
-const CARD = '#151B2B';
+const BG = COLORS.background;
+const CARD = COLORS.white;
 
 /** Earnings statement for the driver: what was earned, deducted and is still on the road. */
 export default function TransporterWallet() {
@@ -28,10 +28,10 @@ export default function TransporterWallet() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.back}>
-          <MaterialIcons name="arrow-back" size={22} color={COLORS.white} />
+          <MaterialIcons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Wallet</Text>
       </View>
@@ -58,7 +58,7 @@ export default function TransporterWallet() {
         </View>
 
         <View style={styles.note}>
-          <MaterialIcons name="info-outline" size={18} color="#9CA3AF" />
+          <MaterialIcons name="info-outline" size={18} color={COLORS.primaryDark} />
           <Text style={styles.noteText}>
             Earnings are the agreed fare of each delivered job, less any deduction approved after an incident. Payment is settled with the shop or M-TAI outside the app; this is your statement.
           </Text>
@@ -81,26 +81,26 @@ export default function TransporterWallet() {
                 style={styles.row}
                 onPress={() => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(r.delivery_id) } })}
               >
-                <View style={[styles.rowIcon, { backgroundColor: 'rgba(0,212,170,0.15)' }]}>
+                <View style={[styles.rowIcon, { backgroundColor: COLORS.teal[50] }]}>
                   <MaterialIcons name="south-west" size={16} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle} numberOfLines={1}>{r.from} → {r.to}</Text>
                   <Text style={styles.rowSub}>#{r.delivery_id} · {r.shop ?? 'M-TAI'} · {new Date(r.date).toLocaleDateString()}</Text>
                 </View>
-                <Text style={[styles.rowAmt, { color: COLORS.primary }]}>+{formatMoney(r.amount)}</Text>
+                <Text style={[styles.rowAmt, { color: COLORS.primaryDark }]}>+{formatMoney(r.amount)}</Text>
               </TouchableOpacity>
             ))
           : (wallet?.deduction_items ?? []).map((d, i) => (
               <View key={i} style={styles.row}>
-                <View style={[styles.rowIcon, { backgroundColor: 'rgba(239,68,68,0.15)' }]}>
-                  <MaterialIcons name="north-east" size={16} color="#F87171" />
+                <View style={[styles.rowIcon, { backgroundColor: COLORS.red[50] }]}>
+                  <MaterialIcons name="north-east" size={16} color={COLORS.red[500]} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle} numberOfLines={2}>{d.reason || 'Approved deduction'}</Text>
                   <Text style={styles.rowSub}>#{d.delivery_id}{d.date ? ` · ${new Date(d.date).toLocaleDateString()}` : ''}</Text>
                 </View>
-                <Text style={[styles.rowAmt, { color: '#F87171' }]}>-{formatMoney(d.amount)}</Text>
+                <Text style={[styles.rowAmt, { color: COLORS.red[500] }]}>-{formatMoney(d.amount)}</Text>
               </View>
             ))}
         {tab === 'earnings' && !wallet?.recent.length ? <Text style={styles.empty}>Delivered jobs will appear here.</Text> : null}
@@ -132,8 +132,8 @@ function Period({ label, value }: { label: string; value: number }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.white },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', ...SHADOWS.sm },
+  headerTitle: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.text },
   balance: { borderRadius: 24, overflow: 'hidden', padding: 20 },
   eyebrow: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.85)' },
   amount: { fontFamily: FONTS.bold, fontSize: 36, color: COLORS.white, marginTop: 6 },
@@ -142,20 +142,20 @@ const styles = StyleSheet.create({
   splitLabel: { fontFamily: FONTS.medium, fontSize: 10, color: 'rgba(255,255,255,0.75)' },
   splitValue: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.white },
   periods: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  period: { flex: 1, backgroundColor: CARD, borderRadius: 14, padding: 12 },
-  periodLabel: { fontFamily: FONTS.medium, fontSize: 11, color: '#9CA3AF' },
-  periodValue: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.white, marginTop: 4 },
-  note: { flexDirection: 'row', gap: 8, backgroundColor: CARD, borderRadius: 14, padding: 12, marginTop: 14 },
-  noteText: { flex: 1, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, color: '#9CA3AF' },
-  tabs: { flexDirection: 'row', backgroundColor: CARD, borderRadius: 999, padding: 4, marginTop: 18, marginBottom: 10 },
+  period: { flex: 1, backgroundColor: CARD, borderRadius: 14, padding: 12, ...SHADOWS.sm },
+  periodLabel: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.textLight },
+  periodValue: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text, marginTop: 4 },
+  note: { flexDirection: 'row', gap: 8, backgroundColor: COLORS.teal[50], borderRadius: 14, padding: 12, marginTop: 14 },
+  noteText: { flex: 1, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, color: COLORS.textLight },
+  tabs: { flexDirection: 'row', backgroundColor: COLORS.gray[100], borderRadius: 999, padding: 4, marginTop: 18, marginBottom: 10 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999 },
-  tabOn: { backgroundColor: COLORS.white },
-  tabText: { fontFamily: FONTS.semibold, fontSize: 13, color: '#9CA3AF' },
+  tabOn: { backgroundColor: COLORS.white, ...SHADOWS.sm },
+  tabText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.textLight },
   tabTextOn: { color: COLORS.secondary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 14, padding: 12, marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, ...SHADOWS.sm, borderRadius: 14, padding: 12, marginBottom: 8 },
   rowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.white },
-  rowSub: { fontFamily: FONTS.regular, fontSize: 11, color: '#9CA3AF', marginTop: 1 },
+  rowTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.text },
+  rowSub: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.textLight, marginTop: 1 },
   rowAmt: { fontFamily: FONTS.bold, fontSize: 13 },
-  empty: { fontFamily: FONTS.regular, fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 16 },
+  empty: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.textLight, textAlign: 'center', marginTop: 16 },
 });

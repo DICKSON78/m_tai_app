@@ -24,6 +24,7 @@ import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import ChipGroup from '../../src/components/ChipGroup';
+import CargoPoster from '../../src/components/transport/CargoPoster';
 import { confirmAction, showMessage } from '../../src/utils/dialog';
 import { CARGO_DAMAGE, CARGO_STATUSES, deliveryLabel } from '../../src/utils/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -363,17 +364,20 @@ export default function DeliveryDetailScreen() {
           />
         }
       >
-        <Card style={styles.section}>
-          <View style={styles.summaryRow}>
-            <Badge label={meta.label} color={meta.color} />
-            <PriceTag price={Number(delivery.offered_price ?? order?.total ?? 0)} />
+        <View style={styles.poster}>
+          <CargoPoster delivery={delivery} style={StyleSheet.absoluteFill} iconSize={72} />
+          <View style={styles.posterTop}>
+            <View style={[styles.posterStatus, { backgroundColor: meta.color }]}>
+              <Text style={styles.posterStatusText}>{meta.label.toUpperCase()}</Text>
+            </View>
+            <Text style={styles.posterFare}>TZS {Number(delivery.offered_price ?? order?.total ?? 0).toLocaleString()}</Text>
           </View>
-          <Text style={styles.orderNumber}>{orderLabel(delivery)}</Text>
-          {delivery.item_description ? (
-            <Text style={styles.etaText}>{delivery.item_description}</Text>
-          ) : null}
-          {eta ? <Text style={styles.etaText}>Accepted · {eta}</Text> : null}
-        </Card>
+          <View style={styles.posterBottom}>
+            <Text style={styles.posterTitle}>{orderLabel(delivery)}</Text>
+            {delivery.item_description ? <Text style={styles.posterSub} numberOfLines={2}>{delivery.item_description}</Text> : null}
+            {eta ? <Text style={styles.posterSub}>Accepted · {eta}</Text> : null}
+          </View>
+        </View>
 
         {flowIndex >= 0 ? (
           <Card style={styles.section}>
@@ -641,6 +645,14 @@ export default function DeliveryDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  poster: { height: 210, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'space-between', marginBottom: SPACING.md, ...SHADOWS.md },
+  posterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACING.sm + 4 },
+  posterStatus: { borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4 },
+  posterStatusText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, color: COLORS.white },
+  posterFare: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.white, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  posterBottom: { padding: SPACING.md },
+  posterTitle: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.white },
+  posterSub: { fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
   inspectNotice: { flexDirection: 'row', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2, marginBottom: SPACING.sm },
   inspectText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text, lineHeight: 18 },
   codeInput: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, letterSpacing: 6, textAlign: 'center' },

@@ -182,7 +182,7 @@ export default function TransporterHome() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
@@ -198,10 +198,10 @@ export default function TransporterHome() {
             <Text style={styles.userName} numberOfLines={1}>{name}</Text>
           </View>
           <TouchableOpacity testID="open-map" style={styles.roundButton} onPress={() => router.push('/map')}>
-            <MaterialIcons name="map" size={20} color={COLORS.white} />
+            <MaterialIcons name="map" size={20} color={COLORS.primaryDark} />
           </TouchableOpacity>
           <TouchableOpacity testID="open-notifications" style={styles.roundButton} onPress={() => router.push('/(transporter)/notifications')}>
-            <MaterialIcons name="notifications-none" size={22} color={COLORS.white} />
+            <MaterialIcons name="notifications-none" size={22} color={COLORS.primaryDark} />
             {unread > 0 ? (
               <View style={styles.dot}>
                 <Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text>
@@ -212,7 +212,7 @@ export default function TransporterHome() {
 
         {/* Online chip */}
         <View style={styles.onlineRow}>
-          <View style={[styles.onlineDot, { backgroundColor: online ? COLORS.primary : '#6B7280' }]} />
+          <View style={[styles.onlineDot, { backgroundColor: online ? COLORS.primary : COLORS.gray[400] }]} />
           <View style={{ flex: 1 }}>
             <Text style={styles.onlineTitle}>{online ? 'You are online' : 'You are offline'}</Text>
             <Text style={styles.onlineSub}>{online ? 'Nearby loads will be offered to you.' : 'Go online to receive load requests.'}</Text>
@@ -222,14 +222,14 @@ export default function TransporterHome() {
             value={online}
             disabled={savingOnline}
             onValueChange={toggleOnline}
-            trackColor={{ false: '#374151', true: COLORS.primaryDark }}
-            thumbColor={online ? COLORS.primary : '#9CA3AF'}
+            trackColor={{ false: COLORS.gray[300], true: COLORS.primary }}
+            thumbColor={COLORS.white}
           />
         </View>
 
         {error ? (
           <TouchableOpacity style={styles.errorBanner} onPress={refresh}>
-            <MaterialIcons name="error-outline" size={18} color="#FCA5A5" />
+            <MaterialIcons name="error-outline" size={18} color={COLORS.red[700]} />
             <Text style={styles.errorText}>{error} Tap to retry.</Text>
           </TouchableOpacity>
         ) : null}
@@ -283,8 +283,8 @@ export default function TransporterHome() {
           </TouchableOpacity>
         ) : (
           <View style={[styles.hero, styles.heroEmpty]}>
-            <Gradient colors={['#1F2937', '#0B0F1A']} />
-            <MaterialIcons name="local-shipping" size={56} color="rgba(255,255,255,0.25)" />
+            <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
+            <MaterialIcons name="local-shipping" size={56} color="rgba(255,255,255,0.5)" />
             <Text style={styles.heroTitle}>No trip in progress</Text>
             <Text style={styles.heroShop}>Pick a load below to start your next trip.</Text>
           </View>
@@ -318,7 +318,7 @@ export default function TransporterHome() {
         <Row title="Loads near you" action={available.length ? `${available.length}` : undefined} />
         {available.length === 0 ? (
           <View style={styles.emptyCard}>
-            <MaterialIcons name="inventory-2" size={22} color="#6B7280" />
+            <MaterialIcons name="inventory-2" size={22} color={COLORS.gray[400]} />
             <Text style={styles.emptyText}>No loads right now. New loads near you appear here.</Text>
           </View>
         ) : (
@@ -399,8 +399,8 @@ function Row({ title, action, onAction }: { title: string; action?: string; onAc
 
 const W = Dimensions.get('window').width;
 const LOAD_W = Math.min(280, W * 0.72);
-const BG = '#0B0F1A';
-const CARD = '#151B2B';
+const BG = COLORS.background;
+const CARD = COLORS.white;
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: BG },
@@ -409,22 +409,22 @@ const styles = StyleSheet.create({
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.secondary },
   headerText: { flex: 1 },
-  greeting: { fontFamily: FONTS.regular, fontSize: 12, color: '#9CA3AF' },
-  userName: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.white },
-  roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  greeting: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.textLight },
+  userName: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.text },
+  roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center', ...SHADOWS.sm },
   dot: { position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   dotText: { fontFamily: FONTS.bold, fontSize: 9, color: COLORS.white },
-  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: SPACING.md },
+  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, ...SHADOWS.sm, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: SPACING.md },
   onlineDot: { width: 10, height: 10, borderRadius: 5 },
-  onlineTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white },
-  onlineSub: { fontFamily: FONTS.regular, fontSize: 11, color: '#9CA3AF' },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(239,68,68,0.15)', borderRadius: 12, padding: 12, marginBottom: SPACING.md },
-  errorText: { flex: 1, fontFamily: FONTS.medium, fontSize: 12, color: '#FCA5A5' },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: CARD, borderRadius: 18, padding: 10, marginBottom: SPACING.md, borderWidth: 1, borderColor: 'rgba(0,212,170,0.5)' },
+  onlineTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.text },
+  onlineSub: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.textLight },
+  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: COLORS.red[50], borderRadius: 12, padding: 12, marginBottom: SPACING.md },
+  errorText: { flex: 1, fontFamily: FONTS.medium, fontSize: 12, color: COLORS.red[700] },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: CARD, ...SHADOWS.sm, borderRadius: 18, padding: 10, marginBottom: SPACING.md, borderWidth: 1, borderColor: 'rgba(0,212,170,0.5)' },
   offerThumb: { width: 54, height: 54, borderRadius: 12 },
   offerEyebrow: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.2, color: COLORS.primary },
-  offerTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white, marginTop: 2 },
-  offerFare: { fontFamily: FONTS.medium, fontSize: 12, color: '#D1D5DB', marginTop: 2 },
+  offerTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.text, marginTop: 2 },
+  offerFare: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.textLight, marginTop: 2 },
   hero: { height: 380, borderRadius: 24, overflow: 'hidden', marginBottom: 18, justifyContent: 'space-between', backgroundColor: CARD },
   heroEmpty: { height: 200, alignItems: 'center', justifyContent: 'center', gap: 6, padding: SPACING.lg },
   heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 },
@@ -442,8 +442,8 @@ const styles = StyleSheet.create({
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
   ghostText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, marginTop: 4 },
-  sectionTitle: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.white },
-  sectionAction: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primary },
+  sectionTitle: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text },
+  sectionAction: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
   rail: { gap: 12, paddingBottom: 22, paddingRight: SPACING.md },
   poster: { width: 150, height: 220, borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: CARD },
   posterBadge: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
@@ -458,11 +458,11 @@ const styles = StyleSheet.create({
   kmText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.white },
   acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: COLORS.primary, borderRadius: 12, paddingVertical: 11, marginTop: 8 },
   acceptText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.secondary },
-  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 16, padding: 16, marginBottom: 22 },
-  emptyText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: '#9CA3AF' },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, borderRadius: 14, padding: 12, marginBottom: 8 },
-  recentIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,212,170,0.15)', alignItems: 'center', justifyContent: 'center' },
-  recentTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.white },
-  recentSub: { fontFamily: FONTS.regular, fontSize: 11, color: '#9CA3AF', marginTop: 1 },
-  recentAmt: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.primary },
+  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, ...SHADOWS.sm, borderRadius: 16, padding: 16, marginBottom: 22 },
+  emptyText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.textLight },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CARD, ...SHADOWS.sm, borderRadius: 14, padding: 12, marginBottom: 8 },
+  recentIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  recentTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.text },
+  recentSub: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.textLight, marginTop: 1 },
+  recentAmt: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.primaryDark },
 });

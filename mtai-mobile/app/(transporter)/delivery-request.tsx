@@ -11,6 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import CargoPoster from '../../src/components/transport/CargoPoster';
 import * as Location from 'expo-location';
 import api from '../../src/api/client';
 import { showMessage } from '../../src/utils/dialog';
@@ -230,18 +231,20 @@ export default function DeliveryRequestScreen() {
 
         {delivery ? (
           <>
-            <Card style={styles.section}>
-              <View style={styles.priceRow}>
-                <View>
-                  <Text style={styles.sectionLabel}>Offered fare</Text>
-                  <Text style={styles.price}>{formatMoney(delivery.offered_price)}</Text>
+            <View style={styles.poster}>
+              <CargoPoster delivery={delivery} style={StyleSheet.absoluteFill} iconSize={72} />
+              <View style={styles.posterTop}>
+                <View style={styles.posterChip}>
+                  <MaterialIcons name="near-me" size={13} color={COLORS.white} />
+                  <Text style={styles.posterChipText}>{distanceLabel}</Text>
                 </View>
-                <Badge label={distanceLabel} color={COLORS.primaryDark} size="sm" />
               </View>
-              {delivery.item_description ? (
-                <Text style={styles.itemDescription}>{delivery.item_description}</Text>
-              ) : null}
-            </Card>
+              <View style={styles.posterBottom}>
+                <Text style={styles.posterLabel}>OFFERED FARE</Text>
+                <Text style={styles.posterPrice}>{formatMoney(delivery.offered_price)}</Text>
+                {delivery.item_description ? <Text style={styles.posterSub} numberOfLines={2}>{delivery.item_description}</Text> : null}
+              </View>
+            </View>
 
             <Card style={styles.section}>
               <Text style={styles.sectionTitle}>Route</Text>
@@ -321,6 +324,14 @@ export default function DeliveryRequestScreen() {
 }
 
 const styles = StyleSheet.create({
+  poster: { height: 220, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'space-between', marginBottom: SPACING.md, ...SHADOWS.md },
+  posterTop: { flexDirection: 'row', justifyContent: 'flex-end', padding: SPACING.sm + 4 },
+  posterChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4 },
+  posterChipText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.white },
+  posterBottom: { padding: SPACING.md },
+  posterLabel: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.5, color: COLORS.primary },
+  posterPrice: { fontFamily: FONTS.bold, fontSize: 30, color: COLORS.white, marginTop: 2 },
+  posterSub: { fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
