@@ -19,7 +19,6 @@ import Button from '../../src/components/Button';
 import Input from '../../src/components/Input';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
-import AuthHero from '../../src/components/AuthHero';
 
 const VEHICLE_OPTIONS = [
   { value: 'motorcycle', label: 'Boda / Motorcycle', icon: 'two-wheeler' as const },
@@ -136,11 +135,15 @@ export default function RegisterTransporterScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <AuthHero
-            icon="local-shipping"
-            title="Jiunge kama Dereva"
-            subtitle="Jisajili, washiriki kwenye ramani, na upokee ofa za mzigo karibu nawe."
-          />
+          <View style={styles.brandSection}>
+            <View style={styles.logoBadge}>
+              <MaterialIcons name="local-shipping" size={30} color={COLORS.primary} />
+            </View>
+            <Text style={styles.title}>Jiunge kama Dereva</Text>
+            <Text style={styles.subtitle}>
+              Jisajili, washiriki kwenye ramani, na upokee ofa za mzigo karibu nawe.
+            </Text>
+          </View>
 
           <Input
             label="Full Name"

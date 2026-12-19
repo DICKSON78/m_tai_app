@@ -19,7 +19,6 @@ import LanguageToggle from '../../src/components/LanguageToggle';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
-import AuthHero from '../../src/components/AuthHero';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
@@ -77,7 +76,18 @@ export default function LoginScreen() {
           bounces={false}
         >
           <View style={{ alignItems: 'flex-end' }}><LanguageToggle compact /></View>
-          <AuthHero subtitle={t('Marketplace at your fingertips')} />
+          {/* Branding */}
+          <View style={styles.brandSection}>
+            <View style={styles.logoBadge}>
+              <MaterialIcons name="storefront" size={30} color={COLORS.primary} />
+            </View>
+            <View style={styles.logoTextRow}>
+              <Text style={styles.logo}>
+                M<Text style={styles.logoAccent}>-</Text>TAI
+              </Text>
+            </View>
+            <Text style={styles.tagline}>{t('Marketplace at your fingertips')}</Text>
+          </View>
 
           {/* Form */}
           <View style={styles.formSection}>

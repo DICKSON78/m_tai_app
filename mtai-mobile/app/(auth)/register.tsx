@@ -17,7 +17,6 @@ import Button from '../../src/components/Button';
 import GoogleButton from '../../src/components/GoogleButton';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
-import AuthHero from '../../src/components/AuthHero';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -88,7 +87,18 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          <AuthHero subtitle="Marketplace at your fingertips" />
+          {/* Branding */}
+          <View style={styles.brandSection}>
+            <View style={styles.logoBadge}>
+              <MaterialIcons name="storefront" size={30} color={COLORS.primary} />
+            </View>
+            <View style={styles.logoTextRow}>
+              <Text style={styles.logo}>
+                M<Text style={styles.logoAccent}>-</Text>TAI
+              </Text>
+            </View>
+            <Text style={styles.tagline}>Marketplace at your fingertips</Text>
+          </View>
 
           {/* Form */}
           <View style={styles.formSection}>
