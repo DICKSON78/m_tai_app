@@ -25,6 +25,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/the
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
 import { saveReceiptPdf, PdfReceipt } from '../../src/utils/pdf';
+import { FIELD } from '../../src/constants/inputStyle';
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -749,17 +750,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs + 2,
     lineHeight: 19,
   },
-  modalInput: {
-    marginTop: SPACING.md,
-    borderWidth: 1.5,
-    borderColor: COLORS.gray[200],
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    minHeight: 52,
-    fontSize: FONTS.size.lg,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-  },
+  modalInput: { ...FIELD, marginTop: SPACING.md, minHeight: 52 },
   modalActions: {
     flexDirection: 'row',
     gap: SPACING.sm + 2,

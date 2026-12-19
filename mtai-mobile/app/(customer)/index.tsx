@@ -32,6 +32,7 @@ import SearchBar from '../../src/components/SearchBar';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
+import { FIELD } from '../../src/constants/inputStyle';
 
 const PLACEHOLDER_COLORS = ['#0FAE8C', '#2F80ED', '#F2994A', '#EB5757', '#9B51E0', '#27AE60'];
 const SEARCH_DEBOUNCE_MS = 400;
@@ -1005,29 +1006,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.sm,
   },
-  priceInputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.gray[200],
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.sm + 2,
-    backgroundColor: COLORS.gray[50],
-  },
+  priceInputWrap: { ...FIELD, flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingHorizontal: 16 },
+
   priceInputPrefix: {
     fontSize: FONTS.size.sm,
     fontFamily: FONTS.semibold,
     color: COLORS.gray[500],
     marginRight: SPACING.xs,
   },
-  priceInput: {
-    flex: 1,
-    paddingVertical: SPACING.sm + 4,
-    fontSize: FONTS.size.md,
-    color: COLORS.text,
-    fontFamily: FONTS.medium,
-  },
+  priceInput: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, paddingVertical: 12, marginLeft: 8, ...(FIELD.outlineStyle ? { outlineStyle: 'none' } : null) } as any,
   filterActions: {
     flexDirection: 'row',
     alignItems: 'center',

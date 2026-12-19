@@ -17,6 +17,7 @@ import api from '../api/client';
 import Header from '../components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { confirmAction, showMessage } from '../utils/dialog';
+import { FIELD } from '../constants/inputStyle';
 
 /**
  * Du4Me / Do for Me — assistant side (Req §5–6).
@@ -547,7 +548,7 @@ const styles = StyleSheet.create({
   infoCard: { flexDirection: 'row', gap: 10, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.md },
   infoText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.secondary, lineHeight: 18 },
   label: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.gray[600], marginTop: SPACING.md, marginBottom: 6 },
-  input: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.gray[200], borderRadius: RADIUS.md, paddingHorizontal: 14, paddingVertical: 12, fontFamily: FONTS.regular, fontSize: 14, color: COLORS.secondary },
+  input: { ...FIELD },
   otp: { textAlign: 'center', fontSize: 26, letterSpacing: 10, fontFamily: FONTS.bold, marginVertical: SPACING.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   card: { backgroundColor: COLORS.white, borderRadius: RADIUS.md, padding: SPACING.md, marginTop: SPACING.sm, ...SHADOWS.sm },

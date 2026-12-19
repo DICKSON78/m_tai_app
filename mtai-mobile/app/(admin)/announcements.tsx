@@ -21,6 +21,7 @@ import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import { FIELD, FIELD_MULTILINE } from '../../src/constants/inputStyle';
 
 interface Announcement {
   id: number;
@@ -395,16 +396,8 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: SPACING.md,
   },
-  input: {
-    fontSize: FONTS.size.lg,
-    color: COLORS.text,
-    paddingVertical: SPACING.sm + 2,
-  },
-  bodyInput: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    lineHeight: 22,
-  },
+  input: { ...FIELD },
+  bodyInput: { ...FIELD_MULTILINE, flex: 1, fontSize: FONTS.size.md },
   inputDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: COLORS.gray[200],

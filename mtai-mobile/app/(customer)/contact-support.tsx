@@ -8,6 +8,7 @@ import Header from '../../src/components/Header';
 import Button from '../../src/components/Button';
 import api from '../../src/api/client';
 import { COLORS, SPACING, FONTS, RADIUS, SHADOWS } from '../../src/constants/theme';
+import { FIELD, FIELD_MULTILINE } from '../../src/constants/inputStyle';
 
 export default function ContactSupportScreen() {
   const router = useRouter();
@@ -164,21 +165,8 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
     marginBottom: SPACING.xs + 2,
   },
-  subjectInput: {
-    borderWidth: 1,
-    borderColor: COLORS.gray[200],
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 4,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.regular,
-    color: COLORS.text,
-    backgroundColor: COLORS.white,
-  },
-  messageInput: {
-    minHeight: 120,
-    textAlignVertical: 'top',
-  },
+  subjectInput: { ...FIELD },
+  messageInput: { ...FIELD_MULTILINE, minHeight: 120, textAlignVertical: 'top' },
   sendButton: {
     marginTop: SPACING.lg,
   },

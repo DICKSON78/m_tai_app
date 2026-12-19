@@ -28,6 +28,7 @@ import CargoPoster from '../../src/components/transport/CargoPoster';
 import { confirmAction, showMessage } from '../../src/utils/dialog';
 import { CARGO_DAMAGE, CARGO_STATUSES, deliveryLabel } from '../../src/utils/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import { FIELD } from '../../src/constants/inputStyle';
 
 // Backend statuses are accepted -> in_transit -> delivered.
 const STATUS_FLOW = ['accepted', 'in_transit', 'delivered'] as const;
@@ -920,6 +921,7 @@ const styles = StyleSheet.create({
   typeChipActive: { backgroundColor: COLORS.primary },
   typeChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium, textTransform: 'capitalize' },
   typeChipTextActive: { color: '#fff' },
-  inputLike: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.sm, paddingVertical: 6, backgroundColor: '#fff' },
-  textInput: { fontSize: FONTS.size.sm, color: COLORS.text, minHeight: 36 },
+  // The wrapper carries the login-style pill; the field inside is bare.
+  inputLike: { ...FIELD, paddingVertical: 2, justifyContent: 'center' },
+  textInput: { fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, minHeight: 44, paddingVertical: 8, ...(FIELD.outlineStyle ? { outlineStyle: 'none' } : null) } as any,
 });

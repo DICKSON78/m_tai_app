@@ -19,6 +19,7 @@ import Header from '../../../../src/components/Header';
 import PriceTag from '../../../../src/components/PriceTag';
 import SearchBar from '../../../../src/components/SearchBar';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import Gradient from '../../../../src/components/transport/Gradient';
 import SegmentTabs from '../../../../src/components/SegmentTabs';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -154,6 +155,11 @@ const ACCENTS: Record<string, Accent> = {
   pending: { bg: 'rgba(245, 158, 11, 0.14)', text: COLORS.warning },
   spent: { bg: COLORS.primaryLight, text: COLORS.primaryDark },
 };
+
+function initialsOf(name: string): string {
+  const parts = name.replace(/[()]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
+}
 
 function SummaryCard({
   icon,
@@ -300,7 +306,7 @@ export default function OwnerPurchasesScreen() {
 
   const renderSegmentedControl = useCallback(
     () => (
-      <SegmentTabs tabs={FILTERS} value={filter} onChange={handleFilterChange} />
+      <SegmentTabs style={{ marginHorizontal: 0, marginBottom: SPACING.xs }} tabs={FILTERS} value={filter} onChange={handleFilterChange} />
     ),
     [filter, handleFilterChange]
   );
@@ -311,34 +317,27 @@ export default function OwnerPurchasesScreen() {
       const supplierName = item.supplier?.name ?? 'Unknown Supplier';
 
       return (
-        <Card style={styles.orderCard}>
-          <View style={styles.orderTopRow}>
-            <View style={styles.supplierAvatar}>
-              <Text style={styles.supplierInitial}>
-                {supplierName.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={styles.orderInfo}>
-              <Text style={styles.supplierName} numberOfLines={1}>
-                {supplierName}
-              </Text>
-              {item.order_number ? (
-                <Text style={styles.orderNumber}>#{item.order_number}</Text>
-              ) : null}
-            </View>
-            <Badge label={meta.label} color={meta.color} size="sm" />
+        <View style={styles.poCard}>
+          <View style={styles.poAvatar}>
+            <Text style={styles.poInitials}>{initialsOf(supplierName)}</Text>
           </View>
-
-          <View style={styles.orderMetaRow}>
-            <Text style={styles.metaDate}>{formatDate(item.created_at)}</Text>
+          <View style={styles.poInfo}>
+            <Text style={styles.poName} numberOfLines={2}>{supplierName}</Text>
+            <Text style={styles.poMeta} numberOfLines={1}>
+              {item.order_number ? `#${item.order_number} · ` : ''}{formatDate(item.created_at)}
+            </Text>
             {typeof item.items_count === 'number' ? (
-              <Text style={styles.metaItems}>
-                {item.items_count} {item.items_count === 1 ? 'item' : 'items'}
-              </Text>
+              <Text style={styles.poItems}>{item.items_count} {item.items_count === 1 ? 'item' : 'items'}</Text>
             ) : null}
-            <PriceTag price={item.total} size="md" style={styles.orderTotal} />
           </View>
-        </Card>
+          <View style={styles.poRight}>
+            <Text style={styles.poAmount} numberOfLines={1}>{formatTZS(item.total)}</Text>
+            <View style={[styles.poChip, { backgroundColor: `${meta.color}1A` }]}>
+              <View style={[styles.poDot, { backgroundColor: meta.color }]} />
+              <Text style={[styles.poChipText, { color: meta.color }]}>{meta.label}</Text>
+            </View>
+          </View>
+        </View>
       );
     },
     []
@@ -382,25 +381,27 @@ export default function OwnerPurchasesScreen() {
   const listHeader = useMemo(
     () => (
       <>
-        <View style={styles.summaryGrid}>
-          <SummaryCard
-            icon="storefront"
-            value={String(summary.totalSuppliers)}
-            label="Suppliers"
-            accent={ACCENTS.suppliers}
-          />
-          <SummaryCard
-            icon="hourglass-empty"
-            value={String(summary.pendingCount)}
-            label="Pending"
-            accent={ACCENTS.pending}
-          />
-          <SummaryCard
-            icon="payments"
-            value={formatTZS(summary.totalSpent)}
-            label="Total Spent"
-            accent={ACCENTS.spent}
-          />
+        <View style={styles.hero}>
+          <Gradient colors={['#00D4AA', '#0E7C66', '#073B35']} angle="diagonal" />
+          <View style={[styles.heroRing, { right: -60, top: -80 }]} />
+          <Text style={styles.heroLabel}>TOTAL SPENT ON STOCK</Text>
+          <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {formatTZS(summary.totalSpent)}
+          </Text>
+          <Text style={styles.heroSub}>Received purchase orders</Text>
+          <View style={styles.heroStats}>
+            {[
+              { icon: 'storefront' as const, value: String(summary.totalSuppliers), label: 'Suppliers' },
+              { icon: 'hourglass-empty' as const, value: String(summary.pendingCount), label: 'Pending' },
+              { icon: 'receipt-long' as const, value: String(orders.length), label: 'Orders' },
+            ].map((st) => (
+              <View key={st.label} style={styles.heroStat}>
+                <MaterialIcons name={st.icon} size={15} color="#FFFFFF" />
+                <Text style={styles.heroStatValue}>{st.value}</Text>
+                <Text style={styles.heroStatLabel}>{st.label}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         <View style={styles.searchWrap}>
@@ -415,7 +416,7 @@ export default function OwnerPurchasesScreen() {
         {renderSegmentedControl()}
       </>
     ),
-    [summary, searchText, renderSegmentedControl]
+    [summary, searchText, renderSegmentedControl, orders.length]
   );
 
   if (initialLoading) {
@@ -461,6 +462,41 @@ export default function OwnerPurchasesScreen() {
 }
 
 const styles = StyleSheet.create({
+  hero: { borderRadius: 24, overflow: 'hidden', padding: SPACING.lg, marginBottom: SPACING.md },
+  heroRing: { position: 'absolute', width: 200, height: 200, borderRadius: 999, borderWidth: 24, borderColor: 'rgba(255,255,255,0.07)' },
+  heroLabel: { fontFamily: FONTS.bold, fontSize: 10.5, letterSpacing: 1.4, color: 'rgba(255,255,255,0.85)' },
+  heroValue: { fontFamily: FONTS.bold, fontSize: 30, color: '#FFFFFF', marginTop: 4 },
+  heroSub: { fontFamily: FONTS.regular, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
+  heroStats: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+  heroStat: { flex: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  heroStatValue: { fontFamily: FONTS.bold, fontSize: 18, color: '#FFFFFF', marginTop: 4 },
+  heroStatLabel: { fontFamily: FONTS.regular, fontSize: 11, color: 'rgba(255,255,255,0.85)' },
+  poCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 1,
+  },
+  poAvatar: { width: 46, height: 46, borderRadius: 14, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  poInitials: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.primaryDark },
+  poInfo: { flex: 1, minWidth: 0 },
+  poName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.text },
+  poMeta: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500], marginTop: 2 },
+  poItems: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.gray[400], marginTop: 1 },
+  poRight: { alignItems: 'flex-end', gap: 6, maxWidth: '42%' },
+  poAmount: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  poChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  poDot: { width: 6, height: 6, borderRadius: 3 },
+  poChipText: { fontFamily: FONTS.semibold, fontSize: 10.5 },
   safe: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -507,8 +543,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   searchWrap: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
+    marginBottom: SPACING.sm + 2,
   },
   searchBar: {
     flex: 1,
@@ -543,8 +578,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: SPACING.md,
-    gap: SPACING.sm + 4,
-    paddingBottom: SPACING.xl,
+    gap: SPACING.sm + 2,
+    paddingBottom: 130,
   },
   listContentEmpty: {
     flexGrow: 1,

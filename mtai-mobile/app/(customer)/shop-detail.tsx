@@ -36,6 +36,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/the
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
 import SegmentTabs from '../../src/components/SegmentTabs';
+import { FIELD_COMPACT } from '../../src/constants/inputStyle';
 
 type ShopMode = 'browse' | 'create_order';
 type CreateOrderStep = 'entry' | 'preview' | 'direct_submit';
@@ -1249,18 +1250,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.xs,
   },
-  productInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.regular,
-    color: COLORS.text,
-    backgroundColor: COLORS.white,
-  },
+  productInput: { ...FIELD_COMPACT, flex: 1, fontSize: FONTS.size.sm },
   qtyInput: {
     width: 68,
     borderWidth: 1,

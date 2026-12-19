@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Modal, StyleSheet, Text, TextInput, Toucha
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../api/client';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
+import { FIELD } from '../constants/inputStyle';
 
 interface Item { id: number; name: string; unit?: string | null; status: 'in_stock' | 'out_of_stock' }
 
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.gray[100] },
   title: { flex: 1, fontFamily: FONTS.bold, fontSize: 16, color: COLORS.secondary },
   text: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.gray[500] },
-  input: { marginTop: SPACING.md, borderWidth: 1, borderColor: COLORS.gray[200], borderRadius: RADIUS.md, paddingVertical: 12, textAlign: 'center', fontSize: 18, letterSpacing: 4, fontFamily: FONTS.semibold, color: COLORS.secondary },
+  input: { ...FIELD, marginTop: SPACING.md, textAlign: 'center', letterSpacing: 4 },
   error: { color: COLORS.error, marginTop: 8, fontFamily: FONTS.regular, fontSize: 13 },
   button: { marginTop: SPACING.md, backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.md, height: 48, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: COLORS.white, fontFamily: FONTS.semibold, fontSize: 15 },

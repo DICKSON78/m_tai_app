@@ -8,6 +8,7 @@ import Header from '../components/Header';
 import EmptyState from '../components/EmptyState';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { confirmAction, showMessage } from '../utils/dialog';
+import { FIELD } from '../constants/inputStyle';
 
 /**
  * Du4Me — account-holder side (Req §5 steps 4 and 7). Approve or decline a
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
   btnPrimaryText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.secondary },
   btnGhost: { flex: 1, borderWidth: 1, borderColor: COLORS.gray[200], borderRadius: RADIUS.md, paddingVertical: 13, alignItems: 'center' },
   btnGhostText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.gray[600] },
-  input: { backgroundColor: COLORS.gray[50], borderWidth: 1, borderColor: COLORS.gray[200], borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 10, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.secondary, marginTop: SPACING.sm },
+  input: { ...FIELD, marginTop: SPACING.sm },
   lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 8 },
   lineName: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.secondary },
   lineAmt: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.secondary },

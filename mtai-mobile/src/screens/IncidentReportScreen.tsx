@@ -14,6 +14,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { useAuthStore } from '../store/authStore';
 import { showMessage } from '../utils/dialog';
 import { CARGO_DAMAGE, CARGO_STATUSES, INCIDENT_TYPES, VEHICLE_CONDITIONS, extractErrorMessage } from '../utils/transport';
+import { FIELD, FIELD_MULTILINE } from '../constants/inputStyle';
 
 type IncidentType = (typeof INCIDENT_TYPES)[number]['key'];
 type CargoStatus = (typeof CARGO_STATUSES)[number]['key'];
@@ -255,11 +256,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.text },
   hint: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight, marginTop: 2 },
   label: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.textLight, marginBottom: 6 },
-  input: {
-    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2, fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, backgroundColor: COLORS.gray[50],
-  },
-  textArea: { minHeight: 90, textAlignVertical: 'top' },
+  input: { ...FIELD },
+  textArea: { ...FIELD_MULTILINE, minHeight: 90, textAlignVertical: 'top' },
   error: { color: COLORS.error, fontFamily: FONTS.medium, fontSize: FONTS.size.xs, marginTop: 4 },
   gpsButton: {
     flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.sm + 2,

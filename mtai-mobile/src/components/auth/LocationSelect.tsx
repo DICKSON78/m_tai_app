@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FIELD } from '../../constants/inputStyle';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../constants/theme';
 
 export type Place = { id: number | null; name: string };
@@ -186,17 +187,9 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: COLORS.gray[200], marginBottom: SPACING.md },
   sheetTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text, marginBottom: SPACING.sm },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    height: 46,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.gray[100],
-    marginBottom: SPACING.sm,
-  },
-  searchInput: { flex: 1, fontSize: FONTS.size.md, fontFamily: FONTS.regular, color: COLORS.text },
+  search: { ...FIELD, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 0, marginBottom: SPACING.sm },
+
+  searchInput: { flex: 1, minWidth: 0, fontSize: FONTS.size.md, fontFamily: FONTS.regular, color: COLORS.text, paddingVertical: 12, ...(FIELD.outlineStyle ? { outlineStyle: 'none' } : null) } as any,
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 13, paddingHorizontal: SPACING.sm, borderRadius: RADIUS.md },
   rowSelected: { backgroundColor: COLORS.teal[50] },
   rowText: { flex: 1, fontSize: FONTS.size.md, fontFamily: FONTS.medium, color: COLORS.text },

@@ -16,6 +16,7 @@ import { showMessage } from '../utils/dialog';
 import { extractErrorMessage, formatDateTime, humanize, incidentStatusMeta } from '../utils/transport';
 import Gradient from '../components/transport/Gradient';
 import { THEME_GRADIENT } from '../components/Header';
+import { FIELD, FIELD_MULTILINE } from '../constants/inputStyle';
 
 const DISPUTE_SUBJECTS = [
   { key: 'assessment', label: 'Assessment' },
@@ -218,10 +219,7 @@ const styles = StyleSheet.create({
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   photo: { width: 80, height: 80, borderRadius: RADIUS.md, backgroundColor: COLORS.gray[100] },
   fileTile: { alignItems: 'center', justifyContent: 'center' },
-  input: {
-    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, padding: SPACING.sm + 2, minHeight: 70,
-    textAlignVertical: 'top', fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, backgroundColor: COLORS.gray[50],
-  },
+  input: { ...FIELD, ...FIELD_MULTILINE, minHeight: 70, textAlignVertical: 'top' },
   sectionTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.xs, color: COLORS.textLight, textTransform: 'uppercase', letterSpacing: 1, marginTop: SPACING.sm },
   timelineRow: { flexDirection: 'row', gap: SPACING.sm },
   timelineRail: { width: 14, alignItems: 'center' },

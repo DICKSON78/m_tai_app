@@ -26,6 +26,7 @@ import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
 import { saveReceiptPdf, PdfReceipt } from '../../src/utils/pdf';
+import { FIELD_COMPACT } from '../../src/constants/inputStyle';
 
 interface OrderItem {
   id: number;
@@ -720,16 +721,7 @@ const styles = StyleSheet.create({
   availabilityChipTextActive: { color: COLORS.white, fontFamily: FONTS.semibold },
   confirmedQtyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   confirmedQtyLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  confirmedQtyInput: {
-    minWidth: 70,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: COLORS.gray[300],
-    borderRadius: 8,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
-    color: COLORS.text,
-    backgroundColor: COLORS.white,
-  },
+  confirmedQtyInput: { ...FIELD_COMPACT, minWidth: 70 },
   divider: {
     height: StyleSheet.hairlineWidth, backgroundColor: COLORS.gray[200], marginTop: SPACING.xs,
   },

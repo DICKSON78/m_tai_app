@@ -23,6 +23,7 @@ import Header from '../../../src/components/Header';
 import { useAuthStore } from '../../../src/store/authStore';
 import { usePersonalModeStore } from '../../../src/store/personalModeStore';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/theme';
+import { FIELD, FIELD_MULTILINE } from '../../../src/constants/inputStyle';
 
 type ExtendedUser = {
   name?: string;
@@ -667,17 +668,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.semibold,
     color: COLORS.text,
   },
-  noteInput: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    minHeight: 72,
-    textAlignVertical: 'top',
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.regular,
-    color: COLORS.text,
-  },
+  noteInput: { ...FIELD, ...FIELD_MULTILINE, minHeight: 72, textAlignVertical: 'top' },
   modalActions: {
     flexDirection: 'row',
     gap: SPACING.sm,

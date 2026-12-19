@@ -8,6 +8,7 @@ import Header from '../../src/components/Header';
 import Card from '../../src/components/Card';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
+import { FIELD } from '../../src/constants/inputStyle';
 
 type Du4me = { id:number; title:string; description?:string|null; status:string; attachment_path?:string|null };
 
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   card:{marginBottom:SPACING.md},
   title:{fontSize:FONTS.size.lg,fontFamily:FONTS.bold,color:COLORS.text,marginBottom:4},
   hint:{fontSize:FONTS.size.sm,color:COLORS.textLight,marginBottom:SPACING.sm},
-  input:{borderWidth:1,borderColor:COLORS.border,borderRadius:RADIUS.md,paddingHorizontal:SPACING.sm,paddingVertical:10,color:COLORS.text,marginBottom:SPACING.sm,backgroundColor:'#fff'},
+  input: { ...FIELD, marginBottom:SPACING.sm },
   btn:{backgroundColor:COLORS.primary,paddingVertical:12,borderRadius:RADIUS.md,alignItems:'center'},
   btnText:{color:'#fff',fontFamily:FONTS.bold},
   row:{flexDirection:'row',justifyContent:'space-between',gap:8},

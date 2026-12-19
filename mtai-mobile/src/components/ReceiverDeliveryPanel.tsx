@@ -10,6 +10,7 @@ import { extractErrorMessage, formatDateTime, formatMoney } from '../utils/trans
 import Badge from './Badge';
 import Button from './Button';
 import LiveTrackingCard from './LiveTrackingCard';
+import { FIELD } from '../constants/inputStyle';
 
 interface TransporterOption {
   id: number;
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
   doneText: { flex: 1, fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.green[700] },
   amount: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, color: COLORS.primaryDark },
   costButtons: { flexDirection: 'row', gap: SPACING.sm },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + 2, fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, backgroundColor: COLORS.gray[50] },
+  input: { ...FIELD },
   incidentRow: { flexDirection: 'row', alignItems: 'center' },
   incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
 });

@@ -9,6 +9,7 @@ import Button from '../../src/components/Button';
 import api from '../../src/api/client';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS, SHADOWS } from '../../src/constants/theme';
+import { FIELD } from '../../src/constants/inputStyle';
 
 export default function DeleteAccountScreen() {
   const router = useRouter();
@@ -137,17 +138,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: SPACING.xs + 2,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: COLORS.gray[200],
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 4,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.regular,
-    color: COLORS.text,
-    backgroundColor: COLORS.white,
-  },
+  input: { ...FIELD },
   deleteButton: {
     marginTop: SPACING.lg,
   },

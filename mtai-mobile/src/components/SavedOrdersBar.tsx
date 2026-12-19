@@ -7,6 +7,7 @@ import { confirmAction, showMessage } from '../utils/dialog';
 import { extractErrorMessage } from '../utils/transport';
 import Button from './Button';
 import SegmentTabs from './SegmentTabs';
+import { FIELD } from '../constants/inputStyle';
 
 export interface SavedOrderLine {
   id: number;
@@ -206,6 +207,6 @@ const styles = StyleSheet.create({
   hidden: { flexDirection: 'row', gap: 6, backgroundColor: '#FFF7E6', borderRadius: RADIUS.md, padding: SPACING.sm },
   hiddenText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: '#78350F' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  input: { flex: 1, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.sm, paddingVertical: 7, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text, backgroundColor: COLORS.white },
+  input: { ...FIELD, flex: 1 },
   iconBtn: { padding: 6 },
 });
