@@ -22,8 +22,8 @@ export default function SegmentTabs<K extends string>({
   onChange: (key: K) => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const scroll = tabs.length > 4;
-  const items = tabs.map((t) => {
+  const scroll = tabs.length > 5;
+  const items = tabs.map((t, i) => {
     const active = t.key === value;
     return (
       <TouchableOpacity
@@ -31,20 +31,15 @@ export default function SegmentTabs<K extends string>({
         testID={`segment-${t.key}`}
         activeOpacity={0.8}
         onPress={() => onChange(t.key)}
-        style={[styles.tab, !scroll && styles.tabFlex]}
+        style={[styles.tab, !scroll && styles.tabFlex, i > 0 && styles.tabJoin, active && styles.tabActive]}
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
       >
-        <View style={styles.labelRow}>
-          {t.icon ? <MaterialIcons name={t.icon} size={16} color={active ? COLORS.primaryDark : COLORS.gray[400]} /> : null}
-          <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{t.label}</Text>
-          {typeof t.count === 'number' ? (
-            <View style={[styles.count, active && styles.countActive]}>
-              <Text style={[styles.countText, active && styles.countTextActive]}>{t.count}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={[styles.indicator, active && styles.indicatorActive]} />
+        {t.icon ? <MaterialIcons name={t.icon} size={15} color={active ? COLORS.text : COLORS.gray[500]} /> : null}
+        <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{t.label}</Text>
+        {typeof t.count === 'number' ? (
+          <Text style={[styles.count, active && styles.countActive]}>{t.count}</Text>
+        ) : null}
       </TouchableOpacity>
     );
   });
@@ -59,23 +54,40 @@ export default function SegmentTabs<K extends string>({
   );
 }
 
+const BORDER = COLORS.gray[300];
+
 const styles = StyleSheet.create({
   wrap: {
     marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.md,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray[200],
+    borderBottomColor: BORDER,
   },
-  row: { flexDirection: 'row', gap: SPACING.xs },
-  tab: { paddingTop: SPACING.sm, paddingHorizontal: SPACING.sm, alignItems: 'center' },
-  tabFlex: { flex: 1 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: SPACING.sm },
-  label: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.gray[500] },
-  labelActive: { color: COLORS.primaryDark, fontFamily: FONTS.bold },
-  count: { minWidth: 20, paddingHorizontal: 6, height: 20, borderRadius: RADIUS.full, backgroundColor: COLORS.gray[100], alignItems: 'center', justifyContent: 'center' },
-  countActive: { backgroundColor: COLORS.primary },
-  countText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.gray[500] },
-  countTextActive: { color: COLORS.white },
-  indicator: { height: 3, alignSelf: 'stretch', borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: 'transparent', marginBottom: -1 },
-  indicatorActive: { backgroundColor: COLORS.primary },
+  row: { flexDirection: 'row', alignItems: 'flex-end' },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.gray[100],
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderTopLeftRadius: RADIUS.sm,
+    borderTopRightRadius: RADIUS.sm,
+    marginBottom: -1,
+  },
+  tabFlex: { flex: 1, paddingHorizontal: SPACING.xs },
+  tabJoin: { marginLeft: -1 },
+  tabActive: {
+    backgroundColor: COLORS.background,
+    borderBottomColor: COLORS.background,
+    paddingVertical: SPACING.sm + 6,
+    zIndex: 1,
+  },
+  label: { fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.gray[600] },
+  labelActive: { color: COLORS.text, fontFamily: FONTS.bold },
+  count: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.gray[500] },
+  countActive: { color: COLORS.primaryDark },
 });

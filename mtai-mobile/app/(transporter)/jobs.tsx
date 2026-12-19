@@ -49,7 +49,6 @@ export default function TransporterJobs() {
         tabs={SEGMENTS.map((s) => ({
           key: s.key,
           label: s.label,
-          icon: s.key === 'active' ? ('local-shipping' as const) : ('history' as const),
           count: items.filter((d) => (s.statuses as readonly string[]).includes(d.status)).length,
         }))}
         value={segment}
