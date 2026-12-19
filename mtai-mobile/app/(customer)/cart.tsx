@@ -9,6 +9,7 @@ import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
+import Gradient from '../../src/components/transport/Gradient';
 import PriceTag from '../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useCartStore } from '../../src/store/cartStore';
@@ -74,67 +75,90 @@ export default function CartScreen() {
     const lineTotal = priceOf(product) * quantity;
     const imageUri = productImageUri(product as any);
 
+    const maxed = outOfStock || quantity >= stockOf(product);
+    const shopName = product.business?.name ?? (product.business as { business_name?: string } | undefined)?.business_name;
+
     return (
-      <Card style={styles.itemCard}>
-        <View style={[styles.thumb, { backgroundColor: placeholderColor(product.id) }]}>
+      <View style={styles.itemCard} testID="cart-item">
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => router.push({ pathname: '/product-detail', params: { id: String(product.id) } })}
+          style={[styles.thumb, { backgroundColor: placeholderColor(product.id) }]}
+        >
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={styles.thumbImage} resizeMode="cover" />
+            <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
-            <Text style={styles.thumbInitial}>{product.name.charAt(0).toUpperCase()}</Text>
+            <>
+              <Gradient colors={['rgba(255,255,255,0.2)', 'rgba(0,0,0,0.3)']} angle="diagonal" />
+              <MaterialIcons name="shopping-bag" size={30} color="rgba(255,255,255,0.85)" />
+            </>
           )}
-        </View>
+          <View style={styles.thumbQty}>
+            <Text style={styles.thumbQtyText}>×{quantity}</Text>
+          </View>
+        </TouchableOpacity>
 
         <View style={styles.itemInfo}>
           <View style={styles.itemTopRow}>
-            <Text style={styles.itemName} numberOfLines={2}>
-              {product.name}
-            </Text>
+            <View style={{ flex: 1 }}>
+              {shopName ? (
+                <View style={styles.shopRow}>
+                  <MaterialIcons name="storefront" size={12} color={COLORS.gray[400]} />
+                  <Text style={styles.shopText} numberOfLines={1}>{shopName}</Text>
+                </View>
+              ) : null}
+              <Text style={styles.itemName} numberOfLines={2}>{product.name}</Text>
+              <Text style={styles.unitPrice}>{formatTZS(priceOf(product))} each</Text>
+            </View>
             <TouchableOpacity
               onPress={() => removeItem(product.id)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               activeOpacity={0.6}
               style={styles.removeButton}
+              accessibilityLabel="Remove item"
             >
-              <MaterialIcons name="close" size={20} color={COLORS.gray[400]} />
+              <MaterialIcons name="delete-outline" size={18} color={COLORS.red[500]} />
             </TouchableOpacity>
           </View>
 
-          <PriceTag price={priceOf(product)} size="sm" />
-
           <View style={styles.itemBottomRow}>
-            <View style={styles.quantitySelector}>
+            <View style={styles.stepper}>
               <TouchableOpacity
-                style={styles.qtyButton}
+                style={styles.stepBtn}
                 onPress={() => handleQuantityChange(product, quantity - 1)}
                 activeOpacity={0.7}
+                accessibilityLabel="Decrease quantity"
               >
-                <View style={styles.qtyMinus} />
+                <MaterialIcons name={quantity <= 1 ? 'delete-outline' : 'remove'} size={16} color={COLORS.white} />
               </TouchableOpacity>
-              <Text style={styles.qtyValue}>{quantity}</Text>
+              <Text style={styles.stepValue}>{quantity}</Text>
               <TouchableOpacity
-                style={[styles.qtyButton, outOfStock && styles.qtyButtonDisabled]}
+                style={[styles.stepBtn, maxed && styles.stepBtnDisabled]}
                 onPress={() => handleQuantityChange(product, quantity + 1)}
-                disabled={outOfStock || quantity >= stockOf(product)}
+                disabled={maxed}
                 activeOpacity={0.7}
+                accessibilityLabel="Increase quantity"
               >
-                <View style={styles.qtyPlusVertical} />
-                <View style={styles.qtyPlusHorizontal} />
+                <MaterialIcons name="add" size={16} color={COLORS.white} />
               </TouchableOpacity>
             </View>
             <Text style={styles.lineTotal}>{formatTZS(lineTotal)}</Text>
           </View>
 
           {outOfStock ? (
-            <Text style={styles.stockWarning}>This item is currently unavailable.</Text>
+            <View style={styles.stockWarningRow}>
+              <MaterialIcons name="error-outline" size={13} color={COLORS.red[500]} />
+              <Text style={styles.stockWarning}>Currently unavailable</Text>
+            </View>
           ) : null}
         </View>
-      </Card>
+      </View>
     );
   };
 
   if (items.length === 0) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={[styles.safe, styles.root]} edges={['top']}>
         <Header title="My Cart" onBack={() => router.back()} />
         <EmptyState
           icon={<MaterialIcons name="shopping-cart" size={32} color={COLORS.gray[400]} />}
@@ -215,109 +239,58 @@ const styles = StyleSheet.create({
   itemCard: {
     flexDirection: 'row',
     gap: SPACING.md,
+    padding: SPACING.sm + 2,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.xl,
+    ...SHADOWS.sm,
   },
   thumb: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.md,
+    width: 92,
+    height: 108,
+    borderRadius: RADIUS.lg,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  thumbImage: {
-    width: '100%',
-    height: '100%',
+  thumbQty: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(5,8,20,0.55)',
   },
-  thumbInitial: {
-    fontSize: FONTS.size.xxl,
-    fontFamily: FONTS.bold,
-    color: COLORS.white,
-  },
-  itemInfo: {
-    flex: 1,
-    gap: SPACING.xs + 2,
-  },
-  itemTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  itemName: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-    lineHeight: 20,
-  },
+  thumbQtyText: { fontSize: 11, fontFamily: FONTS.bold, color: COLORS.white },
+  itemInfo: { flex: 1, justifyContent: 'space-between', paddingVertical: 2 },
+  itemTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 2 },
+  shopText: { fontSize: 11, fontFamily: FONTS.medium, color: COLORS.gray[400], flexShrink: 1 },
+  itemName: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.text, lineHeight: 20 },
+  unitPrice: { marginTop: 2, fontSize: FONTS.size.xs, fontFamily: FONTS.medium, color: COLORS.textLight },
   removeButton: {
-    width: 24,
-    height: 24,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: COLORS.red[50],
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: SPACING.sm,
   },
-  itemBottomRow: {
+  itemBottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.sm },
+  stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: SPACING.xs,
-  },
-  stockWarning: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.error,
-  },
-  lineTotal: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  quantitySelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs + 2,
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.gray[200],
-    padding: SPACING.xs,
-  },
-  qtyButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    gap: 10,
+    padding: 3,
+    borderRadius: RADIUS.full,
     backgroundColor: COLORS.teal[50],
-    justifyContent: 'center',
-    alignItems: 'center',
   },
-  qtyButtonDisabled: {
-    opacity: 0.4,
-  },
-  qtyMinus: {
-    width: 12,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: COLORS.primaryDark,
-  },
-  qtyPlusVertical: {
-    position: 'absolute',
-    width: 2.5,
-    height: 12,
-    borderRadius: 2,
-    backgroundColor: COLORS.primaryDark,
-  },
-  qtyPlusHorizontal: {
-    position: 'absolute',
-    width: 12,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: COLORS.primaryDark,
-  },
-  qtyValue: {
-    minWidth: 26,
-    textAlign: 'center',
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-  },
+  stepBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  stepBtnDisabled: { backgroundColor: COLORS.gray[300] },
+  stepValue: { minWidth: 18, textAlign: 'center', fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.text },
+  lineTotal: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.primaryDark },
+  stockWarningRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  stockWarning: { fontSize: FONTS.size.xs, fontFamily: FONTS.medium, color: COLORS.red[500] },
   summaryBar: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,

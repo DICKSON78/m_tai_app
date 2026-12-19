@@ -137,9 +137,10 @@ export const useCartStore = create<CartState>((set, get) => ({
           items: mapped,
           businessId: first?.business_id != null ? Number(first.business_id) : null,
         });
-      } else {
-        set({ items: [], businessId: null });
       }
+      // An empty server cart never wipes the local one: the API cart lives in a
+      // web session the app's token requests do not carry, so it often comes
+      // back empty even though the customer just added items here.
     } catch {
       // cart stays local when server is unavailable
     }
