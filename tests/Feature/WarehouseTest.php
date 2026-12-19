@@ -201,4 +201,58 @@ class WarehouseTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_other_business_cannot_touch_warehouse_or_transfer(): void
+    {
+        $wh = Warehouse::create(['business_id' => $this->business->id, 'name' => 'Main', 'code' => 'WH-M']);
+        $product = Product::factory()->create(['business_id' => $this->business->id, 'quantity' => 10]);
+        $transfer = WarehouseTransfer::create([
+            'business_id' => $this->business->id,
+            'product_id' => $product->id,
+            'to_warehouse_id' => $wh->id,
+            'quantity' => 2,
+            'transfer_date' => '2026-01-15',
+            'reference_number' => 'TRF-X',
+            'status' => 'pending',
+        ]);
+
+        $other = User::factory()->create(['role' => 'business_owner', 'is_active' => true]);
+        $otherBiz = Business::factory()->create(['user_id' => $other->id]);
+        $other->update(['current_business_id' => $otherBiz->id]);
+
+        $this->actingAs($other)->getJson("/api/owner/warehouses/{$wh->id}")->assertNotFound();
+        $this->actingAs($other)->putJson("/api/owner/warehouses/{$wh->id}", ['name' => 'x'])->assertNotFound();
+        $this->actingAs($other)->deleteJson("/api/owner/warehouses/{$wh->id}")->assertNotFound();
+        $this->actingAs($other)->postJson("/api/owner/warehouses/transfers/{$transfer->id}/confirm")->assertNotFound();
+        $this->actingAs($other)->deleteJson("/api/owner/warehouses/transfers/{$transfer->id}")->assertNotFound();
+
+        // Their own transfer may not reference this business's product.
+        $this->actingAs($other)->postJson('/api/owner/warehouses/transfers', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'transfer_date' => '2026-01-15',
+        ])->assertStatus(422);
+
+        $this->assertDatabaseHas('warehouses', ['id' => $wh->id, 'name' => 'Main']);
+        $this->assertDatabaseHas('warehouse_transfers', ['id' => $transfer->id, 'status' => 'pending']);
+    }
+
+    public function test_transfer_cannot_be_confirmed_twice(): void
+    {
+        $wh = Warehouse::create(['business_id' => $this->business->id, 'name' => 'Main', 'code' => 'WH-M']);
+        $product = Product::factory()->create(['business_id' => $this->business->id, 'quantity' => 10]);
+        $transfer = WarehouseTransfer::create([
+            'business_id' => $this->business->id,
+            'product_id' => $product->id,
+            'to_warehouse_id' => $wh->id,
+            'quantity' => 3,
+            'transfer_date' => '2026-01-15',
+            'reference_number' => 'TRF-Y',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($this->owner)->postJson("/api/owner/warehouses/transfers/{$transfer->id}/confirm")->assertOk();
+        $this->actingAs($this->owner)->postJson("/api/owner/warehouses/transfers/{$transfer->id}/confirm")->assertStatus(422);
+        $this->assertSame(13, (int) $product->fresh()->quantity);
+    }
 }

@@ -5,6 +5,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,15 @@ import Card from '../../../../src/components/Card';
 import EmptyState from '../../../../src/components/EmptyState';
 import Header from '../../../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import CrudSheet, { AddFab, type ExtraAction, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
+import { productOptions, safe } from '../../../../src/api/manageOptions';
+
+const WH_STATUSES: Option[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+const num = (v: unknown) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100));
+const nameOf = (v: any, fallback: string) => (v && typeof v === 'object' ? v.name ?? fallback : v ?? fallback);
 
 interface Warehouse {
   id: number;
@@ -23,6 +33,7 @@ interface Warehouse {
   zone_count: number;
   bin_count: number;
   location?: string;
+  raw?: any;
 }
 
 interface Transfer {
@@ -32,6 +43,9 @@ interface Transfer {
   quantity: number;
   status: string;
   created_at?: string;
+  product?: string;
+  reference?: string;
+  raw?: any;
 }
 
 function extractArray(body: any): any[] {
@@ -54,9 +68,10 @@ function normalizeWarehouse(raw: any): Warehouse | null {
   return {
     id: Number(raw.id ?? 0),
     name: String(raw.name ?? 'Unnamed'),
-    zone_count: Number(raw.zone_count ?? raw.zones ?? 0),
-    bin_count: Number(raw.bin_count ?? raw.bins ?? 0),
-    location: raw.location ?? raw.address ?? undefined,
+    zone_count: Number(raw.zones_count ?? raw.zone_count ?? 0),
+    bin_count: Number(raw.bins_count ?? raw.bin_count ?? 0),
+    location: [raw.address, raw.city].filter(Boolean).join(', ') || raw.location || undefined,
+    raw,
   };
 }
 
@@ -64,16 +79,20 @@ function normalizeTransfer(raw: any): Transfer | null {
   if (!raw || typeof raw !== 'object') return null;
   return {
     id: Number(raw.id ?? 0),
-    from_warehouse: String(raw.from_warehouse ?? raw.source ?? 'Unknown'),
-    to_warehouse: String(raw.to_warehouse ?? raw.destination ?? 'Unknown'),
+    from_warehouse: String(nameOf(raw.from_warehouse, 'Supplier / outside')),
+    to_warehouse: String(nameOf(raw.to_warehouse, 'Outside')),
     quantity: Number(raw.quantity ?? 0),
     status: String(raw.status ?? 'pending'),
-    created_at: raw.created_at ?? undefined,
+    created_at: raw.transfer_date ?? raw.created_at ?? undefined,
+    product: raw.product?.name,
+    reference: raw.reference_number,
+    raw,
   };
 }
 
 function getTransferStatus(status: string): { label: string; bg: string; text: string } {
   switch (status.toLowerCase()) {
+    case 'received':
     case 'completed':
       return { label: 'Completed', bg: COLORS.green[100], text: COLORS.green[700] };
     case 'in_transit':
@@ -100,6 +119,12 @@ export default function WarehouseScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const [sheet, setSheet] = useState<{ kind: 'warehouse' | 'transfer'; record?: any } | null>(null);
+  const [productOpts, setProductOpts] = useState<Option[]>([]);
+
+  useEffect(() => {
+    if (sheet?.kind === 'transfer') void safe(productOptions).then(setProductOpts);
+  }, [sheet]);
 
   const fetchData = useCallback(async () => {
     requestSeqRef.current += 1;
@@ -140,19 +165,88 @@ export default function WarehouseScreen() {
   const renderTransfer = ({ item }: { item: Transfer }) => {
     const st = getTransferStatus(item.status);
     return (
-      <Card style={styles.card}>
-        <View style={styles.cardRow}>
-          <View style={styles.cardInfo}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {item.from_warehouse} → {item.to_warehouse}
-            </Text>
-            <Text style={styles.cardMeta}>Qty: {item.quantity}{item.created_at ? ` · ${formatDate(item.created_at)}` : ''}</Text>
+      <TouchableOpacity activeOpacity={0.85} testID="wh-transfer" style={styles.rowWrap} onPress={() => setSheet({ kind: 'transfer', record: item.raw })}>
+        <Card style={styles.card}>
+          <View style={styles.cardRow}>
+            <View style={styles.cardInfo}>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {item.from_warehouse} → {item.to_warehouse}
+              </Text>
+              <Text style={styles.cardMeta} numberOfLines={1}>
+                {[item.product, `Qty: ${item.quantity}`, item.created_at ? formatDate(item.created_at) : null].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <Badge label={st.label} color={st.bg} textColor={st.text} size="sm" />
           </View>
-          <Badge label={st.label} color={st.bg} textColor={st.text} size="sm" />
-        </View>
-      </Card>
+        </Card>
+      </TouchableOpacity>
     );
   };
+
+  const whOpts: Option[] = warehouses.map((w) => ({ value: w.id, label: w.name, hint: w.location }));
+
+  const sheetConfig = (() => {
+    if (!sheet) return null;
+    const r = sheet.record;
+    const after = async (p: Promise<unknown>) => {
+      await p;
+      setSheet(null);
+      fetchData();
+    };
+    if (sheet.kind === 'warehouse') {
+      const fields: FieldDef[] = [
+        { key: 'name', label: 'Warehouse name', type: 'text', required: true, icon: 'home-work' },
+        { key: 'address', label: 'Address', type: 'text', icon: 'location-on' },
+        { key: 'city', label: 'City', type: 'text', icon: 'location-city' },
+        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'manager_name', label: 'Manager', type: 'text', icon: 'person' },
+        { key: 'total_capacity', label: 'Capacity (units)', type: 'number', icon: 'inventory' },
+        { key: 'status', label: 'Status', type: 'select', options: WH_STATUSES, only: 'edit' },
+      ];
+      return {
+        title: r ? r.name : 'New warehouse',
+        subtitle: r ? r.code : 'A place where you keep stock',
+        icon: 'home-work' as const,
+        fields,
+        initial: r ? { ...r, total_capacity: num(r.total_capacity) } : {},
+        readOnly: false,
+        submit: (v: Values) => (r ? api.put(`/owner/warehouses/${r.id}`, v) : api.post('/owner/warehouses', v)),
+        remove: r ? () => api.delete(`/owner/warehouses/${r.id}`) : undefined,
+        extra: [] as ExtraAction[],
+      };
+    }
+    const status = String(r?.status ?? 'pending');
+    const pending = !r || status === 'pending';
+    const fields: FieldDef[] = pending
+      ? [
+          { key: 'product_id', label: 'Product', type: 'picker', options: productOpts, required: true, icon: 'inventory-2' },
+          { key: 'from_warehouse_id', label: 'From warehouse', type: 'picker', options: whOpts, icon: 'logout', placeholder: 'Outside / supplier' },
+          { key: 'to_warehouse_id', label: 'To warehouse', type: 'picker', options: whOpts, icon: 'login', placeholder: 'Outside' },
+          { key: 'quantity', label: 'Quantity', type: 'number', required: true, icon: 'tag' },
+          { key: 'transfer_date', label: 'Transfer date', type: 'date', required: true },
+          { key: 'notes', label: 'Notes', type: 'multiline' },
+        ]
+      : [];
+    const extra: ExtraAction[] = [];
+    if (r && pending) {
+      extra.push({ label: 'Confirm transfer', icon: 'check-circle', tone: 'primary', onPress: () => after(api.post(`/owner/warehouses/transfers/${r.id}/confirm`)) });
+      extra.push({ label: 'Cancel transfer', icon: 'block', tone: 'danger', onPress: () => after(api.post(`/owner/warehouses/transfers/${r.id}/cancel`)) });
+    }
+    return {
+      title: r ? `${nameOf(r.from_warehouse, 'Outside')} → ${nameOf(r.to_warehouse, 'Outside')}` : 'New stock transfer',
+      subtitle: r ? [r.reference_number, r.product?.name, getTransferStatus(status).label].filter(Boolean).join(' · ') : 'Move stock between warehouses',
+      icon: 'swap-horiz' as const,
+      fields,
+      initial: r ?? {},
+      readOnly: !pending,
+      submit: (v: Values) => {
+        const body = { ...v, quantity: v.quantity != null ? Math.round(Number(v.quantity)) : v.quantity };
+        return r ? api.put(`/owner/warehouses/transfers/${r.id}`, body) : api.post('/owner/warehouses/transfers', body);
+      },
+      remove: r && status !== 'received' ? () => api.delete(`/owner/warehouses/transfers/${r.id}`) : undefined,
+      extra,
+    };
+  })();
 
   if (initialLoading) {
     return (
@@ -181,11 +275,20 @@ export default function WarehouseScreen() {
               </View>
             ) : null}
 
-            {warehouses.length > 0 && (
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionTitle}>Warehouses</Text>
+              <TouchableOpacity testID="wh-add-warehouse" onPress={() => setSheet({ kind: 'warehouse' })} style={styles.addChip}>
+                <MaterialIcons name="add" size={16} color={COLORS.primaryDark} />
+                <Text style={styles.addChipText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+            {warehouses.length === 0 ? (
+              <Text style={styles.hint}>No warehouses yet. Add a store room or depot to track where stock sits.</Text>
+            ) : (
               <>
-                <Text style={styles.sectionTitle}>Warehouses</Text>
                 {warehouses.map((wh) => (
-                  <Card key={String(wh.id)} style={styles.card}>
+                  <TouchableOpacity key={String(wh.id)} activeOpacity={0.85} testID="wh-warehouse" onPress={() => setSheet({ kind: 'warehouse', record: wh.raw })}>
+                  <Card style={styles.card}>
                     <View style={styles.cardRow}>
                       <View style={styles.whIcon}>
                         <MaterialIcons name="home-work" size={22} color={COLORS.primaryDark} />
@@ -199,21 +302,20 @@ export default function WarehouseScreen() {
                       </View>
                     </View>
                   </Card>
+                  </TouchableOpacity>
                 ))}
               </>
             )}
 
-            {transfers.length > 0 && (
-              <Text style={[styles.sectionTitle, { marginTop: SPACING.lg }]}>Recent Transfers</Text>
-            )}
+            <Text style={[styles.sectionTitle, { marginTop: SPACING.lg }]}>Recent Transfers</Text>
           </View>
         }
         ListEmptyComponent={
           !error ? (
             <EmptyState
-              icon={<MaterialIcons name="factory" size={32} color={COLORS.gray[400]} />}
-              title="No warehouse data"
-              subtitle="Warehouses and transfers will appear here."
+              icon={<MaterialIcons name="swap-horiz" size={32} color={COLORS.gray[400]} />}
+              title="No transfers"
+              subtitle="Tap “New transfer” to move stock between warehouses."
               style={styles.empty}
             />
           ) : null
@@ -222,6 +324,36 @@ export default function WarehouseScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />}
       />
+      <AddFab testID="wh-add" label="New transfer" onPress={() => setSheet({ kind: 'transfer' })} />
+      {sheetConfig ? (
+        <CrudSheet
+          visible
+          title={sheetConfig.title}
+          subtitle={sheetConfig.subtitle}
+          icon={sheetConfig.icon}
+          fields={sheetConfig.fields}
+          initial={sheetConfig.initial}
+          isEdit={!!sheet?.record}
+          hideSubmit={sheetConfig.readOnly}
+          deleteLabel={sheet?.kind === 'warehouse' ? 'Delete warehouse' : 'Delete transfer'}
+          extraActions={sheetConfig.extra}
+          onSubmit={async (v) => {
+            await sheetConfig.submit(v);
+            setSheet(null);
+            fetchData();
+          }}
+          onDelete={
+            sheetConfig.remove
+              ? async () => {
+                  await sheetConfig.remove!();
+                  setSheet(null);
+                  fetchData();
+                }
+              : undefined
+          }
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -230,7 +362,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md },
   loadingText: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  listContent: { paddingBottom: SPACING.xl, flexGrow: 1 },
+  listContent: { paddingBottom: 190, flexGrow: 1 },
+  rowWrap: { paddingHorizontal: SPACING.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addChip: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.full, backgroundColor: COLORS.teal[50], marginBottom: SPACING.sm },
+  addChipText: { fontSize: FONTS.size.sm, fontFamily: FONTS.semibold, color: COLORS.primaryDark },
+  hint: { fontSize: FONTS.size.sm, color: COLORS.textLight, marginBottom: SPACING.sm, fontFamily: FONTS.regular },
   sectionWrap: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md },
   sectionTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text, marginBottom: SPACING.sm + 2 },
   card: { marginBottom: SPACING.sm + 4 },

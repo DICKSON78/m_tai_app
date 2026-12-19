@@ -64,13 +64,15 @@ class WarehouseController extends Controller
         return response()->json($wh, 201);
     }
 
-    public function showWarehouse(Warehouse $warehouse)
+    public function showWarehouse(Request $request, Warehouse $warehouse)
     {
+        $this->ensureOwned($request, $warehouse->business_id);
         return response()->json($warehouse->load('zones.binLocations.product:id,name,unit'));
     }
 
     public function updateWarehouse(Request $request, Warehouse $warehouse)
     {
+        $this->ensureOwned($request, $warehouse->business_id);
         $v = $request->validate([
             'name' => 'sometimes|string|max:255',
             'address' => 'nullable|string|max:255',
@@ -85,8 +87,9 @@ class WarehouseController extends Controller
         return response()->json($warehouse);
     }
 
-    public function destroyWarehouse(Warehouse $warehouse)
+    public function destroyWarehouse(Request $request, Warehouse $warehouse)
     {
+        $this->ensureOwned($request, $warehouse->business_id);
         $warehouse->zones()->each(function ($zone) {
             $zone->binLocations()->delete();
             $zone->delete();
@@ -100,6 +103,7 @@ class WarehouseController extends Controller
 
     public function storeZone(Request $request, Warehouse $warehouse)
     {
+        $this->ensureOwned($request, $warehouse->business_id);
         $v = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50',
@@ -113,9 +117,10 @@ class WarehouseController extends Controller
         return response()->json($zone, 201);
     }
 
-    public function updateZone(WarehouseZone $zone)
+    public function updateZone(Request $request, WarehouseZone $zone)
     {
-        $v = request()->validate([
+        $this->ensureOwned($request, $zone->warehouse?->business_id);
+        $v = $request->validate([
             'name' => 'sometimes|string|max:255',
             'capacity' => 'nullable|numeric|min:0',
             'temperature' => 'sometimes|in:ambient,cold,frozen',
@@ -125,8 +130,9 @@ class WarehouseController extends Controller
         return response()->json($zone);
     }
 
-    public function destroyZone(WarehouseZone $zone)
+    public function destroyZone(Request $request, WarehouseZone $zone)
     {
+        $this->ensureOwned($request, $zone->warehouse?->business_id);
         $zone->binLocations()->delete();
         $zone->delete();
 
@@ -137,6 +143,7 @@ class WarehouseController extends Controller
 
     public function storeBinLocation(Request $request, WarehouseZone $zone)
     {
+        $this->ensureOwned($request, $zone->warehouse?->business_id);
         $v = $request->validate([
             'code' => 'required|string|max:50',
             'name' => 'nullable|string|max:255',
@@ -150,8 +157,9 @@ class WarehouseController extends Controller
         return response()->json($bin, 201);
     }
 
-    public function destroyBinLocation(BinLocation $bin)
+    public function destroyBinLocation(Request $request, BinLocation $bin)
     {
+        $this->ensureOwned($request, $bin->zone?->warehouse?->business_id);
         $bin->delete();
 
         return response()->json(['message' => 'Bin location deleted']);
@@ -185,6 +193,7 @@ class WarehouseController extends Controller
         ]);
 
         $bid = $this->businessId($request);
+        $this->ensureTransferRefsOwned($bid, $v);
         $v['business_id'] = $bid;
         $v['reference_number'] = 'TRF-'.strtoupper(Str::random(6));
         $v['status'] = 'pending';
@@ -194,9 +203,14 @@ class WarehouseController extends Controller
         return response()->json($transfer->load('product:id,name', 'fromWarehouse:id,name', 'toWarehouse:id,name'), 201);
     }
 
-    public function confirmTransfer(WarehouseTransfer $transfer)
+    public function confirmTransfer(Request $request, WarehouseTransfer $transfer)
     {
-        \DB::transaction(function () use ($transfer) {
+        $this->ensureOwned($request, $transfer->business_id);
+        if ($transfer->status !== 'pending') {
+            return response()->json(['message' => __('Only pending transfers can be confirmed')], 422);
+        }
+        $userId = $request->user()->id;
+        \DB::transaction(function () use ($transfer, $userId) {
             $product = Product::findOrFail($transfer->product_id);
             $qty = (int) $transfer->quantity;
 
@@ -233,6 +247,7 @@ class WarehouseController extends Controller
                     'unit_cost' => $product->buying_price,
                     'balance_after' => $product->fresh()->quantity,
                     'reference_type' => WarehouseTransfer::class,
+                    'moved_by' => $userId,
                     'reference_id' => $transfer->id,
                     'notes' => $fromBin
                         ? "Transfer out from bin {$fromBin->code} to ".($toBin ? "bin {$toBin->code}" : "warehouse #{$transfer->to_warehouse_id}")
@@ -257,6 +272,7 @@ class WarehouseController extends Controller
                     'unit_cost' => $product->buying_price,
                     'balance_after' => $product->fresh()->quantity,
                     'reference_type' => WarehouseTransfer::class,
+                    'moved_by' => $userId,
                     'reference_id' => $transfer->id,
                     'notes' => $toBin
                         ? "Transfer in to bin {$toBin->code} from ".($fromBin ? "bin {$fromBin->code}" : "warehouse #{$transfer->from_warehouse_id}")
@@ -270,8 +286,12 @@ class WarehouseController extends Controller
         return response()->json($transfer);
     }
 
-    public function cancelTransfer(WarehouseTransfer $transfer)
+    public function cancelTransfer(Request $request, WarehouseTransfer $transfer)
     {
+        $this->ensureOwned($request, $transfer->business_id);
+        if ($transfer->status !== 'pending') {
+            return response()->json(['message' => __('Only pending transfers can be cancelled')], 422);
+        }
         $transfer->update(['status' => 'cancelled']);
 
         return response()->json($transfer);
@@ -279,6 +299,7 @@ class WarehouseController extends Controller
 
     public function updateTransfer(Request $request, WarehouseTransfer $transfer)
     {
+        $this->ensureOwned($request, $transfer->business_id);
         if ($transfer->status !== 'pending') {
             return response()->json(['message' => 'Only pending transfers can be edited'], 422);
         }
@@ -294,16 +315,40 @@ class WarehouseController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        $this->ensureTransferRefsOwned($transfer->business_id, $v);
         $transfer->update($v);
 
         return response()->json($transfer->load('product:id,name', 'fromWarehouse:id,name', 'toWarehouse:id,name'));
     }
 
-    public function destroyTransfer(WarehouseTransfer $transfer)
+    public function destroyTransfer(Request $request, WarehouseTransfer $transfer)
     {
+        $this->ensureOwned($request, $transfer->business_id);
+        if ($transfer->status === 'received') {
+            return response()->json(['message' => __('A received transfer cannot be deleted')], 422);
+        }
         $transfer->delete();
 
         return response()->json(['message' => 'Transfer deleted']);
+    }
+
+    /** Records of another business are reported as not found. */
+    private function ensureOwned(Request $request, $businessId): void
+    {
+        abort_unless($businessId !== null && (int) $businessId === (int) $this->businessId($request), 404);
+    }
+
+    /** The product and warehouses of a transfer must belong to the same business. */
+    private function ensureTransferRefsOwned(int $businessId, array $v): void
+    {
+        if (! empty($v['product_id']) && ! Product::where('business_id', $businessId)->whereKey($v['product_id'])->exists()) {
+            abort(422, __('Product not found in this business'));
+        }
+        foreach (['from_warehouse_id', 'to_warehouse_id'] as $key) {
+            if (! empty($v[$key]) && ! Warehouse::where('business_id', $businessId)->whereKey($v[$key])->exists()) {
+                abort(422, __('Warehouse not found in this business'));
+            }
+        }
     }
 
     // ── Summary ────────────────────────────────────────
