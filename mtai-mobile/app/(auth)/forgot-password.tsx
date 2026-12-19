@@ -15,6 +15,7 @@ import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 import api from '../../src/api/client';
+import PhotoHeader from '../../src/components/auth/PhotoHeader';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -50,24 +51,21 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <PhotoHeader
+            image="service"
+            height={260}
+            eyebrow="ACCOUNT HELP"
+            title="Reset Password"
+            subtitle="Enter your email address and we will send you instructions to reset your password."
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+          />
           <View style={styles.content}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-              <Text style={styles.backText}>Back to Login</Text>
-            </TouchableOpacity>
-
-            <View style={styles.headerSection}>
-              <Text style={styles.title}>Reset Password</Text>
-              <Text style={styles.subtitle}>
-                Enter your email address and we will send you instructions to reset your password.
-              </Text>
-            </View>
-
             <Input
               label="Email"
               value={email}
@@ -104,7 +102,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
-  content: { flex: 1, padding: SPACING.lg, justifyContent: 'center' },
+  content: { flex: 1, padding: SPACING.lg, paddingTop: SPACING.xl, marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: COLORS.background },
   backButton: { marginBottom: SPACING.xl },
   backText: { color: COLORS.primary, fontSize: FONTS.size.sm, fontFamily: FONTS.semibold },
   headerSection: { marginBottom: SPACING.xl },

@@ -265,7 +265,7 @@ export default function CheckoutScreen() {
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <ClosureNoticeBanner notice={closureNotice} />
           <Input
-            label="Full Name"
+            label="Fullname"
             value={fullName}
             onChangeText={setFullName}
             placeholder="Your full name"

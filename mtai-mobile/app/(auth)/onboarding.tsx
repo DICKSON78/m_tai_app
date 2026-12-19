@@ -1,258 +1,195 @@
-import { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Dimensions,
-  Platform,
-} from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Button from '../../src/components/Button';
-import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import Gradient from '../../src/components/transport/Gradient';
+import LanguageToggle from '../../src/components/LanguageToggle';
+import { BrandMark } from '../../src/components/auth/PhotoHeader';
+import { AUTH_IMAGES, type AuthImageKey } from '../../src/constants/authImages';
+import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-type Slide = {
-  icon: keyof typeof MaterialIcons.glyphMap;
-  title: string;
-  subtitle: string;
-};
+type Slide = { image: AuthImageKey; tag: string; icon: keyof typeof MaterialIcons.glyphMap; title: string; subtitle: string };
 
 const SLIDES: Slide[] = [
   {
-    icon: 'storefront',
-    title: 'Shop your way',
-    subtitle:
-      'Discover fresh produce, groceries and everyday essentials from trusted sellers near you.',
-  },
-  {
+    image: 'checkout',
+    tag: 'Shop',
     icon: 'shopping-bag',
-    title: 'Easy checkout',
-    subtitle:
-      'Add to cart, pay securely and enjoy a fast, hassle-free checkout experience.',
+    title: 'Shop from trusted stores near you',
+    subtitle: 'Browse real shops, order in a few taps and follow every order to your door.',
   },
   {
+    image: 'stock',
+    tag: 'Sell',
+    icon: 'storefront',
+    title: 'Run your shop from your phone',
+    subtitle: 'Orders, stock, staff and sales in one place, so customers find you first.',
+  },
+  {
+    image: 'driver',
+    tag: 'Deliver',
     icon: 'local-shipping',
-    title: 'Fast delivery',
-    subtitle:
-      'Track your orders in real time as they are prepared and delivered to your door.',
+    title: 'Move cargo and earn',
+    subtitle: 'Drivers get loads nearby, a live map and a wallet that shows every shilling earned.',
   },
 ];
 
+const INTERVAL = 5000;
+
 export default function OnboardingScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
+  const fades = useRef(SLIDES.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))).current;
+  const textIn = useRef(new Animated.Value(1)).current;
+
+  const go = (next: number) => {
+    const to = (next + SLIDES.length) % SLIDES.length;
+    setIndex((cur) => {
+      if (cur === to) return cur;
+      Animated.parallel([
+        Animated.timing(fades[cur], { toValue: 0, duration: 650, useNativeDriver: true }),
+        Animated.timing(fades[to], { toValue: 1, duration: 650, useNativeDriver: true }),
+      ]).start();
+      textIn.setValue(0);
+      Animated.timing(textIn, { toValue: 1, duration: 500, delay: 150, useNativeDriver: true }).start();
+      return to;
+    });
+  };
+
+  useEffect(() => {
+    const id = setInterval(() => go(index + 1), INTERVAL);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
   const slide = SLIDES[index];
-  const isLast = index === SLIDES.length - 1;
-
-  const next = () => {
-    if (isLast) {
-      router.replace('/(auth)/login');
-      return;
-    }
-    setIndex((i) => i + 1);
-  };
-
-  const previous = () => {
-    if (index === 0) return;
-    setIndex((i) => i - 1);
-  };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => router.replace('/(auth)/login')}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={styles.skipWrap}
+    <View style={styles.root} testID="onboarding">
+      {SLIDES.map((s, i) => (
+        <Animated.View key={s.image} style={[StyleSheet.absoluteFill, { opacity: fades[i] }]}>
+          <Image source={AUTH_IMAGES[s.image]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        </Animated.View>
+      ))}
+      <Gradient
+        colors={['rgba(4,20,18,0.6)', 'rgba(4,20,18,0.05)', 'rgba(4,20,18,0.55)', 'rgba(4,20,18,0.97)']}
+        stops={[0, 0.25, 0.55, 0.85]}
+      />
+
+      <View style={[styles.top, { paddingTop: insets.top + SPACING.md }]}>
+        <BrandMark size={24} />
+        <LanguageToggle compact />
+      </View>
+
+      <TouchableOpacity
+        style={styles.tapLeft}
+        activeOpacity={1}
+        onPress={() => go(index - 1)}
+        accessibilityLabel="Previous"
+      />
+      <TouchableOpacity
+        style={styles.tapRight}
+        activeOpacity={1}
+        onPress={() => go(index + 1)}
+        accessibilityLabel="Next"
+      />
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + SPACING.lg }]}>
+        <Animated.View
+          style={{
+            opacity: textIn,
+            transform: [{ translateY: textIn.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
+          }}
         >
-          <Text style={styles.skip}>Skip</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.illustration}>
-        <View style={styles.medallion}>
-          <View style={[styles.ring, styles.ringOuter]} />
-          <View style={[styles.ring, styles.ringInner]} />
-          <View style={styles.iconCircle}>
-            <MaterialIcons name={slide.icon} size={78} color={COLORS.white} />
+          <View style={styles.tag}>
+            <MaterialIcons name={slide.icon} size={14} color={COLORS.white} />
+            <Text style={styles.tagText}>{t(slide.tag)}</Text>
           </View>
-        </View>
-      </View>
-
-      <View style={styles.content}>
-        <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.subtitle}>{slide.subtitle}</Text>
+          <Text style={styles.title}>{t(slide.title)}</Text>
+          <Text style={styles.subtitle}>{t(slide.subtitle)}</Text>
+        </Animated.View>
 
         <View style={styles.dots}>
-          {SLIDES.map((_, i) => (
-            <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+          {SLIDES.map((s, i) => (
+            <TouchableOpacity key={s.image} onPress={() => go(i)} hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}>
+              <View style={[styles.dot, i === index && styles.dotActive]} />
+            </TouchableOpacity>
           ))}
         </View>
 
-        <View style={[styles.navRow, index === 0 && styles.navRowSingle]}>
-          {index > 0 ? (
-            <TouchableOpacity
-              onPress={previous}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={styles.prevBtn}
-            >
-              <MaterialIcons name="arrow-back" size={22} color={COLORS.primaryDark} />
-              <Text style={styles.prevText}>Previous</Text>
-            </TouchableOpacity>
-          ) : null}
-          <Button
-            title={isLast ? 'Get Started' : 'Next'}
-            onPress={next}
-            size="lg"
-            style={index === 0 ? styles.ctaSingle : styles.cta}
-          />
-        </View>
-
         <TouchableOpacity
-          style={styles.driverLink}
-          activeOpacity={0.8}
-          onPress={() => router.push('/(auth)/register-transporter')}
+          testID="onboarding-login"
+          style={styles.loginBtn}
+          activeOpacity={0.9}
+          onPress={() => router.push('/(auth)/login')}
         >
-          <MaterialIcons name="local-shipping" size={18} color={COLORS.primaryDark} />
-          <Text style={styles.driverLinkText}>Jiunge kama dereva wa mzigo</Text>
+          <Text style={styles.loginText}>{t('Log In')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          testID="onboarding-register"
+          style={styles.registerBtn}
+          activeOpacity={0.9}
+          onPress={() => router.push('/(auth)/register')}
+        >
+          <Text style={styles.registerText}>{t('Create an Account')}</Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-  },
-  topBar: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    height: 52,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  skipWrap: {
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  skip: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.textLight,
-  },
-  illustration: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  medallion: {
-    width: SCREEN_WIDTH * 0.66,
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ring: {
+  root: { flex: 1, backgroundColor: '#04201C' },
+  top: {
     position: 'absolute',
-    borderRadius: RADIUS.full,
-  },
-  ringOuter: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: COLORS.teal[50],
-  },
-  ringInner: {
-    width: '78%',
-    height: '78%',
-    backgroundColor: COLORS.teal[100],
-  },
-  iconCircle: {
-    width: '58%',
-    height: '58%',
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Platform.select({ ios: { shadowColor: COLORS.primaryDark, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, android: { elevation: 8 } }),
-  },
-  content: {
-    paddingHorizontal: SPACING.xl,
-    paddingBottom: SPACING.xl + SPACING.lg,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.regular,
-    color: COLORS.textLight,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginTop: SPACING.sm + 2,
-    marginBottom: SPACING.xl,
-  },
-  dots: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.xl,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.gray[300],
-  },
-  dotActive: {
-    width: 26,
-    backgroundColor: COLORS.primary,
-  },
-  navRow: {
+    top: 0,
+    left: SPACING.lg,
+    right: SPACING.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: '100%',
+    zIndex: 2,
   },
-  navRowSingle: {
+  tapLeft: { position: 'absolute', top: 120, bottom: 380, left: 0, width: '35%' },
+  tapRight: { position: 'absolute', top: 120, bottom: 380, right: 0, width: '65%' },
+  bottom: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, bottom: 0 },
+  tag: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(0,212,170,0.85)',
+  },
+  tagText: { fontSize: 12, fontFamily: FONTS.bold, color: COLORS.white, letterSpacing: 0.4 },
+  title: { marginTop: SPACING.md, fontSize: 32, lineHeight: 38, fontFamily: FONTS.bold, color: COLORS.white },
+  subtitle: { marginTop: SPACING.sm, fontSize: FONTS.size.md, lineHeight: 22, fontFamily: FONTS.regular, color: 'rgba(255,255,255,0.82)' },
+  dots: { flexDirection: 'row', gap: 6, marginTop: SPACING.lg, marginBottom: SPACING.lg },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },
+  dotActive: { width: 26, backgroundColor: COLORS.primary },
+  loginBtn: {
+    height: 54,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  prevBtn: {
-    flexDirection: 'row',
+  loginText: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.text },
+  registerBtn: {
+    marginTop: SPACING.sm + 2,
+    height: 54,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
     alignItems: 'center',
-    gap: SPACING.xs,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
-  driverLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginTop: SPACING.lg,
-  },
-  driverLinkText: {
-    color: COLORS.primaryDark,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-  },
-  prevText: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.primaryDark,
-  },
-  cta: {
-    flex: 1,
-    marginLeft: SPACING.lg,
-  },
-  ctaSingle: {
-    width: '60%',
-  },
+  registerText: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.white },
 });

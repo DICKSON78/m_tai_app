@@ -31,7 +31,7 @@ const sw: Record<string, string> = {
   // Login
   'Marketplace at your fingertips': 'Soko mkononi mwako', 'Welcome back': 'Karibu tena', 'Sign in to continue': 'Ingia ili kuendelea',
   'Email or phone': 'Barua pepe au simu', Password: 'Nenosiri', 'Enter your password': 'Weka nenosiri lako',
-  'Forgot Password?': 'Umesahau Nenosiri?', 'Shared or borrowed device': 'Kifaa cha pamoja au cha kuazima',
+  'Forgot Password?': 'Umesahau Nenosiri?', 'Remember device': 'Kumbuka kifaa', 'Shared or borrowed device': 'Kifaa cha pamoja au cha kuazima',
   "Nothing is saved on this device, and you're signed out after 10 minutes of inactivity.":
     'Hakuna kinachohifadhiwa kwenye kifaa hiki, na utatolewa baada ya dakika 10 bila shughuli.',
   'Sign In': 'Ingia', "Don't have an account?": 'Huna akaunti?', 'Create an account': 'Fungua akaunti', 'Login Failed': 'Imeshindwa Kuingia',
@@ -50,6 +50,14 @@ const sw: Record<string, string> = {
   'Only share it with someone you are talking to now.': 'Mpe tu mtu unayeongea naye sasa.', Earlier: 'Awali',
   'No requests': 'Hakuna maombi',
   // Dialog buttons
+  // Onboarding & auth
+  'Log In': 'Ingia', 'Create an Account': 'Fungua Akaunti', Sell: 'Uza', Deliver: 'Safirisha',
+  'Shop from trusted stores near you': 'Nunua kutoka maduka unayoyaamini karibu nawe',
+  'Browse real shops, order in a few taps and follow every order to your door.': 'Tazama maduka halisi, agiza kwa mguso mchache na fuatilia kila agizo hadi mlangoni.',
+  'Run your shop from your phone': 'Endesha duka lako kwa simu yako',
+  'Orders, stock, staff and sales in one place, so customers find you first.': 'Maagizo, stoo, wafanyakazi na mauzo sehemu moja, ili wateja wakupate kwanza.',
+  'Move cargo and earn': 'Safirisha mizigo upate kipato',
+  'Drivers get loads nearby, a live map and a wallet that shows every shilling earned.': 'Madereva hupata mizigo karibu, ramani hai na pochi inayoonyesha kila shilingi waliyopata.',
   Cancel: 'Ghairi', OK: 'Sawa', Confirm: 'Thibitisha', Close: 'Funga', Done: 'Imekamilika',
 };
 

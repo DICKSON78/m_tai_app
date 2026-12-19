@@ -17,11 +17,78 @@ import Button from '../../src/components/Button';
 import GoogleButton from '../../src/components/GoogleButton';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
+import PhotoHeader from '../../src/components/auth/PhotoHeader';
+
+type RoleOption = {
+  key: 'customer' | 'owner' | 'driver';
+  icon: keyof typeof MaterialIcons.glyphMap;
+  title: string;
+  text: string;
+};
+
+const ROLES: RoleOption[] = [
+  { key: 'customer', icon: 'shopping-bag', title: 'Customer', text: 'Buy from shops near you and track your orders.' },
+  { key: 'owner', icon: 'storefront', title: 'Shop owner', text: 'List your shop so customers in your area find you.' },
+  { key: 'driver', icon: 'local-shipping', title: 'Driver', text: 'Carry cargo, get nearby loads and see your earnings.' },
+];
+
+function RoleChooser({ onCustomer }: { onCustomer: () => void }) {
+  const router = useRouter();
+  const pick = (key: RoleOption['key']) => {
+    if (key === 'customer') onCustomer();
+    else if (key === 'owner') router.push('/(auth)/register-shop');
+    else router.push('/(auth)/register-transporter');
+  };
+  return (
+    <View style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
+        <PhotoHeader
+          image="service"
+          height={270}
+          eyebrow="JOIN M-TAI"
+          title="How will you use M-TAI?"
+          subtitle="Pick an account type. You can sign in to the same account later."
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/onboarding'))}
+        />
+        <View style={styles.formSection}>
+          {ROLES.map((r) => (
+            <TouchableOpacity
+              key={r.key}
+              testID={`role-${r.key}`}
+              activeOpacity={0.88}
+              onPress={() => pick(r.key)}
+              style={styles.roleCard}
+            >
+              <View style={styles.roleIconTile}>
+                <MaterialIcons name={r.icon} size={28} color={COLORS.primaryDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.roleTitle}>{r.title}</Text>
+                <Text style={styles.roleText}>{r.text}</Text>
+              </View>
+              <View style={styles.roleGo}>
+                <MaterialIcons name="arrow-forward" size={18} color={COLORS.primaryDark} />
+              </View>
+            </TouchableOpacity>
+          ))}
+
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Already have an account? </Text>
+            <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => router.replace('/(auth)/login')}>
+              <Text style={styles.loginText}>Sign In</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function RegisterScreen() {
   const router = useRouter();
   const register = useAuthStore((state) => state.register);
 
+  const [role, setRole] = useState<null | 'customer'>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+255');
@@ -75,8 +142,12 @@ export default function RegisterScreen() {
 
   const iconColor = COLORS.gray[400];
 
+  if (role === null) {
+    return <RoleChooser onCustomer={() => setRole('customer')} />;
+  }
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -87,28 +158,18 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          {/* Branding */}
-          <View style={styles.brandSection}>
-            <View style={styles.logoBadge}>
-              <MaterialIcons name="storefront" size={30} color={COLORS.primary} />
-            </View>
-            <View style={styles.logoTextRow}>
-              <Text style={styles.logo}>
-                M<Text style={styles.logoAccent}>-</Text>TAI
-              </Text>
-            </View>
-            <Text style={styles.tagline}>Marketplace at your fingertips</Text>
-          </View>
+          <PhotoHeader
+            image="checkout"
+            height={260}
+            eyebrow="CUSTOMER ACCOUNT"
+            title="Create your account"
+            subtitle="Shop from trusted stores and track every order."
+            onBack={() => setRole(null)}
+          />
 
-          {/* Form */}
           <View style={styles.formSection}>
-            <Text style={styles.welcomeTitle}>Create Account</Text>
-            <Text style={styles.welcomeSubtitle}>
-              Sign up to start shopping and tracking your orders
-            </Text>
-
             <Input
-              label="Full Name"
+              label="Fullname"
               value={name}
               onChangeText={(text) => {
                 setName(text);
@@ -196,14 +257,6 @@ export default function RegisterScreen() {
               </TouchableOpacity>
             </View>
 
-            <TouchableOpacity
-              style={styles.driverRow}
-              activeOpacity={0.8}
-              onPress={() => router.push('/(auth)/register-transporter')}
-            >
-              <MaterialIcons name="local-shipping" size={18} color={COLORS.primaryDark} />
-              <Text style={styles.driverText}>Jiunge kama dereva wa mzigo</Text>
-            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -266,8 +319,12 @@ const styles = StyleSheet.create({
   },
   formSection: {
     flex: 1,
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: COLORS.background,
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.lg,
+    paddingTop: SPACING.xl,
     paddingBottom: SPACING.xl,
   },
   welcomeTitle: {
@@ -305,6 +362,33 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.semibold,
     color: COLORS.primary,
   },
+  roleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderRadius: RADIUS.xl,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  roleIconTile: {
+    width: 60,
+    height: 60,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.teal[50],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text },
+  roleText: { marginTop: 2, fontSize: FONTS.size.sm, lineHeight: 19, fontFamily: FONTS.regular, color: COLORS.textLight },
+  roleGo: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
   driverRow: {
     flexDirection: 'row',
     alignItems: 'center',

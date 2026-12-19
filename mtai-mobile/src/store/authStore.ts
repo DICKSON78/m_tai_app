@@ -22,6 +22,7 @@ interface AuthState {
     password: string;
     password_confirmation: string;
   }) => Promise<void>;
+  registerSeller: (payload: Record<string, unknown>) => Promise<void>;
   registerTransporter: (payload: {
     name: string;
     email: string;
@@ -66,6 +67,14 @@ export const useAuthStore = create<AuthState>((set) => ({
       password,
       password_confirmation,
     });
+    const { token, user } = res.data;
+    await saveToken(token);
+    await saveUser(user);
+    set({ user, token, isAuthenticated: true });
+  },
+
+  registerSeller: async (payload) => {
+    const res = await api.post('/register/seller', payload);
     const { token, user } = res.data;
     await saveToken(token);
     await saveUser(user);

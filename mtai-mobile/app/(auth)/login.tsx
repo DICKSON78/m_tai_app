@@ -19,6 +19,7 @@ import LanguageToggle from '../../src/components/LanguageToggle';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
+import PhotoHeader from '../../src/components/auth/PhotoHeader';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
@@ -28,7 +29,8 @@ export default function LoginScreen() {
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [guestDevice, setGuestDevice] = useState(false);
+  // Unticked = Guest Device: nothing persisted, auto sign-out after 10 min idle.
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [alertError, setAlertError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ login?: string; password?: string }>({});
 
@@ -45,7 +47,7 @@ export default function LoginScreen() {
 
     setSubmitting(true);
     try {
-      await login(loginId.trim(), password, { guestDevice });
+      await login(loginId.trim(), password, { guestDevice: !rememberDevice });
       router.replace('/');
     } catch (err: any) {
       const message =
@@ -64,7 +66,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -75,27 +77,18 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
-          <View style={{ alignItems: 'flex-end' }}><LanguageToggle compact /></View>
-          {/* Branding */}
-          <View style={styles.brandSection}>
-            <View style={styles.logoBadge}>
-              <MaterialIcons name="storefront" size={30} color={COLORS.primary} />
-            </View>
-            <View style={styles.logoTextRow}>
-              <Text style={styles.logo}>
-                M<Text style={styles.logoAccent}>-</Text>TAI
-              </Text>
-            </View>
-            <Text style={styles.tagline}>{t('Marketplace at your fingertips')}</Text>
-          </View>
+          <PhotoHeader
+            image="shop"
+            height={290}
+            eyebrow={t('Marketplace at your fingertips').toUpperCase()}
+            title={t('Welcome back')}
+            subtitle={t('Sign in to continue shopping and tracking your orders')}
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/onboarding'))}
+            right={<LanguageToggle compact />}
+          />
 
           {/* Form */}
           <View style={styles.formSection}>
-            <Text style={styles.welcomeTitle}>{t('Welcome back')}</Text>
-            <Text style={styles.welcomeSubtitle}>
-              {t('Sign in to continue shopping and tracking your orders')}
-            </Text>
-
             <Input
               label={t('Email or Phone')}
               value={loginId}
@@ -124,28 +117,25 @@ export default function LoginScreen() {
               style={styles.fieldSpacing}
             />
 
-            <TouchableOpacity
-              onPress={handleForgotPassword}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={styles.forgotWrap}
-            >
-              <Text style={styles.forgotText}>{t('Forgot Password?')}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              testID="guest-device-toggle"
-              style={styles.guestRow}
-              onPress={() => setGuestDevice((v) => !v)}
-              activeOpacity={0.8}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: guestDevice }}
-            >
-              <MaterialIcons name={guestDevice ? 'check-box' : 'check-box-outline-blank'} size={22} color={guestDevice ? COLORS.primaryDark : COLORS.gray[400]} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.guestTitle}>{t('Shared or borrowed device')}</Text>
-                <Text style={styles.guestText}>{t('Guest Device: nothing is saved on this device and you are signed out after 10 minutes of inactivity.')}</Text>
-              </View>
-            </TouchableOpacity>
+            <View style={styles.optionsRow}>
+              <TouchableOpacity
+                testID="remember-device-toggle"
+                style={styles.rememberRow}
+                onPress={() => setRememberDevice((v) => !v)}
+                activeOpacity={0.8}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: rememberDevice }}
+              >
+                <View style={[styles.checkBox, rememberDevice && styles.checkBoxOn]}>
+                  {rememberDevice ? <MaterialIcons name="check" size={14} color={COLORS.white} /> : null}
+                </View>
+                <Text style={styles.rememberText}>{t('Remember device')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleForgotPassword} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={styles.forgotText}>{t('Forgot Password?')}</Text>
+              </TouchableOpacity>
+            </View>
 
             <Button
               title={t('Sign In')}
@@ -225,8 +215,12 @@ const styles = StyleSheet.create({
   },
   formSection: {
     flex: 1,
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: COLORS.background,
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.lg,
+    paddingTop: SPACING.xl,
     paddingBottom: SPACING.xl,
   },
   welcomeTitle: {
@@ -268,9 +262,11 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     color: COLORS.textLight,
   },
-  guestRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: SPACING.sm, marginBottom: SPACING.md, padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: COLORS.gray[50] },
-  guestTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.secondary },
-  guestText: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500], marginTop: 2, lineHeight: 17 },
+  optionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.xs, marginBottom: SPACING.lg },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkBox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#A7EBDC', backgroundColor: COLORS.white, justifyContent: 'center', alignItems: 'center' },
+  checkBoxOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  rememberText: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.secondary },
   registerText: {
     fontSize: FONTS.size.md,
     fontFamily: FONTS.semibold,
