@@ -1,4 +1,5 @@
 import DialogHost from '../src/components/DialogHost';
+import { loadSavedLanguage } from '../src/i18n';
 import { useEffect } from 'react';
 import { Text, TextInput, StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -48,6 +49,7 @@ export default function RootLayout() {
   const restoreSession = useAuthStore((state) => state.restoreSession);
 
   useEffect(() => {
+    void loadSavedLanguage();
     restoreSession();
   }, [restoreSession]);
 

@@ -1,4 +1,6 @@
+import { LanguageRow } from '../../src/components/LanguageToggle';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ScrollView,
   StyleSheet,
@@ -33,6 +35,7 @@ type MenuRow = {
 };
 
 export default function SettingsScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -73,28 +76,28 @@ export default function SettingsScreen() {
   const accountRows: MenuRow[] = [
     {
       icon: 'person-outline',
-      label: 'Edit Profile',
+      label: t('Edit Profile'),
       onPress: () => router.push('/edit-profile'),
       value: user?.name ?? 'Guest',
     },
     {
       icon: 'shield',
-      label: 'Change Password',
+      label: t('Change Password'),
       onPress: () => router.push('/change-password'),
     },
     {
       icon: 'support-agent',
-      label: 'Du4Me requests',
+      label: t('Du4Me requests'),
       onPress: () => router.push('/(customer)/assist-requests'),
     },
     {
       icon: 'devices',
-      label: 'Devices',
+      label: t('Devices'),
       onPress: () => router.push('/(customer)/devices'),
     },
     {
       icon: 'notifications-none',
-      label: 'Push Notifications',
+      label: t('Push Notifications'),
       onPress: handleToggleNotifications,
       value: isNotificationsOn ? 'Enabled' : 'Disabled',
     },
@@ -103,18 +106,18 @@ export default function SettingsScreen() {
   const supportRows: MenuRow[] = [
     {
       icon: 'support-agent',
-      label: 'Help Center',
+      label: t('Help Center'),
       onPress: () => router.push('/help-center'),
     },
     {
       icon: 'headset-mic',
-      label: 'Contact Support',
+      label: t('Contact Support'),
       onPress: () => router.push('/contact-support'),
       value: 'info@bigbraintz.com',
     },
     {
       icon: 'help-outline',
-      label: 'FAQ',
+      label: t('FAQ'),
       onPress: () => router.push('/faq'),
     },
   ];
@@ -122,23 +125,23 @@ export default function SettingsScreen() {
   const privacyRows: MenuRow[] = [
     {
       icon: 'privacy-tip',
-      label: 'Privacy Policy',
+      label: t('Privacy Policy'),
       onPress: () => router.push('/privacy-policy'),
     },
     {
       icon: 'description',
-      label: 'Terms & Conditions',
+      label: t('Terms & Conditions'),
       onPress: () => router.push('/terms'),
     },
     {
       icon: 'delete-outline',
-      label: 'Delete Account',
+      label: t('Delete Account'),
       onPress: () => router.push('/delete-account'),
     },
   ];
 
   const aboutRows: MenuRow[] = [
-    { icon: 'info-outline', label: 'About M-TAI', value: 'v1.0.0', onPress: () => router.push('/about') },
+    { icon: 'info-outline', label: t('About M-TAI'), value: 'v1.0.0', onPress: () => router.push('/about') },
   ];
 
   const renderSection = (title: string, rows: MenuRow[]) => (
@@ -163,7 +166,7 @@ export default function SettingsScreen() {
                   {row.value}
                 </Text>
               ) : null}
-              {row.label === 'Push Notifications' ? (
+              {row.label === t('Push Notifications') ? (
                 <Switch
                   value={isNotificationsOn}
                   onValueChange={handleToggleNotifications}
@@ -182,7 +185,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title="Settings" onBack={() => router.replace('/profile')} />
+      <Header title={t('Settings')} onBack={() => router.replace('/profile')} />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
         <View style={styles.userCard}>
@@ -200,10 +203,11 @@ export default function SettingsScreen() {
           <MaterialIcons name="verified" size={18} color="#1D9BF0" />
         </View>
 
-        {renderSection('Account', accountRows)}
-        {renderSection('Support', supportRows)}
-        {renderSection('Privacy & Security', privacyRows)}
-        {renderSection('About', aboutRows)}
+        {renderSection(t('Account'), accountRows)}
+        <LanguageRow />
+        {renderSection(t('Support'), supportRows)}
+        {renderSection(t('Privacy & Security'), privacyRows)}
+        {renderSection(t('About'), aboutRows)}
 
         <TouchableOpacity
           activeOpacity={0.8}

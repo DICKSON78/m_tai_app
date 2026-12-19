@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../src/constants/theme';
@@ -36,6 +37,7 @@ function useTabBarStyle() {
 }
 
 export default function EmployeeLayout() {
+  const { t } = useTranslation();
   const tabBarStyle = useTabBarStyle();
   return (
     <Tabs
@@ -53,40 +55,40 @@ export default function EmployeeLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'POS',
+          title: t('POS'),
           tabBarIcon: ({ focused }) => <TabIcon icon="point-of-sale" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="inventory"
         options={{
-          title: 'Inventory',
+          title: t('Inventory'),
           tabBarIcon: ({ focused }) => <TabIcon icon="inventory-2" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="attendance"
         options={{
-          title: 'Attendance',
+          title: t('Attendance'),
           tabBarIcon: ({ focused }) => <TabIcon icon="schedule" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('Profile'),
           tabBarIcon: ({ focused }) => <TabIcon icon="person-outline" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="expense"
         options={{
-          title: 'Expenses',
+          title: t('Expenses'),
           href: null,
         }}
       />
-      <Tabs.Screen name="du4me-assist" options={{ title: 'Du4Me', href: null }} />
-      <Tabs.Screen name="devices" options={{ title: 'Devices', href: null }} />
+      <Tabs.Screen name="du4me-assist" options={{ title: t('Du4Me'), href: null }} />
+      <Tabs.Screen name="devices" options={{ title: t('Devices'), href: null }} />
     </Tabs>
   );
 }

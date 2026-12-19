@@ -1,4 +1,6 @@
+import { LanguageRow } from '../../src/components/LanguageToggle';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Modal,
   RefreshControl,
@@ -55,6 +57,7 @@ function normalizeObject<T extends object>(payload: unknown): T {
 }
 
 export default function TransporterProfileScreen() {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
@@ -183,17 +186,17 @@ export default function TransporterProfileScreen() {
 
   type MenuItem = { icon: keyof typeof MaterialIcons.glyphMap; label: string; subtitle?: string; onPress: () => void; danger?: boolean; testID?: string };
   const menu: MenuItem[] = [
-    { icon: 'local-shipping', label: 'My Jobs', subtitle: 'Active and completed deliveries', onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
-    { icon: 'map', label: 'Deliveries map', subtitle: 'Pickup points around you', onPress: () => router.push('/map') },
-    { icon: 'report-problem', label: 'My Reports', subtitle: 'Incident reports and their status', onPress: () => router.push('/(transporter)/reports') },
-    { icon: 'add-alert', label: 'Report an incident', subtitle: 'Accident, breakdown, theft or other', onPress: () => router.push('/(transporter)/report-incident'), testID: 'menu-report' },
-    { icon: 'info-outline', label: 'Transport services', subtitle: 'Delivery options and the inspection rule', onPress: () => router.push('/(transporter)/transport-services') },
-    { icon: 'shopping-bag', label: 'Personal Shop', subtitle: 'Buy for yourself', onPress: () => { enterPersonalMode(); router.replace('/(customer)'); } },
+    { icon: 'local-shipping', label: t('My Jobs'), subtitle: t('Active and completed deliveries'), onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
+    { icon: 'map', label: t('Deliveries map'), subtitle: t('Pickup points around you'), onPress: () => router.push('/map') },
+    { icon: 'report-problem', label: t('My Reports'), subtitle: t('Incident reports and their status'), onPress: () => router.push('/(transporter)/reports') },
+    { icon: 'add-alert', label: t('Report an incident'), subtitle: t('Accident, breakdown, theft or other'), onPress: () => router.push('/(transporter)/report-incident'), testID: 'menu-report' },
+    { icon: 'info-outline', label: t('Transport services'), subtitle: t('Delivery options and the inspection rule'), onPress: () => router.push('/(transporter)/transport-services') },
+    { icon: 'shopping-bag', label: t('Personal Shop'), subtitle: t('Buy for yourself'), onPress: () => { enterPersonalMode(); router.replace('/(customer)'); } },
   ];
   const account: MenuItem[] = [
-    { icon: 'directions-car', label: 'Vehicle & profile', subtitle: [profile.vehicle_type, profile.vehicle_plate].filter(Boolean).join(' · ') || 'Add your vehicle details', onPress: openEditModal, testID: 'menu-edit-profile' },
-    { icon: 'devices', label: 'Devices', subtitle: 'Where you are signed in', onPress: () => router.push('/(transporter)/devices') },
-    { icon: 'logout', label: 'Log out', onPress: handleLogout, danger: true, testID: 'menu-logout' },
+    { icon: 'directions-car', label: t('Vehicle & profile'), subtitle: [profile.vehicle_type, profile.vehicle_plate].filter(Boolean).join(' · ') || 'Add your vehicle details', onPress: openEditModal, testID: 'menu-edit-profile' },
+    { icon: 'devices', label: t('Devices'), subtitle: t('Where you are signed in'), onPress: () => router.push('/(transporter)/devices') },
+    { icon: 'logout', label: t('Log out'), onPress: handleLogout, danger: true, testID: 'menu-logout' },
   ];
 
   const renderRow = (item: MenuItem, last: boolean) => (
@@ -281,6 +284,7 @@ export default function TransporterProfileScreen() {
 
         <Text style={styles.groupTitle}>Menu</Text>
         <View style={styles.group}>{menu.map((m, i) => renderRow(m, i === menu.length - 1))}</View>
+        <LanguageRow style={{ marginHorizontal: 0 }} />
 
         <Text style={styles.groupTitle}>Account</Text>
         <View style={styles.group}>{account.map((m, i) => renderRow(m, i === account.length - 1))}</View>

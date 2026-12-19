@@ -1,4 +1,6 @@
+import { LanguageRow } from '../../../src/components/LanguageToggle';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Modal,
   RefreshControl,
@@ -83,6 +85,7 @@ type MenuItem = {
 };
 
 export default function OwnerProfileScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -196,23 +199,23 @@ export default function OwnerProfileScreen() {
   ]);
 
   const statRows = [
-    { icon: 'inventory-2' as const, label: 'Products', value: formatCount(productsCount) },
-    { icon: 'receipt-long' as const, label: 'Orders', value: formatCount(ordersCount) },
-    { icon: 'payments' as const, label: 'Revenue', value: formatMoneyCompact(revenueTotal) },
-    { icon: 'warning' as const, label: 'Low Stock', value: formatCount(lowStockCount), warn: lowStockCount > 0 },
+    { icon: 'inventory-2' as const, label: t('Products'), value: formatCount(productsCount) },
+    { icon: 'receipt-long' as const, label: t('Orders'), value: formatCount(ordersCount) },
+    { icon: 'payments' as const, label: t('Revenue'), value: formatMoneyCompact(revenueTotal) },
+    { icon: 'warning' as const, label: t('Low Stock'), value: formatCount(lowStockCount), warn: lowStockCount > 0 },
   ];
 
   const menuItems: MenuItem[] = [
     {
       icon: 'share',
-      label: 'Share My Shop',
-      subtitle: 'Copy or share your public shop link',
+      label: t('Share My Shop'),
+      subtitle: t('Copy or share your public shop link'),
       onPress: openShareModal,
     },
     {
       icon: 'shopping-bag',
-      label: 'Personal Shop',
-      subtitle: 'Shop for yourself as an individual',
+      label: t('Personal Shop'),
+      subtitle: t('Shop for yourself as an individual'),
       onPress: () => {
         enterPersonalMode();
         router.replace('/(customer)');
@@ -220,68 +223,68 @@ export default function OwnerProfileScreen() {
     },
     {
       icon: 'receipt-long',
-      label: 'Orders',
-      subtitle: 'Manage all your orders',
+      label: t('Orders'),
+      subtitle: t('Manage all your orders'),
       onPress: () => router.push('/orders'),
     },
     {
       icon: 'inventory',
-      label: 'Inventory',
-      subtitle: 'Products and stock levels',
+      label: t('Inventory'),
+      subtitle: t('Products and stock levels'),
       onPress: () => router.push('/manage/inventory'),
     },
     {
       icon: 'bar-chart',
-      label: 'Reports',
-      subtitle: 'Sales and performance analytics',
+      label: t('Reports'),
+      subtitle: t('Sales and performance analytics'),
       onPress: () => router.push('/reports'),
     },
     {
       icon: 'support-agent',
-      label: 'Du4Me',
-      subtitle: 'Prepare an order for a customer',
+      label: t('Du4Me'),
+      subtitle: t('Prepare an order for a customer'),
       onPress: () => router.push('/(owner)/du4me-assist'),
     },
     {
       icon: 'how-to-reg',
-      label: 'Du4Me requests',
-      subtitle: 'Approve orders a supplier prepares for you',
+      label: t('Du4Me requests'),
+      subtitle: t('Approve orders a supplier prepares for you'),
       onPress: () => router.push('/(owner)/assist-requests'),
     },
     {
       icon: 'devices',
-      label: 'Devices',
-      subtitle: 'Where you are signed in',
+      label: t('Devices'),
+      subtitle: t('Where you are signed in'),
       onPress: () => router.push('/(owner)/devices'),
     },
     {
       icon: 'account-balance',
-      label: 'Finance',
-      subtitle: 'Revenue and payouts',
+      label: t('Finance'),
+      subtitle: t('Revenue and payouts'),
       onPress: () => router.push('/manage/finance'),
     },
     {
       icon: 'factory',
-      label: 'Manufacturing',
-      subtitle: 'Production and recipes',
+      label: t('Manufacturing'),
+      subtitle: t('Production and recipes'),
       onPress: () => router.push('/manage/manufacturing'),
     },
     {
       icon: 'warehouse',
-      label: 'Warehouse',
-      subtitle: 'Locations and suppliers',
+      label: t('Warehouse'),
+      subtitle: t('Locations and suppliers'),
       onPress: () => router.push('/manage/warehouse'),
     },
     {
       icon: 'people',
-      label: 'CRM',
-      subtitle: 'Customers and relationships',
+      label: t('CRM'),
+      subtitle: t('Customers and relationships'),
       onPress: () => router.push('/manage/crm'),
     },
     {
       icon: 'badge',
-      label: 'HR',
-      subtitle: 'Employees and attendance',
+      label: t('HR'),
+      subtitle: t('Employees and attendance'),
       onPress: () => router.push('/manage/hr'),
     },
   ];
@@ -378,6 +381,7 @@ export default function OwnerProfileScreen() {
         <View style={styles.group}>
           {menuItems.map((item, i) => renderMenuRow(item, i === menuItems.length - 1))}
         </View>
+        <LanguageRow />
 
         <Text style={styles.sectionTitle}>Account</Text>
         <View style={styles.group}>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -20,6 +21,7 @@ function GoogleLogo({ size = 18 }: { size?: number }) {
 
 /** "Continue with Google" (Web: Firebase popup · Android: native account picker). */
 export default function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
+  const { t } = useTranslation();
   const router = useRouter();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
   const [busy, setBusy] = useState(false);
@@ -43,12 +45,12 @@ export default function GoogleButton({ label = 'Continue with Google' }: { label
     <View>
       <View style={styles.dividerRow}>
         <View style={styles.line} />
-        <Text style={styles.or}>or</Text>
+        <Text style={styles.or}>{t('or')}</Text>
         <View style={styles.line} />
       </View>
       <TouchableOpacity testID="google-signin" style={styles.button} onPress={onPress} disabled={busy} activeOpacity={0.85} accessibilityRole="button">
         {busy ? <ActivityIndicator color={COLORS.secondary} /> : <GoogleLogo />}
-        <Text style={styles.text}>{label}</Text>
+        <Text style={styles.text}>{t(label)}</Text>
       </TouchableOpacity>
     </View>
   );

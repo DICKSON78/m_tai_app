@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../../src/constants/theme';
@@ -36,6 +37,7 @@ function useTabBarStyle() {
 }
 
 export default function OwnerTabsLayout() {
+  const { t } = useTranslation();
   const tabBarStyle = useTabBarStyle();
   return (
     <Tabs
@@ -53,35 +55,35 @@ export default function OwnerTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
+          title: t('Dashboard'),
           tabBarIcon: ({ focused }) => <TabIcon icon="dashboard" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="manage"
         options={{
-          title: 'Manage',
+          title: t('Manage'),
           tabBarIcon: ({ focused }) => <TabIcon icon="grid-view" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="orders"
         options={{
-          title: 'Order',
+          title: t('Order'),
           tabBarIcon: ({ focused }) => <TabIcon icon="receipt-long" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="reports"
         options={{
-          title: 'Report',
+          title: t('Report'),
           tabBarIcon: ({ focused }) => <TabIcon icon="bar-chart" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('Profile'),
           tabBarIcon: ({ focused }) => <TabIcon icon="person-outline" focused={focused} />,
         }}
       />

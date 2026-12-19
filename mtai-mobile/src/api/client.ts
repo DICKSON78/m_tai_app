@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { getToken, clearAuth } from '../utils/storage';
 import { usePersonalModeStore } from '../store/personalModeStore';
+import i18n from '../i18n';
 
 // EXPO_PUBLIC_API_URL lets local/web testing point at a dev backend without editing app.json.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || 'https://www.mtai.co.tz';
@@ -17,6 +18,8 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // API messages follow the app language (English default, Swahili option).
+  if (config.headers) config.headers['X-Locale'] = i18n.language === 'sw' ? 'sw' : 'en';
   return config;
 });
 

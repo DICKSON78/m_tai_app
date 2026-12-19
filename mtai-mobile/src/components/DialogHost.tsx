@@ -1,3 +1,4 @@
+import i18n from '../i18n';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -37,8 +38,8 @@ export default function DialogHost() {
           <View style={[styles.iconCircle, { backgroundColor: tone.bg }]}>
             <MaterialIcons name={current.icon ?? tone.icon} size={30} color={tone.color} />
           </View>
-          <Text style={styles.title}>{current.title}</Text>
-          {current.message ? <Text style={styles.message}>{current.message}</Text> : null}
+          <Text style={styles.title}>{i18n.t(current.title)}</Text>
+          {current.message ? <Text style={styles.message}>{i18n.t(current.message)}</Text> : null}
           {current.details?.length ? (
             <View style={styles.details}>
               {current.details.map((d, i) => (
@@ -55,7 +56,7 @@ export default function DialogHost() {
           <View style={styles.actions}>
             {isConfirm ? (
               <TouchableOpacity testID="dialog-cancel" style={styles.cancel} onPress={() => resolve(false)} activeOpacity={0.8}>
-                <Text style={styles.cancelText}>{current.cancelText}</Text>
+                <Text style={styles.cancelText}>{i18n.t(current.cancelText ?? '')}</Text>
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
@@ -65,7 +66,7 @@ export default function DialogHost() {
               activeOpacity={0.85}
               accessibilityRole="button"
             >
-              <Text style={styles.confirmText}>{current.confirmText}</Text>
+              <Text style={styles.confirmText}>{i18n.t(current.confirmText)}</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>

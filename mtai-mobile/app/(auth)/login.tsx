@@ -15,10 +15,13 @@ import AlertModal from '../../src/components/AlertModal';
 import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
 import GoogleButton from '../../src/components/GoogleButton';
+import LanguageToggle from '../../src/components/LanguageToggle';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 
 export default function LoginScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
 
@@ -72,6 +75,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           bounces={false}
         >
+          <View style={{ alignItems: 'flex-end' }}><LanguageToggle compact /></View>
           {/* Branding */}
           <View style={styles.brandSection}>
             <View style={styles.logoBadge}>
@@ -82,18 +86,18 @@ export default function LoginScreen() {
                 M<Text style={styles.logoAccent}>-</Text>TAI
               </Text>
             </View>
-            <Text style={styles.tagline}>Marketplace at your fingertips</Text>
+            <Text style={styles.tagline}>{t('Marketplace at your fingertips')}</Text>
           </View>
 
           {/* Form */}
           <View style={styles.formSection}>
-            <Text style={styles.welcomeTitle}>Welcome back</Text>
+            <Text style={styles.welcomeTitle}>{t('Welcome back')}</Text>
             <Text style={styles.welcomeSubtitle}>
-              Sign in to continue shopping and tracking your orders
+              {t('Sign in to continue shopping and tracking your orders')}
             </Text>
 
             <Input
-              label="Email or Phone"
+              label={t('Email or Phone')}
               value={loginId}
               onChangeText={(text) => {
                 setLoginId(text);
@@ -107,13 +111,13 @@ export default function LoginScreen() {
             />
 
             <Input
-              label="Password"
+              label={t('Password')}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
                 if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
               }}
-              placeholder="Enter your password"
+              placeholder={t('Enter your password')}
               secureTextEntry
               error={errors.password}
               icon={<MaterialIcons name="lock-outline" size={20} color={COLORS.gray[400]} />}
@@ -125,7 +129,7 @@ export default function LoginScreen() {
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={styles.forgotWrap}
             >
-              <Text style={styles.forgotText}>Forgot Password?</Text>
+              <Text style={styles.forgotText}>{t('Forgot Password?')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -138,13 +142,13 @@ export default function LoginScreen() {
             >
               <MaterialIcons name={guestDevice ? 'check-box' : 'check-box-outline-blank'} size={22} color={guestDevice ? COLORS.primaryDark : COLORS.gray[400]} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.guestTitle}>Shared or borrowed device</Text>
-                <Text style={styles.guestText}>Guest Device: nothing is saved on this device and you are signed out after 10 minutes of inactivity.</Text>
+                <Text style={styles.guestTitle}>{t('Shared or borrowed device')}</Text>
+                <Text style={styles.guestText}>{t('Guest Device: nothing is saved on this device and you are signed out after 10 minutes of inactivity.')}</Text>
               </View>
             </TouchableOpacity>
 
             <Button
-              title="Sign In"
+              title={t('Sign In')}
               onPress={handleLogin}
               loading={submitting}
               size="lg"
@@ -154,9 +158,9 @@ export default function LoginScreen() {
             <GoogleButton />
 
             <View style={styles.footerRow}>
-              <Text style={styles.footerText}>New to M-TAI? </Text>
+              <Text style={styles.footerText}>{t('New to M-TAI?')} </Text>
               <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => router.push('/(auth)/register')}>
-                <Text style={styles.registerText}>Create an account</Text>
+                <Text style={styles.registerText}>{t('Create an account')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -166,9 +170,9 @@ export default function LoginScreen() {
       <AlertModal
         visible={alertError !== null}
         type="error"
-        title="Login Failed"
+        title={t('Login Failed')}
         message={alertError ?? ''}
-        confirmText="Try Again"
+        confirmText={t('Try Again')}
         onConfirm={() => setAlertError(null)}
       />
     </SafeAreaView>

@@ -1,6 +1,7 @@
 import { Tabs, usePathname } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Text } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../src/constants/theme';
 
@@ -30,6 +31,7 @@ function TabLabel({ label, focused }: { label: string; focused: boolean }) {
 }
 
 export default function TransporterLayout() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const isTabActive = (route: string) =>
@@ -39,10 +41,10 @@ export default function TransporterLayout() {
     <Tabs.Screen
       name={name}
       options={{
-        title: label,
+        title: t(label),
         tabBarButtonTestID: `tab-${name}`,
         tabBarIcon: ({ focused }) => <TabIcon icon={icon} focused={focused || isTabActive(route)} />,
-        tabBarLabel: ({ focused }) => <TabLabel label={label} focused={focused || isTabActive(route)} />,
+        tabBarLabel: ({ focused }) => <TabLabel label={t(label)} focused={focused || isTabActive(route)} />,
       }}
     />
   );

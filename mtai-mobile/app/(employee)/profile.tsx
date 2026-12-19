@@ -1,4 +1,6 @@
+import { LanguageRow } from '../../src/components/LanguageToggle';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   ScrollView,
@@ -138,6 +140,7 @@ function computeMonthSales(body: any): number | null {
 }
 
 export default function EmployeeProfileScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
 
   const user = useAuthStore((state) => state.user) as EmployeeUser | null;
@@ -190,32 +193,32 @@ export default function EmployeeProfileScreen() {
 
   const infoRows = useMemo(
     () => [
-      { label: 'Employee No', value: employeeNumber ?? '—' },
-      { label: 'Department', value: department ?? '—' },
-      { label: 'Position', value: position ?? '—' },
-      { label: 'Email', value: user?.email ?? '—' },
-      ...(user?.phone ? [{ label: 'Phone', value: user.phone }] : []),
+      { label: t('Employee No'), value: employeeNumber ?? '—' },
+      { label: t('Department'), value: department ?? '—' },
+      { label: t('Position'), value: position ?? '—' },
+      { label: t('Email'), value: user?.email ?? '—' },
+      ...(user?.phone ? [{ label: t('Phone'), value: user.phone }] : []),
     ],
-    [employeeNumber, department, position, user]
+    [employeeNumber, department, position, user, t]
   );
 
   const quickLinks = useMemo(
     () => [
-      { icon: 'point-of-sale' as const, label: 'POS', onPress: () => router.navigate('/') },
-      { icon: 'inventory-2' as const, label: 'Inventory', onPress: () => router.navigate('/inventory') },
-      { icon: 'schedule' as const, label: 'Attendance', onPress: () => router.navigate('/attendance') },
-      { icon: 'support-agent' as const, label: 'Du4Me', onPress: () => router.push('/(employee)/du4me-assist') },
-      { icon: 'devices' as const, label: 'Devices', onPress: () => router.push('/(employee)/devices') },
+      { icon: 'point-of-sale' as const, label: t('POS'), onPress: () => router.navigate('/') },
+      { icon: 'inventory-2' as const, label: t('Inventory'), onPress: () => router.navigate('/inventory') },
+      { icon: 'schedule' as const, label: t('Attendance'), onPress: () => router.navigate('/attendance') },
+      { icon: 'support-agent' as const, label: t('Du4Me'), onPress: () => router.push('/(employee)/du4me-assist') },
+      { icon: 'devices' as const, label: t('Devices'), onPress: () => router.push('/(employee)/devices') },
       {
         icon: 'shopping-bag' as const,
-        label: 'Personal Shop',
+        label: t('Personal Shop'),
         onPress: () => {
           enterPersonalMode();
           router.replace('/(customer)');
         },
       },
     ],
-    [enterPersonalMode, router]
+    [enterPersonalMode, router, t]
   );
 
   const performLogout = useCallback(async () => {
@@ -301,6 +304,7 @@ export default function EmployeeProfileScreen() {
           ))}
         </View>
 
+        <LanguageRow />
         <Button
           title="Log Out"
           variant="danger"
