@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import Gradient from './transport/Gradient';
 import { COLORS, SPACING, RADIUS, FONTS } from '../constants/theme';
 
 type IconName = keyof typeof MaterialIcons.glyphMap;
@@ -62,7 +61,6 @@ export default function Header({ title, subtitle, onBack, rightAction, titleColo
         ) : null}
         {themed ? (
           <View style={styles.iconTile}>
-            <Gradient colors={THEME_GRADIENT} angle="diagonal" />
             <MaterialIcons name={icon ?? iconFor(title)} size={20} color={COLORS.white} />
           </View>
         ) : null}
@@ -117,7 +115,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: RADIUS.md,
-    overflow: 'hidden',
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

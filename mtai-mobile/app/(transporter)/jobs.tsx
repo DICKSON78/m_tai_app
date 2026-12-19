@@ -7,6 +7,7 @@ import api from '../../src/api/client';
 import { Delivery } from '../../src/api/types';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
+import SegmentTabs from '../../src/components/SegmentTabs';
 import JobCard from '../../src/components/JobCard';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
 import { normalizeList } from '../../src/utils/transport';
@@ -44,18 +45,16 @@ export default function TransporterJobs() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title="My Jobs" subtitle={`${items.filter((d) => d.status === 'accepted' || d.status === 'in_transit').length} in progress`} />
-      <View style={styles.segment}>
-        {SEGMENTS.map((s) => (
-          <TouchableOpacity
-            key={s.key}
-            testID={`segment-${s.key}`}
-            style={[styles.segmentButton, segment === s.key && styles.segmentActive]}
-            onPress={() => setSegment(s.key)}
-          >
-            <Text style={[styles.segmentText, segment === s.key && styles.segmentTextActive]}>{s.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <SegmentTabs
+        tabs={SEGMENTS.map((s) => ({
+          key: s.key,
+          label: s.label,
+          icon: s.key === 'active' ? ('local-shipping' as const) : ('history' as const),
+          count: items.filter((d) => (s.statuses as readonly string[]).includes(d.status)).length,
+        }))}
+        value={segment}
+        onChange={setSegment}
+      />
       <FlatList
         data={visible}
         keyExtractor={(d) => String(d.id)}

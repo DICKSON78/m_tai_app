@@ -19,6 +19,7 @@ import Header from '../../../../src/components/Header';
 import PriceTag from '../../../../src/components/PriceTag';
 import SearchBar from '../../../../src/components/SearchBar';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import SegmentTabs from '../../../../src/components/SegmentTabs';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -299,25 +300,7 @@ export default function OwnerPurchasesScreen() {
 
   const renderSegmentedControl = useCallback(
     () => (
-      <View style={styles.segmentWrap}>
-        <View style={styles.segment}>
-          {FILTERS.map(({ key, label }) => {
-            const isActive = filter === key;
-            return (
-              <TouchableOpacity
-                key={key}
-                onPress={() => handleFilterChange(key)}
-                activeOpacity={0.8}
-                style={[styles.segmentButton, isActive && styles.segmentButtonActive]}
-              >
-                <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <SegmentTabs tabs={FILTERS} value={filter} onChange={handleFilterChange} />
     ),
     [filter, handleFilterChange]
   );
