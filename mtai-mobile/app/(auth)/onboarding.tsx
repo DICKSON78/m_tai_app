@@ -12,6 +12,8 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '../../src/components/Button';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
+import Gradient from '../../src/components/transport/Gradient';
+import { THEME_GRADIENT } from '../../src/components/Header';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -78,6 +80,7 @@ export default function OnboardingScreen() {
           <View style={[styles.ring, styles.ringOuter]} />
           <View style={[styles.ring, styles.ringInner]} />
           <View style={styles.iconCircle}>
+            <Gradient colors={THEME_GRADIENT} angle="diagonal" />
             <MaterialIcons name={slide.icon} size={78} color={COLORS.white} />
           </View>
         </View>
@@ -128,7 +131,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.background,
   },
   topBar: {
     paddingHorizontal: SPACING.lg,
@@ -177,6 +180,7 @@ const styles = StyleSheet.create({
     height: '58%',
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.primary,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ ios: { shadowColor: COLORS.primaryDark, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, android: { elevation: 8 } }),

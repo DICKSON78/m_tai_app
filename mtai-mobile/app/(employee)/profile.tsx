@@ -235,7 +235,7 @@ export default function EmployeeProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header title="Profile" />
+      <Header title="Profile" variant="plain" />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
         <ProfileCover

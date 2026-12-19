@@ -186,7 +186,7 @@ export default function AssistRequestsScreen({ orderDetailPath = '/(customer)/or
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.gray[50] },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   card: { backgroundColor: COLORS.white, borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.md, ...SHADOWS.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },

@@ -214,8 +214,9 @@ export default function ExpenseScreen() {
   }, [expenses, query]);
 
   const renderItem = useCallback(({ item }: { item: Expense }) => {
-    const statusColor = STATUS_COLORS[item.status] ?? COLORS.gray[500];
-    const statusLabel = item.status.charAt(0).toUpperCase() + item.status.slice(1);
+    const status = item.status || 'recorded';
+    const statusColor = STATUS_COLORS[status] ?? COLORS.success;
+    const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
     return (
       <Card style={styles.expenseCard}>
         <View style={styles.expenseTopRow}>

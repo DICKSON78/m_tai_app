@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import Avatar from '../../src/components/Avatar';
+import ProfileCover from '../../src/components/ProfileCover';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
@@ -22,13 +22,14 @@ export default function AdminWebOnlyScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>M-TAI ADMIN</Text>
-          <Text style={styles.title}>Web Dashboard</Text>
-        </View>
-        <Avatar name={user?.name || 'Admin'} size={44} />
-      </View>
+      <ProfileCover
+        name={user?.name || 'Admin'}
+        role="Administrator"
+        contact={user?.email}
+        eyebrow="M-TAI ADMIN • WEB DASHBOARD"
+        icon="admin-panel-settings"
+        style={styles.cover}
+      />
 
       <View style={styles.content}>
         <Card style={styles.card}>
@@ -67,8 +68,9 @@ export default function AdminWebOnlyScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.background,
   },
+  cover: { marginHorizontal: SPACING.lg, marginTop: SPACING.md },
   header: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,

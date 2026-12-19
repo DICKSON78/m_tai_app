@@ -19,6 +19,8 @@ import LoadingScreen from '../../../src/components/LoadingScreen';
 import PriceTag from '../../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/theme';
 import { useAuthStore } from '../../../src/store/authStore';
+import Gradient from '../../../src/components/transport/Gradient';
+import { THEME_GRADIENT } from '../../../src/components/Header';
 
 type RangeKey = 'today' | 'week' | 'month' | 'custom';
 
@@ -453,6 +455,8 @@ export default function OwnerReportsScreen() {
         ) : null}
 
         <View style={styles.heroCard}>
+
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <View style={styles.heroCircleOne} />
           <View style={styles.heroCircleTwo} />
           <Text style={styles.heroLabel}>TOTAL SALES</Text>

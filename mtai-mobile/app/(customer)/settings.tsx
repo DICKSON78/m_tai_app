@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import AlertModal from '../../src/components/AlertModal';
 import Header from '../../src/components/Header';
+import ProfileCover from '../../src/components/ProfileCover';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import usePushNotifications from '../../src/hooks/usePushNotifications';
@@ -185,23 +186,17 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title={t('Settings')} onBack={() => router.replace('/profile')} />
+      <Header title={t('Settings')} variant="plain" onBack={() => router.replace('/profile')} />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
-        <View style={styles.userCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>
-              {(user?.name?.trim()?.charAt(0) || 'S').toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.name || 'Guest'}</Text>
-            <Text style={styles.userRole}>
-              {user ? ROLE_LABELS[user.role] ?? user.role : '—'} · {user?.email ?? ''}
-            </Text>
-          </View>
-          <MaterialIcons name="verified" size={18} color="#1D9BF0" />
-        </View>
+        <ProfileCover
+          name={user?.name || 'Guest'}
+          role={user ? ROLE_LABELS[user.role] ?? user.role : '—'}
+          contact={user?.email}
+          eyebrow={t('Settings').toUpperCase()}
+          icon="settings"
+          style={{ marginBottom: SPACING.md }}
+        />
 
         {renderSection(t('Account'), accountRows)}
         <LanguageRow />

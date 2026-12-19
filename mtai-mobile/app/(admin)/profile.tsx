@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
 import AlertModal from '../../src/components/AlertModal';
 import Header from '../../src/components/Header';
+import ProfileCover from '../../src/components/ProfileCover';
 import { useAuthStore } from '../../src/store/authStore';
 import { usePersonalModeStore } from '../../src/store/personalModeStore';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -196,7 +197,7 @@ export default function AdminProfileScreen() {
   if (initialLoading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-        <Header title="Profile" />
+        <Header title="Profile" variant="plain" />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading profile…</Text>
         </View>
@@ -206,7 +207,7 @@ export default function AdminProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title="Profile" />
+      <Header title="Profile" variant="plain" />
 
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -221,23 +222,13 @@ export default function AdminProfileScreen() {
           />
         }
       >
-        <View style={styles.userCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>{(name.charAt(0) || 'A').toUpperCase()}</Text>
-          </View>
-          <View style={styles.userInfo}>
-            <View style={styles.nameRow}>
-              <Text style={styles.userName} numberOfLines={1}>
-                {name}
-              </Text>
-              <MaterialIcons name="verified" size={16} color={COLORS.primaryDark} />
-            </View>
-            <Text style={styles.userRole}>Administrator</Text>
-            <Text style={styles.userEmail} numberOfLines={1}>
-              {user?.email || ''}
-            </Text>
-          </View>
-        </View>
+        <ProfileCover
+          name={name}
+          role="Administrator"
+          contact={user?.email}
+          eyebrow="M-TAI ADMIN"
+          icon="admin-panel-settings"
+        />
 
         <Text style={styles.sectionTitle}>Platform Stats</Text>
         <View style={styles.group}>

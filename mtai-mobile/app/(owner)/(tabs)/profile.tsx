@@ -311,7 +311,7 @@ export default function OwnerProfileScreen() {
   if (initialLoading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-        <Header title="Profile" />
+        <Header title="Profile" variant="plain" />
         <View style={styles.loadingWrap}>
           <Text style={styles.loadingText}>Loading profile…</Text>
         </View>
@@ -321,7 +321,7 @@ export default function OwnerProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title="Profile" />
+      <Header title="Profile" variant="plain" />
 
       <ScrollView
         contentContainerStyle={styles.scroll}

@@ -15,6 +15,7 @@ import Input from '../../src/components/Input';
 import Button from '../../src/components/Button';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 import api from '../../src/api/client';
+import AuthHero from '../../src/components/AuthHero';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -61,12 +62,11 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.backText}>Back to Login</Text>
             </TouchableOpacity>
 
-            <View style={styles.headerSection}>
-              <Text style={styles.title}>Reset Password</Text>
-              <Text style={styles.subtitle}>
-                Enter your email address and we will send you instructions to reset your password.
-              </Text>
-            </View>
+            <AuthHero
+              icon="lock-reset"
+              title="Reset Password"
+              subtitle="Enter your email address and we will send you instructions to reset your password."
+            />
 
             <Input
               label="Email"

@@ -28,6 +28,8 @@ import Header from '../../src/components/Header';
 import Input from '../../src/components/Input';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import Gradient from '../../src/components/transport/Gradient';
+import { THEME_GRADIENT } from '../../src/components/Header';
 
 interface TransporterProfileResponse {
   name?: string;
@@ -220,7 +222,7 @@ export default function TransporterProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header title="Profile" />
+      <Header title="Profile" variant="plain" />
       {loadError ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{loadError}</Text>
@@ -241,6 +243,7 @@ export default function TransporterProfileScreen() {
         />
 
         <View style={styles.statsCard}>
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{totalDeliveries}</Text>
             <Text style={styles.statLabel}>Total</Text>
@@ -354,7 +357,7 @@ const styles = StyleSheet.create({
   avatarInitial: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.primaryDark },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   roleText: { fontSize: FONTS.size.sm, fontFamily: FONTS.semibold, color: COLORS.primaryDark, marginTop: 2 },
-  statsCard: { flexDirection: 'row', marginTop: SPACING.md, paddingVertical: SPACING.md, backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, ...SHADOWS.md },
+  statsCard: { overflow: 'hidden', flexDirection: 'row', marginTop: SPACING.md, paddingVertical: SPACING.md, backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, ...SHADOWS.md },
   groupTitle: { fontSize: FONTS.size.xs, fontFamily: FONTS.bold, color: COLORS.textLight, marginTop: SPACING.lg, marginBottom: SPACING.sm, textTransform: 'uppercase', letterSpacing: 1 },
   group: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: 'hidden', ...SHADOWS.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.md },

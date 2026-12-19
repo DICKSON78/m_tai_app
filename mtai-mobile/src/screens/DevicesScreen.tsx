@@ -98,7 +98,7 @@ export default function DevicesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.gray[50] },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: COLORS.white, borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.sm, ...SHADOWS.sm },
   icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.secondary },

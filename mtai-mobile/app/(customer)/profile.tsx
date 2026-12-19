@@ -134,7 +134,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <Header title={isPersonal ? 'Personal Shop' : 'Profile'} />
+      <Header title={isPersonal ? 'Personal Shop' : 'Profile'} variant="plain" />
 
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
         <ProfileCover

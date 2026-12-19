@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 import Header from '../components/Header';
 import { TRANSPORT_CONTENT as C } from '../content/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
+import Gradient from '../components/transport/Gradient';
+import { THEME_GRADIENT } from '../components/Header';
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 const MODE_ICONS: Icon[] = ['two-wheeler', 'airport-shuttle', 'local-shipping', 'rv-hookup', 'train', 'directions-boat', 'flight', 'markunread-mailbox'];
@@ -25,6 +27,7 @@ export default function TransportServicesScreen() {
       <Header title="Transport services" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <Text style={styles.eyebrow}>M-TAI • TRANSPORT</Text>
           <Text style={styles.heroTitle}>{C.heroTitle}</Text>
           <Text style={styles.heroText}>{C.heroSubtitle}</Text>
@@ -85,9 +88,9 @@ export default function TransportServicesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.gray[50] },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   content: { padding: SPACING.md, paddingBottom: SPACING.xl * 2 },
-  hero: { backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, marginBottom: SPACING.md },
+  hero: { overflow: 'hidden', backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, marginBottom: SPACING.md },
   eyebrow: { color: 'rgba(255,255,255,0.8)', fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5 },
   heroTitle: { color: COLORS.white, fontFamily: FONTS.bold, fontSize: 22, marginTop: 6, lineHeight: 28 },
   heroText: { color: 'rgba(255,255,255,0.9)', fontFamily: FONTS.regular, fontSize: 13, marginTop: 8, lineHeight: 19 },

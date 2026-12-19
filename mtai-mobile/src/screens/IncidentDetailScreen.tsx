@@ -14,6 +14,8 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { useAuthStore } from '../store/authStore';
 import { showMessage } from '../utils/dialog';
 import { extractErrorMessage, formatDateTime, humanize, incidentStatusMeta } from '../utils/transport';
+import Gradient from '../components/transport/Gradient';
+import { THEME_GRADIENT } from '../components/Header';
 
 const DISPUTE_SUBJECTS = [
   { key: 'assessment', label: 'Assessment' },
@@ -100,6 +102,7 @@ export default function IncidentDetailScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
         <View style={styles.hero}>
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <Badge label={meta.label} color={COLORS.white} filled={false} textColor={COLORS.white} style={styles.heroBadge} />
           <Text style={styles.heroTitle}>{humanize(String(incident.incident_type))}</Text>
           <Text style={styles.heroSub}>{incident.location ?? 'Location pinned by GPS'}</Text>
@@ -199,7 +202,7 @@ function Row({ icon, label, value }: { icon: keyof typeof MaterialIcons.glyphMap
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.background },
   scroll: { padding: SPACING.md, paddingBottom: SPACING.xxl, gap: SPACING.md },
-  hero: { backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, ...SHADOWS.md },
+  hero: { overflow: 'hidden', backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.lg, padding: SPACING.lg, ...SHADOWS.md },
   heroBadge: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.18)' },
   heroTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, color: COLORS.white, marginTop: SPACING.sm },
   heroSub: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: 'rgba(255,255,255,0.9)', marginTop: 2 },

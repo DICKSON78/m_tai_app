@@ -14,6 +14,8 @@ import api from '../../../../src/api/client';
 import Card from '../../../../src/components/Card';
 import Header from '../../../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import Gradient from '../../../../src/components/transport/Gradient';
+import { THEME_GRADIENT } from '../../../../src/components/Header';
 
 interface Account {
   id: number;
@@ -224,6 +226,8 @@ export default function OwnerFinanceScreen() {
         ) : null}
 
         <View style={styles.heroCard}>
+
+          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
           <View style={styles.heroCircleOne} />
           <View style={styles.heroCircleTwo} />
           <View style={styles.heroTopRow}>

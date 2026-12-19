@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import Card from '../../../../src/components/Card';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
+import Header from '../../../../src/components/Header';
 
 interface ManageItem {
   icon: keyof typeof MaterialIcons.glyphMap;
@@ -26,12 +27,7 @@ const MANAGE_ITEMS: ManageItem[] = [
 export default function ManageHubScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Manage</Text>
-          <Text style={styles.subtitle}>Everything for your business</Text>
-        </View>
-      </View>
+      <Header title="Manage" subtitle="Everything for your business" icon="dashboard-customize" />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}

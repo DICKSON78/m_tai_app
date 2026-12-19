@@ -543,7 +543,7 @@ function DraftEditor({ session, busy, act }: {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.gray[50] },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   infoCard: { flexDirection: 'row', gap: 10, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.md },
   infoText: { flex: 1, fontFamily: FONTS.regular, fontSize: 13, color: COLORS.secondary, lineHeight: 18 },
   label: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.gray[600], marginTop: SPACING.md, marginBottom: 6 },
