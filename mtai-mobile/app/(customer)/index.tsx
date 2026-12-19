@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { productImageUri } from '../../src/utils/image';
 import { OrdersSummaryCard, ProductRail, ShopRail } from '../../src/components/customer/HomeRails';
+import Gradient from '../../src/components/transport/Gradient';
 import {
   ActivityIndicator,
   Dimensions,
@@ -336,78 +337,69 @@ export default function CustomerHomeScreen() {
       const imageUri = productImageUri(item as any);
       const sale = isOnSale(item);
       const shopName = item.business?.name || 'M-TAI Seller';
+      const outOfStock = stockOf(item) <= 0;
       return (
-        <View style={styles.card}>
-          <View style={styles.postHeader}>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => openProduct(item)}
+          style={styles.poster}
+          testID="feed-poster"
+        >
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          ) : (
+            <>
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: placeholderColor(item.id) }]} />
+              <Gradient colors={['rgba(255,255,255,0.18)', 'rgba(0,0,0,0.25)']} angle="diagonal" />
+              <View style={styles.posterIcon}>
+                <MaterialIcons name="shopping-bag" size={44} color="rgba(255,255,255,0.85)" />
+              </View>
+            </>
+          )}
+          <Gradient colors={['rgba(5,8,20,0.45)', 'rgba(5,8,20,0)', 'rgba(5,8,20,0.25)', 'rgba(5,8,20,0.92)']} stops={[0, 0.28, 0.55, 1]} />
+
+          <View style={styles.posterTop}>
             <TouchableOpacity
-              activeOpacity={0.75}
+              activeOpacity={0.8}
               disabled={!item.business?.id}
               onPress={() =>
                 item.business?.id &&
                 router.push({ pathname: '/shop-detail', params: { id: String(item.business.id) } })
               }
-              style={styles.postShopTouchable}
+              style={styles.posterShop}
             >
-              <View style={styles.shopAvatar}>
-                <Text style={styles.shopAvatarText}>{shopName.charAt(0).toUpperCase()}</Text>
+              <View style={styles.posterShopAvatar}>
+                <Text style={styles.posterShopInitial}>{shopName.charAt(0).toUpperCase()}</Text>
               </View>
-              <View style={styles.shopInfo}>
-                <View style={styles.shopNameRow}>
-                  <Text style={styles.shopName} numberOfLines={1}>{shopName}</Text>
-                  <MaterialIcons name="verified" size={16} color="#1D9BF0" />
-                </View>
-                {item.category?.name ? (
-                  <Text style={styles.shopCategory} numberOfLines={1}>{item.category.name}</Text>
-                ) : null}
-              </View>
+              <Text style={styles.posterShopName} numberOfLines={1}>{shopName}</Text>
+              <MaterialIcons name="verified" size={12} color="#7DD3FC" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleShare(item)}
-              style={styles.shareBtn}
+              style={styles.posterShare}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <MaterialIcons name="share" size={22} color={COLORS.gray[600]} />
+              <MaterialIcons name="share" size={15} color={COLORS.white} />
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => openProduct(item)}
-          >
-            <View style={[styles.imageBox, { backgroundColor: placeholderColor(item.id) }]}>
-              {imageUri ? (
-                <Image source={{ uri: imageUri }} style={styles.image} resizeMode="cover" />
-              ) : (
-                <Text style={styles.imageInitial}>{item.name.charAt(0).toUpperCase()}</Text>
-              )}
-              {sale ? (
-                <View style={styles.saleTag}>
-                  <Text style={styles.saleTagText}>SALE</Text>
-                </View>
-              ) : null}
-              {stockOf(item) <= 0 ? (
-                <View style={styles.soldOverlay}>
-                  <Text style={styles.soldText}>Sold Out</Text>
-                </View>
-              ) : null}
+          {sale || outOfStock ? (
+            <View style={[styles.posterTag, outOfStock ? styles.posterTagSold : null]}>
+              <Text style={styles.posterTagText}>{outOfStock ? 'SOLD OUT' : 'SALE'}</Text>
             </View>
+          ) : null}
 
-            <View style={styles.cardBody}>
-              <Text style={styles.name} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <View style={styles.priceRow}>
-                <PriceTag price={priceOf(item)} size="md" compareAt={item.compare_at_price} />
-                <Badge
-                  label={stock.label}
-                  color={stock.color}
-                  textColor={stock.textColor}
-                  size="sm"
-                />
-              </View>
+          <View style={styles.posterBottom}>
+            {item.category?.name ? (
+              <Text style={styles.posterCategory} numberOfLines={1}>{item.category.name.toUpperCase()}</Text>
+            ) : null}
+            <Text style={styles.posterName} numberOfLines={2}>{item.name}</Text>
+            <View style={styles.posterPriceRow}>
+              <Text style={styles.posterPrice}>TZS {Number(priceOf(item) || 0).toLocaleString()}</Text>
+              <View style={[styles.stockDot, { backgroundColor: outOfStock ? COLORS.red[500] : stock.color }]} />
             </View>
-          </TouchableOpacity>
-        </View>
+          </View>
+        </TouchableOpacity>
       );
     },
     [openProduct, handleShare]
@@ -643,6 +635,8 @@ export default function CustomerHomeScreen() {
         data={displayProducts}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderProductCard}
+        numColumns={2}
+        columnWrapperStyle={styles.posterRow}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View>
@@ -1360,6 +1354,41 @@ const styles = StyleSheet.create({
     fontSize: FONTS.size.xs,
     fontFamily: FONTS.bold,
   },
+  posterRow: { gap: SPACING.sm + 4, paddingHorizontal: LIST_PADDING, marginBottom: SPACING.sm + 4 },
+  poster: {
+    flex: 1,
+    aspectRatio: 0.66,
+    borderRadius: RADIUS.xl,
+    overflow: 'hidden',
+    backgroundColor: COLORS.gray[200],
+    ...SHADOWS.md,
+  },
+  posterIcon: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingBottom: 40 },
+  posterTop: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  posterShop: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingRight: 8,
+    paddingLeft: 3,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(5,8,20,0.45)',
+  },
+  posterShopAvatar: { width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  posterShopInitial: { fontSize: 10, fontFamily: FONTS.bold, color: COLORS.white },
+  posterShopName: { flexShrink: 1, fontSize: 10, fontFamily: FONTS.semibold, color: COLORS.white },
+  posterShare: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(5,8,20,0.45)', alignItems: 'center', justifyContent: 'center' },
+  posterTag: { position: 'absolute', top: 42, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.full, backgroundColor: COLORS.primary },
+  posterTagSold: { backgroundColor: COLORS.red[500] },
+  posterTagText: { fontSize: 10, fontFamily: FONTS.bold, color: COLORS.white, letterSpacing: 0.6 },
+  posterBottom: { position: 'absolute', left: 10, right: 10, bottom: 10 },
+  posterCategory: { fontSize: 9, fontFamily: FONTS.semibold, color: 'rgba(255,255,255,0.7)', letterSpacing: 0.8, marginBottom: 2 },
+  posterName: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.white, lineHeight: 20 },
+  posterPriceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  posterPrice: { fontSize: FONTS.size.sm, fontFamily: FONTS.bold, color: COLORS.primary },
+  stockDot: { width: 8, height: 8, borderRadius: 4 },
   listContent: {
     paddingBottom: SPACING.xl,
     flexGrow: 1,
