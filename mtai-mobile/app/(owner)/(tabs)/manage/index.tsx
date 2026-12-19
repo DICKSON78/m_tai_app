@@ -82,15 +82,15 @@ export default function ManageHubScreen() {
                   key={item.route}
                   testID={`manage-${item.label.toLowerCase()}`}
                   activeOpacity={0.85}
-                  style={[styles.tile, { backgroundColor: `${item.color}12`, borderColor: `${item.color}33` }]}
+                  style={styles.tile}
                   onPress={() => router.push(item.route)}
                 >
                   <View style={styles.tileTop}>
-                    <View style={[styles.tileIcon, { backgroundColor: item.color }]}>
-                      <MaterialIcons name={item.icon} size={20} color="#FFFFFF" />
+                    <View style={styles.tileIcon}>
+                      <MaterialIcons name={item.icon} size={20} color={COLORS.primaryDark} />
                     </View>
-                    <View style={[styles.tileArrow, { backgroundColor: `${item.color}1F` }]}>
-                      <MaterialIcons name="north-east" size={14} color={item.color} />
+                    <View style={styles.tileArrow}>
+                      <MaterialIcons name="north-east" size={14} color={COLORS.gray[500]} />
                     </View>
                   </View>
                   <Text style={styles.tileLabel} numberOfLines={1}>{item.label}</Text>
@@ -129,10 +129,23 @@ const styles = StyleSheet.create({
   featuredCtaText: { fontFamily: FONTS.semibold, fontSize: 13, color: '#0E7C66' },
   sectionTitle: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2, color: COLORS.gray[500], marginTop: SPACING.lg, marginBottom: SPACING.sm, marginLeft: 4 },
   grid: { flexDirection: 'row', gap: SPACING.sm + 4 },
-  tile: { flex: 1, minWidth: 0, borderRadius: 20, padding: SPACING.md, borderWidth: 1 },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 20,
+    padding: SPACING.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
+  },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  tileIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tileArrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  tileIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.teal[50] },
+  tileArrow: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gray[50] },
   tileLabel: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text, marginTop: SPACING.md },
   tileSub: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[600], marginTop: 2, lineHeight: 17, minHeight: 34 },
 });
