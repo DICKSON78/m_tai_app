@@ -59,13 +59,29 @@ function getStatusMeta(status: string): StatusMeta {
   return { label: label || 'Unknown', color };
 }
 
-const ORDER_FILTERS: { key: string; label: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [
-  { key: '', label: 'All', icon: 'apps' },
-  { key: 'pending', label: 'Pending', icon: 'schedule' },
-  { key: 'process', label: 'Active', icon: 'autorenew' },
-  { key: 'deliver', label: 'In Transit', icon: 'local-shipping' },
-  { key: 'complet', label: 'Done', icon: 'check-circle' },
+const ORDER_FILTERS: { key: string; label: string; statuses: string[] | null }[] = [
+  { key: 'all', label: 'All', statuses: null },
+  { key: 'pending', label: 'Pending', statuses: ['pending'] },
+  {
+    key: 'active',
+    label: 'Active',
+    statuses: ['confirmed', 'accepted', 'processing', 'preparing', 'packed', 'ready', 'shipped', 'out_for_delivery', 'en_route', 'delivering'],
+  },
+  { key: 'done', label: 'Done', statuses: ['completed', 'delivered', 'received'] },
 ];
+
+const AVATAR_TINTS = ['#00D4AA', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899', '#0EA5E9'];
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
+function tintFor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_TINTS[h % AVATAR_TINTS.length];
+}
 
 function extractErrorMessage(error: unknown, fallback: string): string {
   if (error && typeof error === 'object') {
@@ -246,7 +262,7 @@ export default function OwnerDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const [orderFilter, setOrderFilter] = useState('');
+  const [orderFilter, setOrderFilter] = useState('all');
   const [hideAmounts, setHideAmounts] = useState(false);
 
   const requestSeqRef = useRef(0);
@@ -319,8 +335,9 @@ export default function OwnerDashboardScreen() {
   })();
 
   const filteredOrders = useMemo(() => {
-    if (!orderFilter) return recentOrders;
-    return recentOrders.filter((order) => (order.status || '').toLowerCase().includes(orderFilter));
+    const statuses = ORDER_FILTERS.find((f) => f.key === orderFilter)?.statuses;
+    if (!statuses) return recentOrders;
+    return recentOrders.filter((order) => statuses.includes((order.status || '').toLowerCase()));
   }, [recentOrders, orderFilter]);
 
   const groupedOrders = useMemo(() => {
@@ -441,70 +458,92 @@ export default function OwnerDashboardScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            <View style={styles.segment}>
               {ORDER_FILTERS.map((f) => {
                 const active = orderFilter === f.key;
+                const count = f.statuses
+                  ? recentOrders.filter((o) => f.statuses!.includes((o.status || '').toLowerCase())).length
+                  : recentOrders.length;
                 return (
                   <TouchableOpacity
-                    key={f.key || 'all'}
-                    testID={`owner-filter-${f.key || 'all'}`}
-                    style={[styles.filterPill, active && styles.filterPillActive]}
+                    key={f.key}
+                    testID={`owner-filter-${f.key}`}
+                    style={[styles.segmentItem, active && styles.segmentItemActive]}
                     onPress={() => setOrderFilter(f.key)}
                     activeOpacity={0.8}
                   >
-                    <MaterialIcons name={f.icon} size={14} color={active ? '#FFFFFF' : COLORS.primaryDark} />
-                    <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
+                    <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>{f.label}</Text>
+                    {count > 0 ? (
+                      <View style={[styles.segmentCount, active && styles.segmentCountActive]}>
+                        <Text style={[styles.segmentCountText, active && styles.segmentCountTextActive]}>{count}</Text>
+                      </View>
+                    ) : null}
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </View>
 
             {groupedOrders.length > 0 ? (
-              groupedOrders.map((group) => (
-                <View key={group.title}>
-                  <Text style={styles.dayLabel}>{group.title.toUpperCase()}</Text>
-                  {group.items.map((order) => {
-                    const meta = getStatusMeta(order.status);
-                    const key = (order.status || '').toLowerCase();
-                    const cancelled = ['cancelled', 'canceled', 'rejected', 'failed'].includes(key);
-                    const done = ['completed', 'delivered', 'received'].includes(key);
-                    const name = customerNameOf(order);
-                    return (
-                      <TouchableOpacity
-                        key={order.id}
-                        testID="owner-txn"
-                        style={styles.txn}
-                        activeOpacity={0.8}
-                        onPress={() => router.push({ pathname: '/order-detail', params: { id: String(order.id) } })}
-                      >
-                        <View style={[styles.txnIcon, { backgroundColor: `${meta.color}18` }]}>
-                          <MaterialIcons name={STATUS_ICONS[key] ?? 'shopping-bag'} size={20} color={meta.color} />
-                        </View>
-                        <View style={styles.txnInfo}>
-                          <Text style={styles.txnName} numberOfLines={1}>{name}</Text>
-                          <Text style={styles.txnMeta} numberOfLines={1}>
-                            #{(order as { transaction_code?: string }).transaction_code || order.order_number || order.id} · {timeOf(order.created_at)}
-                          </Text>
-                        </View>
-                        <View style={styles.txnRight}>
-                          <Text
-                            style={[styles.txnAmount, done && { color: COLORS.primaryDark }, cancelled && styles.txnAmountCancelled]}
-                            numberOfLines={1}
+              groupedOrders.map((group) => {
+                const dayTotal = group.items.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+                return (
+                  <View key={group.title} style={styles.dayBlock}>
+                    <View style={styles.dayHeader}>
+                      <Text style={styles.dayLabel}>{group.title.toUpperCase()}</Text>
+                      <Text style={styles.dayMeta}>
+                        {group.items.length} {group.items.length === 1 ? 'order' : 'orders'} · {hideAmounts ? '•••••' : formatMoneyCompact(dayTotal)}
+                      </Text>
+                    </View>
+                    <View style={styles.dayCard}>
+                      {group.items.map((order, idx) => {
+                        const meta = getStatusMeta(order.status);
+                        const key = (order.status || '').toLowerCase();
+                        const cancelled = ['cancelled', 'canceled', 'rejected', 'failed'].includes(key);
+                        const done = ['completed', 'delivered', 'received'].includes(key);
+                        const name = customerNameOf(order);
+                        const tint = tintFor(name);
+                        const code = (order as { transaction_code?: string }).transaction_code || order.order_number || String(order.id);
+                        return (
+                          <TouchableOpacity
+                            key={order.id}
+                            testID="owner-txn"
+                            style={[styles.txn, idx > 0 && styles.txnDivider]}
+                            activeOpacity={0.7}
+                            onPress={() => router.push({ pathname: '/order-detail', params: { id: String(order.id) } })}
                           >
-                            {hideAmounts ? '•••••' : `${done ? '+' : ''}${formatTZS(Number(order.total) || 0)}`}
-                          </Text>
-                          <Text style={[styles.txnStatus, { color: meta.color }]}>{meta.label}</Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              ))
+                            <View style={[styles.txnAvatar, { backgroundColor: `${tint}1F` }]}>
+                              <Text style={[styles.txnInitials, { color: tint }]}>{initialsOf(name)}</Text>
+                              <View style={[styles.txnBadge, { backgroundColor: meta.color }]}>
+                                <MaterialIcons name={STATUS_ICONS[key] ?? 'shopping-bag'} size={10} color="#FFFFFF" />
+                              </View>
+                            </View>
+                            <View style={styles.txnInfo}>
+                              <Text style={styles.txnName} numberOfLines={1}>{name}</Text>
+                              <Text style={styles.txnMeta} numberOfLines={1}>{code} · {timeOf(order.created_at)}</Text>
+                            </View>
+                            <View style={styles.txnRight}>
+                              <Text
+                                style={[styles.txnAmount, done && styles.txnAmountDone, cancelled && styles.txnAmountCancelled]}
+                                numberOfLines={1}
+                              >
+                                {hideAmounts ? '•••••' : `${done ? '+' : ''}${formatTZS(Number(order.total) || 0)}`}
+                              </Text>
+                              <View style={[styles.txnChip, { backgroundColor: `${meta.color}1A` }]}>
+                                <Text style={[styles.txnChipText, { color: meta.color }]}>{meta.label}</Text>
+                              </View>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })
             ) : (
               <EmptyState
                 icon={<MaterialIcons name="receipt-long" size={28} color={COLORS.gray[400]} />}
-                title={orderFilter ? 'No matching orders' : 'No orders yet'}
-                subtitle={orderFilter ? 'Try a different status.' : 'New orders from your customers will appear here.'}
+                title={orderFilter !== 'all' ? 'No matching orders' : 'No orders yet'}
+                subtitle={orderFilter !== 'all' ? 'Try a different status.' : 'New orders from your customers will appear here.'}
                 actionTitle="Go to Orders"
                 onAction={() => router.push('/(owner)/(tabs)/orders')}
               />
@@ -628,34 +667,65 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.lg },
   sectionHeader: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text },
   viewAll: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
-  filterRow: { gap: 8, paddingVertical: SPACING.sm + 2 },
-  filterPill: {
+  segment: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    height: 32,
+    backgroundColor: '#FFFFFF',
     borderRadius: 999,
-    backgroundColor: COLORS.teal[50],
+    padding: 4,
+    marginTop: SPACING.sm + 2,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
   },
-  filterPillActive: { backgroundColor: COLORS.primaryDark },
-  filterText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.primaryDark },
-  filterTextActive: { color: '#FFFFFF' },
-  dayLabel: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1, color: COLORS.gray[400], marginTop: SPACING.md, marginBottom: 4 },
-  txn: {
+  segmentItem: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.gray[100],
+    justifyContent: 'center',
+    gap: 4,
+    height: 34,
+    borderRadius: 999,
   },
-  txnIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  segmentItemActive: { backgroundColor: COLORS.primaryDark },
+  segmentText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.gray[500] },
+  segmentTextActive: { color: '#FFFFFF' },
+  segmentCount: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: COLORS.gray[100], alignItems: 'center', justifyContent: 'center' },
+  segmentCountActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
+  segmentCountText: { fontFamily: FONTS.bold, fontSize: 10, color: COLORS.gray[500] },
+  segmentCountTextActive: { color: '#FFFFFF' },
+  dayBlock: { marginTop: SPACING.lg },
+  dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.sm, paddingHorizontal: 4 },
+  dayLabel: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2, color: COLORS.gray[500] },
+  dayMeta: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.gray[400] },
+  dayCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingHorizontal: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+  },
+  txn: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  txnDivider: { borderTopWidth: 1, borderTopColor: COLORS.gray[100] },
+  txnAvatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  txnInitials: { fontFamily: FONTS.bold, fontSize: 15 },
+  txnBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   txnInfo: { flex: 1, minWidth: 0 },
   txnName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.text },
-  txnMeta: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500], marginTop: 2 },
-  txnRight: { alignItems: 'flex-end', maxWidth: '45%' },
+  txnMeta: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[400], marginTop: 2 },
+  txnRight: { alignItems: 'flex-end', gap: 5, maxWidth: '45%' },
   txnAmount: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  txnAmountDone: { color: COLORS.primaryDark },
   txnAmountCancelled: { color: COLORS.gray[400], textDecorationLine: 'line-through' },
-  txnStatus: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
+  txnChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  txnChipText: { fontFamily: FONTS.semibold, fontSize: 10 },
 });
