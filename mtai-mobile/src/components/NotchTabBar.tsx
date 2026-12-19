@@ -1,14 +1,14 @@
-import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { COLORS } from '../constants/theme';
+import { COLORS, FONTS } from '../constants/theme';
 
 type IconName = keyof typeof MaterialIcons.glyphMap;
 
 const BAR = '#073B35';
-const BAR_HEIGHT = 58;
+const BAR_HEIGHT = 60;
 const BUBBLE = 50;
 const RING = 6;
 
@@ -40,9 +40,43 @@ export default function NotchTabBar({ state, descriptors, navigation }: BottomTa
     })
     .filter((t): t is NonNullable<typeof t> => t !== null);
 
+  const activeIndex = Math.max(0, tabs.findIndex((t) => t.active));
+  const activeIcon = tabs[activeIndex]?.icon ?? 'circle';
+  const [width, setWidth] = useState(0);
+  const slide = useRef(new Animated.Value(activeIndex)).current;
+  const pop = useRef(new Animated.Value(1)).current;
+  const nativeDriver = Platform.OS !== 'web';
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(slide, { toValue: activeIndex, duration: 420, easing: Easing.out(Easing.back(1.1)), useNativeDriver: nativeDriver }),
+      Animated.sequence([
+        Animated.timing(pop, { toValue: 0.75, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }),
+        Animated.spring(pop, { toValue: 1, useNativeDriver: nativeDriver, friction: 4, tension: 120 }),
+      ]),
+    ]).start();
+  }, [activeIndex, slide, pop, nativeDriver]);
+
+  const slotWidth = tabs.length ? width / tabs.length : 0;
+  const notchSize = BUBBLE + RING * 2;
+  const translateX =
+    tabs.length > 1
+      ? slide.interpolate({
+          inputRange: tabs.map((_, i) => i),
+          outputRange: tabs.map((_, i) => i * slotWidth + slotWidth / 2 - notchSize / 2),
+        })
+      : slotWidth / 2 - notchSize / 2;
+
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(10, insets.bottom) }]}>
-      <View style={styles.bar}>
+      <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <Animated.View pointerEvents="none" style={[styles.notch, { transform: [{ translateX }] }]}>
+            <Animated.View style={[styles.bubble, { transform: [{ scale: pop }] }]}>
+              <MaterialIcons name={activeIcon} size={24} color={COLORS.white} />
+            </Animated.View>
+          </Animated.View>
+        ) : null}
         {tabs.map(({ route, options, icon, active }) => {
           const label = typeof options.title === 'string' ? options.title : route.name;
           const onPress = () => {
@@ -61,11 +95,12 @@ export default function NotchTabBar({ state, descriptors, navigation }: BottomTa
               style={styles.slot}
             >
               {active ? (
-                <View style={styles.notch}>
-                  <View style={styles.bubble}>
-                    <MaterialIcons name={icon} size={24} color={COLORS.white} />
-                  </View>
-                </View>
+                <Animated.Text
+                  numberOfLines={1}
+                  style={[styles.activeLabel, { opacity: pop.interpolate({ inputRange: [0.75, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]}
+                >
+                  {label}
+                </Animated.Text>
               ) : (
                 <MaterialIcons name={icon} size={23} color="rgba(255,255,255,0.62)" />
               )}
@@ -96,8 +131,18 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   slot: { flex: 1, height: BAR_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  activeLabel: {
+    position: 'absolute',
+    bottom: 7,
+    fontSize: 11,
+    fontFamily: FONTS.semibold,
+    color: COLORS.white,
+    letterSpacing: 0.2,
+  },
   notch: {
     position: 'absolute',
+    left: 0,
+    zIndex: 2,
     top: -(BUBBLE / 2) - RING,
     width: BUBBLE + RING * 2,
     height: BUBBLE + RING * 2,

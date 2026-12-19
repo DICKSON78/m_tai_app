@@ -69,7 +69,7 @@ export default function TransporterLayout() {
     >
       {tab('index', '/', 'Home', 'home')}
       {tab('jobs', '/jobs', 'Jobs', 'local-shipping')}
-      {tab('reports', '/reports', 'Reports', 'report-problem')}
+      {tab('reports', '/reports', 'Reports', 'assignment')}
       {tab('profile', '/profile', 'Profile', 'person-outline')}
       <Tabs.Screen name="delivery-detail" options={{ href: null }} />
       <Tabs.Screen name="delivery-request" options={{ href: null }} />
