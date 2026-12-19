@@ -216,7 +216,7 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
         onPress={() => router.push({ pathname: '/(customer)/report-incident', params: { deliveryId: String(delivery.id) } })}
       >
         <View style={styles.incidentIcon}>
-          <MaterialIcons name="report-problem" size={20} color={COLORS.red[700]} />
+          <MaterialIcons name="assignment" size={20} color={COLORS.primaryDark} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Report an incident</Text>
@@ -254,5 +254,5 @@ const styles = StyleSheet.create({
   costButtons: { flexDirection: 'row', gap: SPACING.sm },
   input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm + 2, fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, backgroundColor: COLORS.gray[50] },
   incidentRow: { flexDirection: 'row', alignItems: 'center' },
-  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
+  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
 });

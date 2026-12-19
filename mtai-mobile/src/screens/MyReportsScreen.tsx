@@ -50,7 +50,7 @@ export default function MyReportsScreen({ showBack = true }: { showBack?: boolea
       >
         <View style={styles.cardTop}>
           <View style={styles.iconWrap}>
-            <MaterialIcons name="report-problem" size={20} color={COLORS.primaryDark} />
+            <MaterialIcons name="assignment" size={20} color={COLORS.primaryDark} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.ref}>{item.reference_no ?? `#${item.id}`}</Text>

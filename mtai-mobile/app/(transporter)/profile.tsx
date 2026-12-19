@@ -196,7 +196,7 @@ export default function TransporterProfileScreen() {
     { icon: 'account-balance-wallet', label: t('Wallet'), subtitle: t('What you have earned'), onPress: () => router.push('/(transporter)/wallet'), testID: 'menu-wallet' },
     { icon: 'local-shipping', label: t('My Jobs'), subtitle: t('Active and completed deliveries'), onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
     { icon: 'map', label: t('Deliveries map'), subtitle: t('Pickup points around you'), onPress: () => router.push('/map') },
-    { icon: 'report-problem', label: t('My Reports'), subtitle: t('Incident reports and their status'), onPress: () => router.push('/(transporter)/reports') },
+    { icon: 'assignment', label: t('My Reports'), subtitle: t('Incident reports and their status'), onPress: () => router.push('/(transporter)/reports') },
     { icon: 'add-alert', label: t('Report an incident'), subtitle: t('Accident, breakdown, theft or other'), onPress: () => router.push('/(transporter)/report-incident'), testID: 'menu-report' },
     { icon: 'info-outline', label: t('Transport services'), subtitle: t('Delivery options and the inspection rule'), onPress: () => router.push('/(transporter)/transport-services') },
     { icon: 'shopping-bag', label: t('Personal Shop'), subtitle: t('Buy for yourself'), onPress: () => { enterPersonalMode(); router.replace('/(customer)'); } },

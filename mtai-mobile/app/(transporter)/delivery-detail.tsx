@@ -587,7 +587,7 @@ export default function DeliveryDetailScreen() {
           <Card style={styles.section} onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}>
             <View style={styles.incidentRow}>
               <View style={styles.incidentIcon}>
-                <MaterialIcons name="report-problem" size={20} color={COLORS.red[700]} />
+                <MaterialIcons name="assignment" size={20} color={COLORS.primaryDark} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.customerName}>Report an incident</Text>
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
   costRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   costInputRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
   incidentRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
+  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
   footerHint: { textAlign: 'center', fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
   safeArea: {
     flex: 1,

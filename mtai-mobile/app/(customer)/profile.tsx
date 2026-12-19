@@ -101,7 +101,7 @@ export default function ProfileScreen() {
       onPress: () => router.push('/(customer)/transport-services'),
     },
     {
-      icon: 'report-problem',
+      icon: 'assignment',
       label: 'My Incident Reports',
       subtitle: 'Report and follow delivery incidents',
       onPress: () => router.push('/(customer)/my-reports'),
