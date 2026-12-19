@@ -18,8 +18,32 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constan
 import Gradient from '../../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../../src/components/Header';
 import SegmentTabs from '../../../../src/components/SegmentTabs';
+import CrudSheet, { AddFab, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
+import { leadOptions, dealOptions, safe } from '../../../../src/api/manageOptions';
+
+const LEAD_STATUSES: Option[] = ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost'].map((v) => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }));
+const LEAD_SOURCES: Option[] = [
+  { value: 'website', label: 'Website' },
+  { value: 'referral', label: 'Referral' },
+  { value: 'social_media', label: 'Social media' },
+  { value: 'cold_call', label: 'Cold call' },
+  { value: 'advertisement', label: 'Advert' },
+  { value: 'other', label: 'Other' },
+];
+const DEAL_STAGES: Option[] = [
+  { value: 'prospecting', label: 'Prospecting' },
+  { value: 'qualification', label: 'Qualification' },
+  { value: 'proposal', label: 'Proposal' },
+  { value: 'negotiation', label: 'Negotiation' },
+  { value: 'closed_won', label: 'Won' },
+  { value: 'closed_lost', label: 'Lost' },
+];
+const ACTIVITY_TYPES: Option[] = ['call', 'email', 'meeting', 'task', 'note'].map((v) => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }));
+
+type SheetKind = 'lead' | 'deal' | 'activity';
 
 interface Lead {
+  raw?: any;
   id: number;
   name: string;
   email?: string;
@@ -29,6 +53,7 @@ interface Lead {
 }
 
 interface Deal {
+  raw?: any;
   id: number;
   title: string;
   value: number;
@@ -37,6 +62,7 @@ interface Deal {
 }
 
 interface Activity {
+  raw?: any;
   id: number;
   type: string;
   description: string;
@@ -62,6 +88,7 @@ function normalizeLead(raw: any): Lead | null {
     status: String(raw.status ?? 'new'),
     value: Number(raw.value ?? raw.estimated_value ?? 0) || undefined,
     created_at: raw.created_at ?? undefined,
+    raw,
   };
 }
 
@@ -71,8 +98,9 @@ function normalizeDeal(raw: any): Deal | null {
     id: Number(raw.id ?? 0),
     title: String(raw.title ?? raw.name ?? 'Untitled'),
     value: Number(raw.value ?? raw.amount ?? 0),
-    status: String(raw.status ?? 'open'),
+    status: String(raw.stage ?? raw.status ?? 'prospecting'),
     created_at: raw.created_at ?? undefined,
+    raw,
   };
 }
 
@@ -81,8 +109,9 @@ function normalizeActivity(raw: any): Activity | null {
   return {
     id: Number(raw.id ?? 0),
     type: String(raw.type ?? raw.activity_type ?? 'note'),
-    description: String(raw.description ?? raw.title ?? raw.name ?? ''),
+    description: String(raw.subject ?? raw.description ?? raw.title ?? raw.name ?? ''),
     created_at: raw.created_at ?? undefined,
+    raw,
   };
 }
 
@@ -113,13 +142,16 @@ function getLeadStatus(status: string): { label: string; bg: string; text: strin
 function getDealStatus(status: string): { label: string; bg: string; text: string } {
   switch (status.toLowerCase()) {
     case 'won':
+    case 'closed_won':
       return { label: 'Won', bg: COLORS.teal[50], text: COLORS.primaryDark };
     case 'lost':
+    case 'closed_lost':
       return { label: 'Lost', bg: COLORS.red[100], text: COLORS.red[700] };
-    case 'in_progress':
-      return { label: 'In Progress', bg: 'rgba(14,165,233,0.12)', text: COLORS.info };
+    case 'proposal':
+    case 'negotiation':
+      return { label: status.charAt(0).toUpperCase() + status.slice(1), bg: 'rgba(14,165,233,0.12)', text: COLORS.info };
     default:
-      return { label: 'Open', bg: 'rgba(245,158,11,0.14)', text: '#92400E' };
+      return { label: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Open', bg: 'rgba(245,158,11,0.14)', text: '#92400E' };
   }
 }
 
@@ -146,6 +178,15 @@ export default function CRMScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const [sheet, setSheet] = useState<{ kind: SheetKind; record?: any } | null>(null);
+  const [leadOpts, setLeadOpts] = useState<Option[]>([]);
+  const [dealOpts, setDealOpts] = useState<Option[]>([]);
+
+  useEffect(() => {
+    if (!sheet) return;
+    void safe(leadOptions).then(setLeadOpts);
+    void safe(dealOptions).then(setDealOpts);
+  }, [sheet]);
 
   const fetchData = useCallback(async () => {
     requestSeqRef.current += 1;
@@ -192,7 +233,7 @@ export default function CRMScreen() {
 
   const totalDealValue = useMemo(() => deals.reduce((sum, d) => sum + d.value, 0), [deals]);
   const wonValue = useMemo(
-    () => deals.filter((d) => d.status.toLowerCase() === 'won').reduce((s, d) => s + d.value, 0),
+    () => deals.filter((d) => ['won', 'closed_won'].includes(d.status.toLowerCase())).reduce((s, d) => s + d.value, 0),
     [deals]
   );
 
@@ -204,6 +245,70 @@ export default function CRMScreen() {
     }),
     []
   );
+
+  const sheetConfig = (() => {
+    if (!sheet) return null;
+    const r = sheet.record;
+    if (sheet.kind === 'lead') {
+      const fields: FieldDef[] = [
+        { key: 'name', label: 'Name', type: 'text', required: true, icon: 'person' },
+        { key: 'company', label: 'Company', type: 'text', icon: 'business' },
+        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'email', label: 'Email', type: 'email' },
+        { key: 'estimated_value', label: 'Estimated value (TZS)', type: 'number', icon: 'payments' },
+        { key: 'source', label: 'Source', type: 'select', options: LEAD_SOURCES },
+        { key: 'status', label: 'Status', type: 'select', options: LEAD_STATUSES, only: 'edit' },
+        { key: 'notes', label: 'Notes', type: 'multiline' },
+      ];
+      return {
+        title: r ? 'Edit lead' : 'New lead',
+        icon: 'person-add' as const,
+        fields,
+        initial: r ?? { source: 'referral' },
+        submit: (v: Values) => (r ? api.put(`/owner/crm/leads/${r.id}`, v) : api.post('/owner/crm/leads', v)),
+        remove: r ? () => api.delete(`/owner/crm/leads/${r.id}`) : undefined,
+        extra: [],
+      };
+    }
+    if (sheet.kind === 'deal') {
+      const fields: FieldDef[] = [
+        { key: 'title', label: 'Title', type: 'text', required: true, icon: 'handshake' },
+        { key: 'lead_id', label: 'Lead', type: 'picker', options: leadOpts, icon: 'person', only: 'create' },
+        { key: 'amount', label: 'Amount (TZS)', type: 'number', icon: 'payments' },
+        { key: 'stage', label: 'Stage', type: 'select', options: DEAL_STAGES },
+        { key: 'expected_close_date', label: 'Expected close', type: 'date' },
+        { key: 'notes', label: 'Notes', type: 'multiline' },
+      ];
+      return {
+        title: r ? 'Edit deal' : 'New deal',
+        icon: 'handshake' as const,
+        fields,
+        initial: r ?? { stage: 'prospecting' },
+        submit: (v: Values) => (r ? api.put(`/owner/crm/deals/${r.id}`, v) : api.post('/owner/crm/deals', v)),
+        remove: r ? () => api.delete(`/owner/crm/deals/${r.id}`) : undefined,
+        extra: [],
+      };
+    }
+    const fields: FieldDef[] = [
+      { key: 'type', label: 'Type', type: 'select', options: ACTIVITY_TYPES, required: true },
+      { key: 'subject', label: 'Subject', type: 'text', required: true, icon: 'title' },
+      { key: 'lead_id', label: 'Lead', type: 'picker', options: leadOpts, icon: 'person' },
+      { key: 'deal_id', label: 'Deal', type: 'picker', options: dealOpts, icon: 'handshake' },
+      { key: 'due_date', label: 'Due date', type: 'date' },
+      { key: 'description', label: 'Description', type: 'multiline' },
+    ];
+    return {
+      title: r ? 'Activity' : 'New activity',
+      icon: 'event-note' as const,
+      fields: r ? fields.map((f) => f) : fields,
+      initial: r ?? { type: 'call' },
+      // Activities can be created, completed or deleted (no update endpoint).
+      submit: (v: Values) => (r ? api.post(`/owner/crm/activities/${r.id}/complete`) : api.post('/owner/crm/activities', v)),
+      submitLabel: r ? (r.completed_at ? 'Done' : 'Mark complete') : undefined,
+      remove: r ? () => api.delete(`/owner/crm/activities/${r.id}`) : undefined,
+      extra: [],
+    };
+  })();
 
   if (initialLoading) {
     return (
@@ -269,7 +374,7 @@ export default function CRMScreen() {
         <View style={styles.heroLine} />
         <Text style={styles.heroWonLabel}>
           {deals.length > 0
-            ? `${Math.round((deals.filter((d) => d.status.toLowerCase() === 'won').length / deals.length) * 100)}% of deals won`
+            ? `${Math.round((deals.filter((d) => ['won', 'closed_won'].includes(d.status.toLowerCase())).length / deals.length) * 100)}% of deals won`
             : 'No closed deals yet'}
         </Text>
       </View>
@@ -301,7 +406,7 @@ export default function CRMScreen() {
           renderItem={({ item }) => {
             const meta = getLeadStatus(item.status);
             return (
-              <TouchableOpacity activeOpacity={0.85}>
+              <TouchableOpacity activeOpacity={0.85} testID="crm-lead" onPress={() => setSheet({ kind: 'lead', record: item.raw })}>
                 <View style={styles.itemCard}>
                   <View style={styles.itemAvatar}>
                     <Text style={styles.itemAvatarText}>
@@ -354,7 +459,7 @@ export default function CRMScreen() {
           renderItem={({ item }) => {
             const meta = getDealStatus(item.status);
             return (
-              <TouchableOpacity activeOpacity={0.85}>
+              <TouchableOpacity activeOpacity={0.85} testID="crm-deal" onPress={() => setSheet({ kind: 'deal', record: item.raw })}>
                 <View style={styles.itemCard}>
                   <View style={[styles.itemAvatar, { backgroundColor: COLORS.teal[50] }]}>
                     <MaterialIcons name="handshake" size={18} color={COLORS.primaryDark} />
@@ -400,14 +505,15 @@ export default function CRMScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <View style={styles.activityCard}>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => setSheet({ kind: 'activity', record: item.raw })} style={styles.activityCard}>
               <View style={styles.activityDot} />
               <View style={styles.itemInfo}>
                 <Text style={styles.itemTitle} numberOfLines={1}>{item.type}</Text>
                 <Text style={styles.itemMeta} numberOfLines={2}>{item.description}</Text>
                 {item.created_at ? <Text style={styles.itemDate}>{formatDate(item.created_at)}</Text> : null}
               </View>
-            </View>
+              {item.raw?.completed_at ? <MaterialIcons name="check-circle" size={20} color={COLORS.success} /> : null}
+            </TouchableOpacity>
           )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -421,6 +527,37 @@ export default function CRMScreen() {
           }
         />
       ) : null}
+      <AddFab
+        testID="crm-add"
+        label={segment === 'leads' ? 'New lead' : segment === 'deals' ? 'New deal' : 'New activity'}
+        onPress={() => setSheet({ kind: segment === 'leads' ? 'lead' : segment === 'deals' ? 'deal' : 'activity' })}
+      />
+      {sheetConfig ? (
+        <CrudSheet
+          visible
+          title={sheetConfig.title}
+          icon={sheetConfig.icon}
+          fields={sheetConfig.fields}
+          initial={sheetConfig.initial}
+          isEdit={!!sheet?.record}
+          submitLabel={(sheetConfig as { submitLabel?: string }).submitLabel}
+          onSubmit={async (v) => {
+            await sheetConfig.submit(v);
+            setSheet(null);
+            fetchData();
+          }}
+          onDelete={
+            sheetConfig.remove
+              ? async () => {
+                  await sheetConfig.remove!();
+                  setSheet(null);
+                  fetchData();
+                }
+              : undefined
+          }
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -429,7 +566,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACING.md },
   loadingText: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  listContent: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl, flexGrow: 1 },
+  listContent: { paddingHorizontal: SPACING.md, paddingBottom: 190, flexGrow: 1 },
   empty: { flex: 1, justifyContent: 'center' },
   tabWrap: {
     flexDirection: 'row',
