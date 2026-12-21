@@ -27,6 +27,7 @@ export default function PhotoHeader({
   subtitle,
   onBack,
   right,
+  blur,
   style,
 }: {
   image: AuthImageKey;
@@ -36,12 +37,13 @@ export default function PhotoHeader({
   subtitle?: string;
   onBack?: () => void;
   right?: React.ReactNode;
+  blur?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[{ height: height + insets.top }, styles.wrap, style]}>
-      <Image source={AUTH_IMAGES[image]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={AUTH_IMAGES[image]} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={blur ?? 2} />
       <Gradient
         colors={['rgba(4,20,18,0.55)', 'rgba(4,20,18,0.15)', 'rgba(4,20,18,0.55)', 'rgba(4,20,18,0.92)']}
         stops={[0, 0.3, 0.65, 1]}

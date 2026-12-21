@@ -40,7 +40,7 @@ function RoleChooser({ onCustomer }: { onCustomer: () => void }) {
     else router.push('/(auth)/register-transporter');
   };
   return (
-    <View style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
         <PhotoHeader
           image="service"
@@ -80,7 +80,7 @@ function RoleChooser({ onCustomer }: { onCustomer: () => void }) {
           </View>
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -147,7 +147,7 @@ export default function RegisterScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
