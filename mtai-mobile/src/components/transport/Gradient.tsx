@@ -2,6 +2,26 @@ import React, { useId } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+/**
+ * SVG gradient stops do not honour the alpha channel inside `stop-color`
+ * (SVG 1.1 <color> has no alpha). Passing `rgba(...)` straight to `stopColor`
+ * therefore renders the stop fully opaque and hides whatever is underneath —
+ * which is exactly what covered the onboarding photos with solid green.
+ * Split the colour and its alpha into `stopColor` + `stopOpacity` instead.
+ */
+function stopParts(colour: string): { color: string; opacity: number } {
+  const match = /^rgba?\(\s*([\d.]+)\s*[,\s]+\s*([\d.]+)\s*[,\s]+\s*([\d.]+)\s*(?:[,\s/]+\s*([\d.]+)\s*)?\)$/i.exec(
+    colour.trim(),
+  );
+  if (!match) {
+    return { color: colour, opacity: 1 };
+  }
+  return {
+    color: `rgb(${match[1]}, ${match[2]}, ${match[3]})`,
+    opacity: match[4] === undefined ? 1 : Math.max(0, Math.min(1, Number(match[4]))),
+  };
+}
+
 /** Vertical/diagonal gradient overlay drawn with react-native-svg (no extra native module). */
 export default function Gradient({
   colors,
@@ -20,9 +40,17 @@ export default function Gradient({
     <Svg width="100%" height="100%" style={[StyleSheet.absoluteFill, style]} pointerEvents="none" preserveAspectRatio="none">
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" {...end}>
-          {colors.map((c, i) => (
-            <Stop key={i} offset={String(stops?.[i] ?? i / Math.max(1, colors.length - 1))} stopColor={c} />
-          ))}
+          {colors.map((c, i) => {
+            const { color, opacity } = stopParts(c);
+            return (
+              <Stop
+                key={i}
+                offset={String(stops?.[i] ?? i / Math.max(1, colors.length - 1))}
+                stopColor={color}
+                stopOpacity={opacity}
+              />
+            );
+          })}
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
