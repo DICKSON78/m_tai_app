@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Input from '../Input';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../constants/theme';
@@ -229,6 +230,7 @@ export default function CrudSheet({
   children?: React.ReactNode;
   onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -479,7 +481,7 @@ export default function CrudSheet({
             ) : null}
           </ScrollView>
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACING.md) }]}>
             {onDelete ? (
               <TouchableOpacity style={styles.deleteBtn} onPress={del} disabled={busy} testID="crud-delete">
                 <MaterialIcons name="delete-outline" size={20} color={COLORS.red[700]} />
@@ -507,10 +509,16 @@ export default function CrudSheet({
 
 /** Round "+" button that floats above the tab bar. */
 export function AddFab({ onPress, label, testID }: { onPress: () => void; label: string; testID?: string }) {
+  const insets = useSafeAreaInsets();
   return (
-    <TouchableOpacity style={styles.fab} onPress={onPress} activeOpacity={0.85} testID={testID} accessibilityLabel={label}>
-      <MaterialIcons name="add" size={22} color={COLORS.white} />
-      <Text style={styles.fabText}>{label}</Text>
+    <TouchableOpacity
+      style={[styles.fab, { bottom: Math.max(insets.bottom, 10) + 78 }]}
+      onPress={onPress}
+      activeOpacity={0.85}
+      testID={testID}
+      accessibilityLabel={label}
+    >
+      <MaterialIcons name="add" size={28} color={COLORS.white} />
     </TouchableOpacity>
   );
 }
@@ -575,19 +583,16 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: SPACING.lg,
-    bottom: 112,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 18,
-    height: 50,
-    borderRadius: 25,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: COLORS.primaryDark,
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 14,
     elevation: 8,
   },
-  fabText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.white },
 });
