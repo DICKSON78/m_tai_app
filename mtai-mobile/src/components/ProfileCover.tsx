@@ -38,7 +38,13 @@ export default function ProfileCover({
       <View style={[styles.ring, styles.ringSmall]} />
       <MaterialIcons name={icon} size={120} color="rgba(255,255,255,0.08)" style={styles.bgIcon} />
 
-      <Text style={styles.eyebrow} numberOfLines={1} ellipsizeMode="tail">{eyebrow}</Text>
+      <View style={styles.topRow}>
+        <Text style={styles.eyebrow} numberOfLines={1} ellipsizeMode="tail">{eyebrow}</Text>
+        <View style={styles.rolePill}>
+          <MaterialIcons name={icon} size={13} color="#FFFFFF" />
+          <Text style={styles.roleText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{role}</Text>
+        </View>
+      </View>
 
       <View style={styles.row}>
         <View style={styles.avatarRing}>
@@ -56,19 +62,13 @@ export default function ProfileCover({
           ) : null}
         </View>
         <View style={styles.info}>
-          <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.85}>
-            {name}
-          </Text>
+          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
           {contact ? (
             <View style={styles.contactRow}>
-              <MaterialIcons name={contactIcon} size={14} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }} />
-              <Text style={styles.contact} numberOfLines={2} ellipsizeMode="tail">{contact}</Text>
+              <MaterialIcons name={contactIcon} size={14} color="rgba(255,255,255,0.85)" style={{ marginTop: 1 }} />
+              <Text style={styles.contact} numberOfLines={1} ellipsizeMode="tail">{contact}</Text>
             </View>
           ) : null}
-          <View style={styles.rolePill}>
-            <MaterialIcons name={icon} size={13} color="#FFFFFF" />
-            <Text style={styles.roleText} numberOfLines={1} ellipsizeMode="tail">{role}</Text>
-          </View>
         </View>
       </View>
       {children ? <View style={{ marginTop: SPACING.md }}>{children}</View> : null}
@@ -77,13 +77,28 @@ export default function ProfileCover({
 }
 
 const styles = StyleSheet.create({
-  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: 16, minHeight: 168 },
+  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 20, minHeight: 140 },
   ring: { position: 'absolute', borderRadius: 999, borderWidth: 18, borderColor: 'rgba(255,255,255,0.06)' },
   ringBig: { width: 220, height: 220, right: -80, top: -90 },
   ringSmall: { width: 120, height: 120, left: -50, bottom: -60 },
   bgIcon: { position: 'absolute', right: -10, bottom: -22 },
-  eyebrow: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: SPACING.md },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  eyebrow: { flex: 1, minWidth: 0, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)' },
+  rolePill: {
+    flexShrink: 0,
+    maxWidth: '52%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  roleText: { fontFamily: FONTS.semibold, fontSize: 12, color: '#FFFFFF', flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
   avatarRing: { padding: 3, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.35)', flexShrink: 0 },
   avatarCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   verifiedDot: {
@@ -98,22 +113,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   info: { flex: 1, minWidth: 0 },
-  name: { fontFamily: FONTS.bold, fontSize: 19, lineHeight: 24, color: '#FFFFFF', flexShrink: 1 },
-  contactRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 4 },
-  contact: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.9)' },
-  rolePill: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    maxWidth: '100%',
-  },
-  roleText: { fontFamily: FONTS.semibold, fontSize: 12, color: '#FFFFFF', flexShrink: 1 },
+  name: { fontFamily: FONTS.bold, fontSize: 20, color: '#FFFFFF' },
+  contactRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, minWidth: 0 },
+  contact: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.9)' },
 });

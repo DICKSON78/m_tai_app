@@ -498,28 +498,14 @@ export default function OwnerReportsScreen() {
             {[
               { icon: 'shopping-bag' as const, value: String(salesMetrics.ordersCount), label: 'Orders' },
               { icon: 'local-offer' as const, value: String(salesMetrics.itemsSold), label: 'Items sold' },
+              { icon: 'trending-up' as const, value: formatMoneyCompact(salesMetrics.avgOrder), label: 'Avg order' },
             ].map((stat) => (
               <View key={stat.label} style={styles.heroStat}>
                 <View style={styles.heroStatIcon}>
                   <MaterialIcons name={stat.icon} size={14} color="#FFFFFF" />
                 </View>
-                <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.value}</Text>
-                <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{stat.label}</Text>
-              </View>
-            ))}
-          </View>
-          <View style={[styles.heroStatsRow, { marginTop: 6 }]}>
-            {[
-              { icon: 'trending-up' as const, value: formatMoneyCompact(salesMetrics.avgOrder), label: 'Avg order' },
-            ].map((stat) => (
-              <View key={stat.label} style={styles.heroStatWide}>
-                <View style={styles.heroStatIcon}>
-                  <MaterialIcons name={stat.icon} size={14} color="#FFFFFF" />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{stat.label}</Text>
-                  <Text style={[styles.heroStatValue, { marginTop: 2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.value}</Text>
-                </View>
+                <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{stat.value}</Text>
+                <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.label}</Text>
               </View>
             ))}
           </View>
@@ -808,7 +794,7 @@ const styles = StyleSheet.create({
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontFamily: FONTS.regular },
   heroStatsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     marginTop: SPACING.lg,
   },
   heroStat: {
@@ -816,7 +802,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     borderRadius: 14,
     paddingVertical: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
@@ -844,7 +830,7 @@ const styles = StyleSheet.create({
   },
   heroStatValue: {
     color: COLORS.white,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: FONTS.bold,
     marginTop: 6,
   },
