@@ -498,14 +498,28 @@ export default function OwnerReportsScreen() {
             {[
               { icon: 'shopping-bag' as const, value: String(salesMetrics.ordersCount), label: 'Orders' },
               { icon: 'local-offer' as const, value: String(salesMetrics.itemsSold), label: 'Items sold' },
-              { icon: 'trending-up' as const, value: formatMoneyCompact(salesMetrics.avgOrder), label: 'Avg order' },
             ].map((stat) => (
               <View key={stat.label} style={styles.heroStat}>
                 <View style={styles.heroStatIcon}>
                   <MaterialIcons name={stat.icon} size={14} color="#FFFFFF" />
                 </View>
                 <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.value}</Text>
-                <Text style={styles.heroStatLabel} numberOfLines={1}>{stat.label}</Text>
+                <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{stat.label}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={[styles.heroStatsRow, { marginTop: 6 }]}>
+            {[
+              { icon: 'trending-up' as const, value: formatMoneyCompact(salesMetrics.avgOrder), label: 'Avg order' },
+            ].map((stat) => (
+              <View key={stat.label} style={styles.heroStatWide}>
+                <View style={styles.heroStatIcon}>
+                  <MaterialIcons name={stat.icon} size={14} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.heroStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{stat.label}</Text>
+                  <Text style={[styles.heroStatValue, { marginTop: 2 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{stat.value}</Text>
+                </View>
               </View>
             ))}
           </View>
@@ -742,7 +756,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md + 2,
     borderRadius: RADIUS.lg,
     backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.lg,
     overflow: 'hidden',
     ...SHADOWS.md,
@@ -765,7 +779,7 @@ const styles = StyleSheet.create({
     bottom: -40,
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, flexWrap: 'wrap' },
   heroLabel: {
     color: 'rgba(255,255,255,0.85)',
     fontSize: FONTS.size.xs,
@@ -782,8 +796,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.25)',
+    flexShrink: 1,
   },
-  heroChipText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONTS.semibold },
+  heroChipText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONTS.semibold, flexShrink: 1 },
   heroBalance: {
     color: COLORS.white,
     fontSize: 34,
@@ -793,32 +808,45 @@ const styles = StyleSheet.create({
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontFamily: FONTS.regular },
   heroStatsRow: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    gap: 8,
     marginTop: SPACING.lg,
   },
   heroStat: {
     flex: 1,
     minWidth: 0,
-    borderRadius: 16,
+    borderRadius: 14,
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
   },
+  heroStatWide: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   heroStatIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 7,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroStatValue: {
     color: COLORS.white,
-    fontSize: FONTS.size.md,
+    fontSize: 15,
     fontFamily: FONTS.bold,
-    marginTop: 8,
+    marginTop: 6,
   },
   heroStatLabel: {
     color: 'rgba(255,255,255,0.8)',
