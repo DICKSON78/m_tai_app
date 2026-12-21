@@ -76,8 +76,8 @@ export default function OnboardingScreen() {
         </Animated.View>
       ))}
       <Gradient
-        colors={['rgba(4,20,18,0.50)', 'rgba(4,20,18,0.08)', 'rgba(4,20,18,0.88)']}
-        stops={[0, 0.38, 1]}
+        colors={['rgba(4,20,18,0.6)', 'rgba(4,20,18,0.05)', 'rgba(4,20,18,0.55)', 'rgba(4,20,18,0.97)']}
+        stops={[0, 0.25, 0.55, 0.85]}
       />
 
       <View style={[styles.top, { paddingTop: insets.top + SPACING.md }]}>

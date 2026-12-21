@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +42,7 @@ function RoleChooser({ onCustomer }: { onCustomer: () => void }) {
   };
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <StatusBar hidden />
       <ScrollView contentContainerStyle={styles.scrollContent} bounces={false}>
         <PhotoHeader
           image="service"
@@ -148,6 +150,7 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <StatusBar hidden />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
