@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
@@ -160,7 +161,7 @@ export default function RegisterShopScreen() {
             onBack={back}
           />
 
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: SPACING.xl + insets.bottom }]}>
             <View style={styles.stepper}>
               {STEPS.map((s, i) => (
                 <React.Fragment key={s.title}>

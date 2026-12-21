@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
@@ -29,6 +30,7 @@ const STEPS = [
 export default function RegisterTransporterScreen() {
   const router = useRouter();
   const registerTransporter = useAuthStore((s) => s.registerTransporter);
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -123,7 +125,7 @@ export default function RegisterTransporterScreen() {
             onBack={back}
           />
 
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: SPACING.xl + insets.bottom }]}>
             <View style={styles.stepper}>
               {STEPS.map((s, i) => (
                 <React.Fragment key={s.title}>
