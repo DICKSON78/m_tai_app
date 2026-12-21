@@ -1,6 +1,6 @@
-const CACHE_NAME = 'mtai-v5';
-const STATIC_CACHE = 'mtai-static-v5';
-const DYNAMIC_CACHE = 'mtai-dynamic-v5';
+const CACHE_NAME = 'mtai-v6';
+const STATIC_CACHE = 'mtai-static-v6';
+const DYNAMIC_CACHE = 'mtai-dynamic-v6';
 
 const STATIC_ASSETS = [
     '/',
@@ -9,7 +9,7 @@ const STATIC_ASSETS = [
     '/favicon.ico',
 ];
 
-const API_CACHE = 'mtai-api-v3';
+const API_CACHE = 'mtai-api-v4';
 const API_CACHE_DURATION = 5 * 60 * 1000;
 
 self.addEventListener('install', (event) => {
