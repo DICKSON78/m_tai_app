@@ -37,7 +37,7 @@ export default function MainCta() {
         </div>
 
         <a
-          href="/downloads/MTAI-App-v1.1.0-new.apk?v=5"
+          href="/downloads/MTAI-App-v1.1.0-new.apk?v=6"
           download
           className="inline-flex items-center gap-2 px-6 py-3 mb-8 text-sm font-semibold text-[#00D4AA] hover:text-white border border-[#00D4AA]/30 hover:border-[#00D4AA]/60 rounded-full transition-all duration-300"
         >

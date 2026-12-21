@@ -72,12 +72,12 @@ export default function OnboardingScreen() {
     <View style={styles.root} testID="onboarding">
       {SLIDES.map((s, i) => (
         <Animated.View key={s.image} style={[StyleSheet.absoluteFill, { opacity: fades[i] }]}>
-          <Image source={AUTH_IMAGES[s.image]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <Image source={AUTH_IMAGES[s.image]} style={styles.slideImage} resizeMode="cover" />
         </Animated.View>
       ))}
       <Gradient
-        colors={['rgba(4,20,18,0.6)', 'rgba(4,20,18,0.05)', 'rgba(4,20,18,0.55)', 'rgba(4,20,18,0.97)']}
-        stops={[0, 0.25, 0.55, 0.85]}
+        colors={['rgba(4,20,18,0.55)', 'rgba(4,20,18,0.03)', 'rgba(4,20,18,0.30)', 'rgba(4,20,18,0.96)']}
+        stops={[0, 0.28, 0.48, 1]}
       />
 
       <View style={[styles.top, { paddingTop: insets.top + SPACING.md }]}>
@@ -144,6 +144,7 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#04201C' },
+  slideImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   top: {
     position: 'absolute',
     top: 0,
