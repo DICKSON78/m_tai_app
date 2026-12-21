@@ -45,6 +45,7 @@ const toPlaces = (rows: unknown): Place[] =>
 export default function RegisterShopScreen() {
   const router = useRouter();
   const registerSeller = useAuthStore((s) => s.registerSeller);
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
