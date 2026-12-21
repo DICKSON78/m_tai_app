@@ -77,7 +77,7 @@ export default function ProfileCover({
 }
 
 const styles = StyleSheet.create({
-  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: SPACING.md + 2, paddingBottom: SPACING.lg },
+  cover: { borderRadius: RADIUS.lg, overflow: 'hidden', padding: SPACING.lg, paddingBottom: SPACING.lg, minHeight: 168 },
   ring: { position: 'absolute', borderRadius: 999, borderWidth: 18, borderColor: 'rgba(255,255,255,0.06)' },
   ringBig: { width: 220, height: 220, right: -80, top: -90 },
   ringSmall: { width: 120, height: 120, left: -50, bottom: -60 },

@@ -32,7 +32,7 @@ const SLIDES: Slide[] = [
     tag: 'Deliver',
     icon: 'local-shipping',
     title: 'Move cargo and earn',
-    subtitle: 'Drivers get loads nearby, a live map and a wallet that shows every shilling earned.',
+    subtitle: 'Transporters get loads nearby, a live map and a wallet that shows every shilling earned.',
   },
 ];
 

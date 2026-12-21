@@ -121,7 +121,7 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
     cards.push(
       <View key="choose" style={styles.card}>
         <Text style={styles.title}>Choose your transporter</Text>
-        <Text style={styles.helper}>You choose. M-TAI only suggests the closest available drivers; nobody is reassigned without you.</Text>
+        <Text style={styles.helper}>You choose. M-TAI only suggests the closest available transporters; nobody is reassigned without you.</Text>
         {delivery.transporter_id ? (
           <View style={styles.waiting}>
             <MaterialIcons name="hourglass-top" size={16} color={COLORS.warning} />

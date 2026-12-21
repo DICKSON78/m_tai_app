@@ -21,7 +21,7 @@ const TOPICS: Topic[] = [
   {
     icon: 'local-shipping',
     title: 'Tracking Deliveries',
-    body: 'Go to the Deliveries tab to see live orders in transit. You can view the delivery details including the assigned driver and expected arrival time.',
+    body: 'Go to the Deliveries tab to see live orders in transit. You can view the delivery details including the assigned transporter and expected arrival time.',
   },
   {
     icon: 'autorenew',

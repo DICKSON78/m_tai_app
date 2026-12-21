@@ -693,7 +693,7 @@ function BannerCarousel({ slides }: { slides: { url: string | null; title: strin
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const width = Dimensions.get('window').width;
+  const width = Dimensions.get('window').width - LIST_PADDING * 2;
 
   const goTo = useCallback((i: number) => {
     const target = ((i % slides.length) + slides.length) % slides.length;
@@ -756,7 +756,7 @@ function BannerCarousel({ slides }: { slides: { url: string | null; title: strin
             ) : (
               <View style={[styles.bannerImage, styles.bannerImageFallback]} />
             )}
-            <View style={styles.bannerOverlay} />
+            <Gradient colors={["rgba(0,0,0,0.02)", "rgba(0,0,0,0.18)", "rgba(0,0,0,0.72)"]} stops={[0, 0.35, 1]} angle="vertical" />
             <Text style={styles.bannerEyebrow}>M-TAI • FEATURED</Text>
             <Text style={styles.bannerTitle}>{slide.title}</Text>
             <Text style={styles.bannerSubtitle}>{slide.subtitle}</Text>
@@ -1034,7 +1034,7 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.sm,
   },
   bannerWrap: {
-    height: 190,
+    minHeight: 210,
     marginHorizontal: LIST_PADDING,
     marginTop: SPACING.sm,
     borderRadius: RADIUS.lg,
@@ -1042,9 +1042,10 @@ const styles = StyleSheet.create({
     ...SHADOWS.md,
   },
   bannerSlide: {
-    height: 190,
+    minHeight: 210,
     justifyContent: 'flex-end',
     padding: SPACING.lg,
+    paddingTop: SPACING.xl,
     backgroundColor: COLORS.primaryDark,
   },
   bannerImage: {
@@ -1054,10 +1055,7 @@ const styles = StyleSheet.create({
   bannerImageFallback: {
     backgroundColor: COLORS.primary,
   },
-  bannerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.28)',
-  },
+
   bannerEyebrow: {
     color: COLORS.white,
     fontSize: FONTS.size.xs,

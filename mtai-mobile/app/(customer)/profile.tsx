@@ -85,7 +85,7 @@ export default function ProfileScreen() {
     {
       icon: 'local-shipping',
       label: 'Deliveries',
-      subtitle: 'Lives orders in transit',
+      subtitle: 'Live orders in transit',
       onPress: () => router.push('/deliveries'),
     },
     {

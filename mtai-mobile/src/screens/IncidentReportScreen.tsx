@@ -161,8 +161,19 @@ export default function IncidentReportScreen() {
           </Section>
 
           {showVehicle ? (
-            <Section title="Vehicle condition" hint="As reported (25 / 50 / 75 / 100%).">
-              <ChipGroup options={VEHICLE_CONDITIONS.map((v) => ({ key: v, label: `${v}%` }))} value={vehicleCondition} onChange={setVehicleCondition} testIDPrefix="vehicle" />
+            <Section title="Vehicle condition" hint="Select the condition as a percentage (100% = good, lower = more damage).">
+              <ChipGroup
+                options={[
+                  { key: 100, label: '100% Good' },
+                  { key: 75, label: '75% Minor damage' },
+                  { key: 50, label: '50% Damaged' },
+                  { key: 25, label: '25% Severe damage' },
+                  { key: -1, label: 'Not yet known' },
+                ]}
+                value={vehicleCondition === null ? -1 : vehicleCondition}
+                onChange={(v) => setVehicleCondition(v === -1 ? null : (v as number))}
+                testIDPrefix="vehicle"
+              />
             </Section>
           ) : null}
 
@@ -170,7 +181,19 @@ export default function IncidentReportScreen() {
             <Text style={styles.label}>Cargo status</Text>
             <ChipGroup options={CARGO_STATUSES} value={cargoStatus} onChange={setCargoStatus} testIDPrefix="cargo-status" />
             <Text style={[styles.label, { marginTop: SPACING.md }]}>Cargo damage</Text>
-            <ChipGroup options={CARGO_DAMAGE.map((v) => ({ key: v, label: `${v}%` }))} value={cargoDamage} onChange={setCargoDamage} testIDPrefix="cargo-damage" />
+            <ChipGroup
+              options={[
+                { key: 0, label: '0% No damage' },
+                { key: 25, label: '25% Light' },
+                { key: 50, label: '50% Half damaged' },
+                { key: 75, label: '75% Heavy damage' },
+                { key: 100, label: '100% Total loss' },
+                { key: -1, label: 'Not yet known' },
+              ]}
+              value={cargoDamage === null ? -1 : cargoDamage}
+              onChange={(v) => setCargoDamage(v === -1 ? null : (v as number))}
+              testIDPrefix="cargo-damage"
+            />
           </Section>
 
           <Section title="Where">

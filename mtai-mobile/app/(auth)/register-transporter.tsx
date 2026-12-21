@@ -119,7 +119,7 @@ export default function RegisterTransporterScreen() {
           <PhotoHeader
             image="driver"
             height={250}
-            eyebrow={`DRIVER · STEP ${step + 1} OF 3`}
+            eyebrow={`TRANSPORTER · STEP ${step + 1} OF 3`}
             title={meta.title}
             subtitle={meta.subtitle}
             onBack={back}
@@ -200,7 +200,7 @@ export default function RegisterTransporterScreen() {
                   onChange={(p) => { setRegion(p); clear('region'); }}
                 />
                 <View style={styles.summary}>
-                  <Text style={styles.summaryTitle}>Your driver profile</Text>
+                  <Text style={styles.summaryTitle}>Your transporter profile</Text>
                   <SummaryRow icon="person" text={name || '—'} />
                   <SummaryRow icon="phone" text={phone} />
                   <SummaryRow icon={chosen?.icon ?? 'local-shipping'} text={[chosen?.label, plate].filter(Boolean).join(' · ') || '—'} />
@@ -210,7 +210,7 @@ export default function RegisterTransporterScreen() {
             ) : null}
 
             <Button
-              title={step < 2 ? 'Continue' : 'Create driver account'}
+              title={step < 2 ? 'Continue' : 'Create transporter account'}
               onPress={next}
               loading={submitting}
               size="lg"

@@ -29,8 +29,8 @@ type RoleOption = {
 
 const ROLES: RoleOption[] = [
   { key: 'customer', icon: 'shopping-bag', title: 'Customer', text: 'Buy from shops near you and track your orders.' },
-  { key: 'owner', icon: 'storefront', title: 'Shop owner', text: 'List your shop so customers in your area find you.' },
-  { key: 'driver', icon: 'local-shipping', title: 'Driver', text: 'Carry cargo, get nearby loads and see your earnings.' },
+  { key: 'owner', icon: 'storefront', title: 'Business Owner', text: 'List your business so customers in your area find you.' },
+  { key: 'driver', icon: 'local-shipping', title: 'Transporter', text: 'Carry cargo, get nearby loads and see your earnings.' },
 ];
 
 function RoleChooser({ onCustomer }: { onCustomer: () => void }) {

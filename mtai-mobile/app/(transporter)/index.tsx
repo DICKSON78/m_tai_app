@@ -172,7 +172,7 @@ export default function TransporterHome() {
 
   const active = mine.filter((d) => ACTIVE.has(d.status));
   const featured = active[0] ?? null;
-  const name = user?.name?.trim() || 'Driver';
+  const name = user?.name?.trim() || 'Transporter';
   const openJob = (d: Delivery) => router.push({ pathname: '/(transporter)/delivery-detail', params: { id: String(d.id) } });
   const distanceTo = (d: Delivery) =>
     myCoords && d.pickup_latitude != null && d.pickup_longitude != null

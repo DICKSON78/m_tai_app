@@ -57,7 +57,7 @@ const sw: Record<string, string> = {
   'Run your shop from your phone': 'Endesha duka lako kwa simu yako',
   'Orders, stock, staff and sales in one place, so customers find you first.': 'Maagizo, stoo, wafanyakazi na mauzo sehemu moja, ili wateja wakupate kwanza.',
   'Move cargo and earn': 'Safirisha mizigo upate kipato',
-  'Drivers get loads nearby, a live map and a wallet that shows every shilling earned.': 'Madereva hupata mizigo karibu, ramani hai na pochi inayoonyesha kila shilingi waliyopata.',
+  'Transporters get loads nearby, a live map and a wallet that shows every shilling earned.': 'Wasafirishaji hupata mizigo karibu, ramani hai na pochi inayoonyesha kila shilingi waliyopata.',
   Cancel: 'Ghairi', OK: 'Sawa', Confirm: 'Thibitisha', Close: 'Funga', Done: 'Imekamilika',
 };
 
