@@ -160,6 +160,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Products
         Route::get('/businesses/{business}/products/stats', [ProductController::class, 'productStats']);
+        Route::get('/businesses/{business}/products/barcode/{code}', [\App\Http\Controllers\Api\ProductBulkController::class, 'byBarcode'])->where('code', '.+');
+        Route::post('/businesses/{business}/products/bulk', [\App\Http\Controllers\Api\ProductBulkController::class, 'bulk']);
+        Route::post('/businesses/{business}/products/import', [\App\Http\Controllers\Api\ProductBulkController::class, 'import']);
+        Route::get('/businesses/{business}/products/import-template', [\App\Http\Controllers\Api\ProductBulkController::class, 'template']);
         Route::get('/businesses/{business}/products', [ProductController::class, 'index']);
         Route::post('/businesses/{business}/products', [ProductController::class, 'store']);
         Route::get('/products/{product}', [ProductController::class, 'show']);

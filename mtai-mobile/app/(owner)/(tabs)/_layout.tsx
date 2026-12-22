@@ -4,6 +4,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../../src/constants/theme';
 import NotchTabBar from '../../../src/components/NotchTabBar';
+import FabHost from '../../../src/components/fab/FabHost';
+import { View } from 'react-native';
 
 const TAB_COLOR_ACTIVE = COLORS.primaryDark;
 const TAB_COLOR_INACTIVE = '#9CA3AF';
@@ -41,6 +43,7 @@ export default function OwnerTabsLayout() {
   const { t } = useTranslation();
   const tabBarStyle = useTabBarStyle();
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       tabBar={(props) => <NotchTabBar {...props} />}
       screenOptions={{
@@ -90,5 +93,8 @@ export default function OwnerTabsLayout() {
         }}
       />
     </Tabs>
+    {/* The screens' "+" button, drawn over screen and bar so it can sit 2px above the bar. */}
+    <FabHost />
+    </View>
   );
 }

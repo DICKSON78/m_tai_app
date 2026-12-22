@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -125,6 +126,7 @@ function getStatusMeta(status: string): { label: string; bg: string; text: strin
 }
 
 export default function OwnerHRScreen() {
+  const fabScroll = useFabScroll();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -335,6 +337,7 @@ export default function OwnerHRScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title="HR" subtitle={`${employees.length} employee${employees.length === 1 ? '' : 's'}`} onBack={() => router.back()} />
       <FlatList
+        {...fabScroll}
         data={filtered}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}

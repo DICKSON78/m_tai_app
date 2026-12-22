@@ -55,7 +55,14 @@
           "cameraPermission": "Allow M-TAI to take photos for incident reports."
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow M-TAI to use the camera to scan product barcodes.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "https://www.mtai.co.tz"

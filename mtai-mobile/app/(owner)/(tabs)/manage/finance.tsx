@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -144,6 +145,7 @@ const ACTIVE_OPTIONS: Option[] = [
 type SheetKind = 'account' | 'journal';
 
 export default function OwnerFinanceScreen() {
+  const fabScroll = useFabScroll();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -304,6 +306,7 @@ export default function OwnerFinanceScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title="Finance" subtitle="Financial overview" onBack={() => router.back()} />
       <ScrollView
+        {...fabScroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={

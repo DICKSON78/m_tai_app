@@ -24,6 +24,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // DomPDF caches the Poppins font metrics here. The folder is
+        // git-ignored, so a fresh deploy lacks it and every PDF fails.
+        $fontDir = storage_path('fonts');
+        if (! is_dir($fontDir)) {
+            @mkdir($fontDir, 0775, true);
+        }
+
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(5)->by($request->input('login') . '|' . $request->ip());
         });

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -218,6 +219,7 @@ function SummaryCard({
 }
 
 export default function OwnerPurchasesScreen() {
+  const fabScroll = useFabScroll();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -636,6 +638,7 @@ export default function OwnerPurchasesScreen() {
         onBack={() => router.back()}
       />
       <FlatList
+        {...fabScroll}
         data={filtered}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderOrderCard}

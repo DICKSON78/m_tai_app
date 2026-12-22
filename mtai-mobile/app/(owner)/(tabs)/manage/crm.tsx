@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -170,6 +171,7 @@ function renderStatusBadge(meta: { label: string; bg: string; text: string }) {
 }
 
 export default function CRMScreen() {
+  const fabScroll = useFabScroll();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -390,6 +392,7 @@ export default function CRMScreen() {
       />
       {segment === 'leads' ? (
         <FlatList
+        {...fabScroll}
           data={leads}
           keyExtractor={(item) => String(item.id)}
           ListHeaderComponent={listComponent}
@@ -443,6 +446,7 @@ export default function CRMScreen() {
 
       {segment === 'deals' ? (
         <FlatList
+        {...fabScroll}
           data={deals}
           keyExtractor={(item) => String(item.id)}
           ListHeaderComponent={listComponent}
@@ -491,6 +495,7 @@ export default function CRMScreen() {
 
       {segment === 'activity' ? (
         <FlatList
+        {...fabScroll}
           data={activities}
           keyExtractor={(item) => String(item.id)}
           ListHeaderComponent={listComponent}

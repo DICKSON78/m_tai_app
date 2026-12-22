@@ -13,9 +13,19 @@ export async function downloadApiPdf(
   params: Record<string, string>,
   filename: string
 ): Promise<void> {
+  return downloadApiFile(path, params, filename, 'application/pdf');
+}
+
+/** Same as downloadApiPdf for any file type (e.g. a CSV template). */
+export async function downloadApiFile(
+  path: string,
+  params: Record<string, string>,
+  filename: string,
+  mimeType: string
+): Promise<void> {
   if (Platform.OS === 'web') {
     const res = await api.get(path, { params, responseType: 'blob' });
-    const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+    const url = URL.createObjectURL(new Blob([res.data], { type: mimeType }));
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
@@ -30,12 +40,16 @@ export async function downloadApiPdf(
   const query = new URLSearchParams(params).toString();
   const target = `${FileSystem.cacheDirectory}${filename}`;
   const result = await FileSystem.downloadAsync(`${API_URL}/api${path}${query ? `?${query}` : ''}`, target, {
-    headers: { Accept: 'application/pdf', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { Accept: mimeType, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   if (result.status !== 200) {
     throw new Error(`Download failed (${result.status})`);
   }
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle: filename, UTI: 'com.adobe.pdf' });
+    await Sharing.shareAsync(result.uri, {
+      mimeType,
+      dialogTitle: filename,
+      ...(mimeType === 'application/pdf' ? { UTI: 'com.adobe.pdf' } : {}),
+    });
   }
 }

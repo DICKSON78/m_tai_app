@@ -1,4 +1,5 @@
 import { appAlert } from '../../../../src/utils/dialog';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +22,15 @@ import SearchBar from '../../../../src/components/SearchBar';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
 import * as ImagePicker from 'expo-image-picker';
 import CrudSheet, { AddFab, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
+import BarcodeScanner from '../../../../src/components/products/BarcodeScanner';
+import {
+  AddMethodsSheet,
+  BulkAddSheet,
+  ImportSheet,
+  StockSheet,
+  type AddMethod,
+} from '../../../../src/components/products/ProductAddSheets';
+import { confirmAsync } from '../../../../src/utils/dialog';
 import { categoryOptions, safe } from '../../../../src/api/manageOptions';
 import { appendAsset, postMultipart } from '../../../../src/api/upload';
 
@@ -108,13 +118,21 @@ function extractId(body: any): string | null {
 }
 
 export default function OwnerInventoryScreen() {
+  const fabScroll = useFabScroll();
   const [items, setItems] = useState<ProductItem[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [businessId, setBusinessId] = useState<string | null>(null);
 
-  const [sheet, setSheet] = useState<{ record?: any } | null>(null);
+  const [sheet, setSheet] = useState<{ record?: any; prefill?: Values } | null>(null);
+  const [methodsOpen, setMethodsOpen] = useState(false);
+  // 'find' = scan to open/create a product; 'stock' = scan to add stock; 'field' = fill the form's barcode
+  const [scanMode, setScanMode] = useState<'find' | 'stock' | 'field' | null>(null);
+  const fieldSetter = useRef<((v: string) => void) | null>(null);
+  const [stockProduct, setStockProduct] = useState<{ id: number; name: string; quantity: number; unit?: string } | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [categoryOpts, setCategoryOpts] = useState<Option[]>([]);
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
@@ -346,8 +364,27 @@ export default function OwnerInventoryScreen() {
     { key: 'unit', label: 'Unit', type: 'text', icon: 'straighten', placeholder: 'pcs, kg, box…' },
     { key: 'low_stock_threshold', label: 'Low stock alert at', type: 'number', icon: 'notification-important' },
     { key: 'reorder_quantity', label: 'Reorder quantity', type: 'number', icon: 'replay' },
-    { key: 'sku', label: 'SKU', type: 'text', icon: 'qr-code' },
-    { key: 'barcode', label: 'Barcode', type: 'text', icon: 'qr-code-scanner' },
+    {
+      key: 'barcode',
+      label: 'Barcode',
+      type: 'text',
+      icon: 'qr-code-scanner',
+      action: {
+        icon: 'qr-code-scanner',
+        label: 'Scan barcode',
+        onPress: (setValue) => {
+          fieldSetter.current = setValue;
+          setScanMode('field');
+        },
+      },
+    },
+    {
+      key: 'sku',
+      label: 'SKU',
+      type: 'text',
+      icon: 'qr-code',
+      action: { icon: 'autorenew', label: 'Generate SKU', onPress: (setValue) => generateSku(setValue) },
+    },
     { key: 'location', label: 'Shelf / location', type: 'text', icon: 'location-on' },
     { key: 'status', label: 'Visibility', type: 'select', options: PRODUCT_STATUSES },
     { key: 'description', label: 'Description', type: 'multiline' },
@@ -360,7 +397,7 @@ export default function OwnerInventoryScreen() {
         wholesale_price: num(record.wholesale_price),
         status: record.is_published === false || record.is_draft ? 'draft' : 'published',
       }
-    : { status: 'published', low_stock_threshold: '5', unit: 'pcs' };
+    : { status: 'published', low_stock_threshold: '5', unit: 'pcs', ...(sheet?.prefill ?? {}) };
 
   const changePhoto = async () => {
     if (!record) return;
@@ -372,6 +409,62 @@ export default function OwnerInventoryScreen() {
     await postMultipart(`/owner/products/${record.id}`, form);
     appAlert('Photo updated', 'The product photo was saved.');
     fetchData();
+  };
+
+  /** Open the next sheet once the menu's modal has closed (one modal at a time). */
+  const after = (fn: () => void) => setTimeout(fn, 280);
+
+  const pickMethod = (m: AddMethod) => {
+    setMethodsOpen(false);
+    after(() => {
+      if (m === 'form') setSheet({});
+      else if (m === 'scan') setScanMode('find');
+      else if (m === 'stock') setScanMode('stock');
+      else if (m === 'bulk') setBulkOpen(true);
+      else setImportOpen(true);
+    });
+  };
+
+  const onScanned = async (code: string) => {
+    const mode = scanMode;
+    setScanMode(null);
+    if (mode === 'field') {
+      fieldSetter.current?.(code);
+      fieldSetter.current = null;
+      return;
+    }
+    if (!businessId) return;
+    let product: any = null;
+    try {
+      const res = await api.get(`/owner/businesses/${businessId}/products/barcode/${encodeURIComponent(code)}`);
+      product = res.data;
+    } catch (e: any) {
+      if (e?.response?.status !== 404) {
+        appAlert('Scan', e?.response?.data?.message || 'Could not look up this barcode.');
+        return;
+      }
+    }
+    if (product) {
+      after(() => {
+        if (mode === 'stock') {
+          setStockProduct({ id: product.id, name: product.name, quantity: Number(product.quantity) || 0, unit: product.unit });
+        } else {
+          setSheet({ record: product });
+        }
+      });
+      return;
+    }
+    const create = await confirmAsync(
+      'Product not found',
+      `No product has barcode ${code}. Create a new product with this barcode?`,
+      'Create product'
+    );
+    if (create) after(() => setSheet({ prefill: { barcode: code } }));
+  };
+
+  const generateSku = (setValue: (v: string) => void) => {
+    const name = String(record?.name ?? '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'PRD';
+    setValue(`${name}-${Date.now().toString(36).slice(-5).toUpperCase()}`);
   };
 
   if (initialLoading) {
@@ -395,17 +488,28 @@ export default function OwnerInventoryScreen() {
       />
 
       <FlatList
+        {...fabScroll}
         data={filtered}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         ListHeaderComponent={
           <View style={controls.wrap}>
-            <SearchBar
-              value={searchText}
-              onChangeText={setSearchText}
-              placeholder="Search by name or SKU…"
-              style={controls.searchBar}
-            />
+            <View style={controls.searchRow}>
+              <SearchBar
+                value={searchText}
+                onChangeText={setSearchText}
+                placeholder="Search name, SKU or barcode…"
+                style={{ ...controls.searchBar, flex: 1 }}
+              />
+              <TouchableOpacity
+                style={controls.toolBtn}
+                onPress={() => setScanMode('find')}
+                testID="inv-scan"
+                accessibilityLabel="Scan barcode"
+              >
+                <MaterialIcons name="qr-code-scanner" size={22} color={COLORS.primaryDark} />
+              </TouchableOpacity>
+            </View>
 
             {!error && items.length > 0 ? (
               <View style={controls.summaryRow}>
@@ -428,7 +532,19 @@ export default function OwnerInventoryScreen() {
           />
         }
       />
-      <AddFab testID="inv-add" label="New product" onPress={() => setSheet({})} />
+      <AddFab testID="inv-add" label="Add products" onPress={() => setMethodsOpen(true)} />
+      <AddMethodsSheet visible={methodsOpen} onClose={() => setMethodsOpen(false)} onPick={pickMethod} />
+      <BulkAddSheet visible={bulkOpen} businessId={businessId} onClose={() => setBulkOpen(false)} onDone={fetchData} />
+      <ImportSheet visible={importOpen} businessId={businessId} onClose={() => setImportOpen(false)} onDone={fetchData} />
+      <StockSheet
+        product={stockProduct}
+        onClose={() => setStockProduct(null)}
+        onSaved={(q) => {
+          const id = stockProduct?.id;
+          setStockProduct(null);
+          setItems((prev) => prev.map((it) => (it.id === id ? { ...it, quantity: q } : it)));
+        }}
+      />
       {sheet ? (
         <CrudSheet
           visible
@@ -473,6 +589,16 @@ export default function OwnerInventoryScreen() {
           onClose={() => setSheet(null)}
         />
       ) : null}
+      <BarcodeScanner
+        visible={scanMode !== null}
+        title={scanMode === 'stock' ? 'Scan to add stock' : 'Scan barcode'}
+        hint={scanMode === 'stock' ? 'Scan the product you are restocking' : undefined}
+        onClose={() => {
+          setScanMode(null);
+          fieldSetter.current = null;
+        }}
+        onScanned={onScanned}
+      />
     </SafeAreaView>
   );
 }
@@ -604,6 +730,18 @@ const styles = StyleSheet.create({
 });
 
 const controls = StyleSheet.create({
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  toolBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.gray[200],
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.sm,
+  },
   wrap: {
     padding: SPACING.md,
     gap: SPACING.sm + 2,

@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { fabStore } from '../fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -35,6 +37,8 @@ interface BaseField {
   placeholder?: string;
   /** Shown only when editing / only when creating. */
   only?: 'create' | 'edit';
+  /** Small button beside a text field, e.g. scan a barcode or generate an SKU. */
+  action?: { icon: IconName; label: string; onPress: (setValue: (v: string) => void, current: string) => void };
 }
 
 export interface LineColumn {
@@ -409,7 +413,7 @@ export default function CrudSheet({
         const iconName: IconName =
           f.icon ??
           ({ email: 'alternate-email', phone: 'phone', number: 'tag', date: 'event', multiline: 'notes', text: 'edit' } as Record<string, IconName>)[f.type];
-        return (
+        const input = (
           <Input
             key={f.key}
             label={label}
@@ -423,7 +427,23 @@ export default function CrudSheet({
             multiline={f.type === 'multiline'}
             error={err}
             icon={<MaterialIcons name={iconName} size={20} />}
+            style={f.action ? { flex: 1 } : undefined}
           />
+        );
+        if (!f.action) return input;
+        const action = f.action;
+        return (
+          <View key={f.key} style={styles.actionRow}>
+            {input}
+            <TouchableOpacity
+              style={[styles.actionBtn, label ? { marginTop: 26 } : null]}
+              onPress={() => action.onPress((v) => set(f.key, v), values[f.key] == null ? '' : String(values[f.key]))}
+              accessibilityLabel={action.label}
+              testID={`crud-${f.key}-action`}
+            >
+              <MaterialIcons name={action.icon} size={22} color={COLORS.primaryDark} />
+            </TouchableOpacity>
+          </View>
         );
       }
     }
@@ -508,22 +528,35 @@ export default function CrudSheet({
 }
 
 /** Round "+" button that floats above the tab bar. */
-export function AddFab({ onPress, label, testID }: { onPress: () => void; label: string; testID?: string }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <TouchableOpacity
-      style={[styles.fab, { bottom: Math.max(insets.bottom, 10) + 78 }]}
-      onPress={onPress}
-      activeOpacity={0.85}
-      testID={testID}
-      accessibilityLabel={label}
-    >
-      <MaterialIcons name="add" size={28} color={COLORS.white} />
-    </TouchableOpacity>
+let fabIds = 0;
+
+/**
+ * The screen's "+" button. It registers with the tabs layout's FabHost while
+ * the screen is focused; FabHost draws it 2px above the bottom bar and hides
+ * it while lists scroll (spread useFabScroll() on the list).
+ */
+export function AddFab({ onPress, label, testID, icon }: { onPress: () => void; label: string; testID?: string; icon?: string }) {
+  const id = useRef(0);
+  if (!id.current) id.current = ++fabIds;
+  const config = { id: id.current, label, testID, icon, onPress };
+  const latest = useRef(config);
+  latest.current = config;
+
+  useFocusEffect(
+    useCallback(() => {
+      fabStore.register(latest.current);
+      return () => fabStore.unregister(id.current);
+    }, [])
   );
+  useEffect(() => {
+    fabStore.update(config);
+  });
+  return null;
 }
 
 const styles = StyleSheet.create({
+  actionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  actionBtn: { width: 52, height: 52, borderRadius: 16, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,8,20,0.5)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
@@ -580,19 +613,4 @@ const styles = StyleSheet.create({
   saveBtn: { flex: 1, height: 52, borderRadius: RADIUS.full, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   closeBtn: { backgroundColor: COLORS.teal[50], borderWidth: 1.5, borderColor: '#A7EBDC' },
   saveText: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.white },
-  fab: {
-    position: 'absolute',
-    right: SPACING.lg,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: COLORS.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 8,
-  },
 });

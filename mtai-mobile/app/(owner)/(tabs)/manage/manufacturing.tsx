@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -123,6 +124,7 @@ function formatTZS(amount: number): string {
 }
 
 export default function ManufacturingScreen() {
+  const fabScroll = useFabScroll();
   const [boms, setBoms] = useState<BOMItem[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -312,6 +314,7 @@ export default function ManufacturingScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title="Manufacturing" subtitle={`${boms.length} BOM${boms.length === 1 ? '' : 's'} · ${workOrders.length} work order${workOrders.length === 1 ? '' : 's'}`} onBack={() => router.back()} />
       <FlatList
+        {...fabScroll}
         data={workOrders}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderWorkOrder}

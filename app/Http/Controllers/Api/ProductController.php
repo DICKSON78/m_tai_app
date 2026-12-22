@@ -32,7 +32,9 @@ class ProductController extends Controller
             ->when($request->search, function ($q, $v) {
                 $q->where(function ($q) use ($v) {
                     $q->where('name', 'like', "%{$v}%")
-                        ->orWhere('description', 'like', "%{$v}%");
+                        ->orWhere('description', 'like', "%{$v}%")
+                        ->orWhere('sku', 'like', "%{$v}%")
+                        ->orWhere('barcode', $v);
                 });
             })
             ->when($request->status === 'published', fn($q) => $q->where('is_published', true))

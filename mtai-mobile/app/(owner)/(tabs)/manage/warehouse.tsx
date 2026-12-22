@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFabScroll } from '../../../../src/components/fab/fabStore';
 import {
   ActivityIndicator,
   FlatList,
@@ -113,6 +114,7 @@ function formatDate(iso?: string): string {
 }
 
 export default function WarehouseScreen() {
+  const fabScroll = useFabScroll();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -264,6 +266,7 @@ export default function WarehouseScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title="Warehouse" subtitle={`${warehouses.length} warehouse${warehouses.length === 1 ? '' : 's'} · ${transfers.length} transfer${transfers.length === 1 ? '' : 's'}`} onBack={() => router.back()} />
       <FlatList
+        {...fabScroll}
         data={transfers}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderTransfer}

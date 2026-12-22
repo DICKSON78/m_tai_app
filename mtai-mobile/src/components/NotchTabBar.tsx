@@ -8,9 +8,12 @@ import { COLORS, FONTS } from '../constants/theme';
 type IconName = keyof typeof MaterialIcons.glyphMap;
 
 const BAR = '#073B35';
-const BAR_HEIGHT = 60;
+export const BAR_HEIGHT = 60;
 const BUBBLE = 50;
 const RING = 6;
+
+/** Space under the dark bar (safe-area aware); the bar sits this far above the screen bottom. */
+export const barBottomPadding = (insetBottom: number) => Math.max(10, insetBottom);
 
 /**
  * Dark rounded bottom bar with icons only; the active tab rises out of the bar
@@ -70,7 +73,7 @@ export default function NotchTabBar({ state, descriptors, navigation }: BottomTa
       : slotWidth / 2 - notchSize / 2;
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(10, insets.bottom) }]}>
+    <View style={[styles.wrap, { paddingBottom: barBottomPadding(insets.bottom) }]}>
       <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 ? (
           <Animated.View pointerEvents="none" style={[styles.notch, { transform: [{ translateX }] }]}>
