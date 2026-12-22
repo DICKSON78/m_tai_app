@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useId, useState } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 /**
@@ -35,25 +35,39 @@ export default function Gradient({
   style?: StyleProp<ViewStyle>;
 }) {
   const id = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // Android resolves a percentage-sized <Svg> against the first layout only, so a card
+  // that grows afterwards showed a gradient cut short. Size it in pixels from onLayout.
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const end = angle === 'vertical' ? { x2: '0', y2: '1' } : { x2: '1', y2: '1' };
   return (
-    <Svg width="100%" height="100%" style={[StyleSheet.absoluteFill, style]} pointerEvents="none" preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" {...end}>
-          {colors.map((c, i) => {
-            const { color, opacity } = stopParts(c);
-            return (
-              <Stop
-                key={i}
-                offset={String(stops?.[i] ?? i / Math.max(1, colors.length - 1))}
-                stopColor={color}
-                stopOpacity={opacity}
-              />
-            );
-          })}
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
+    <View
+      style={[StyleSheet.absoluteFill, style]}
+      pointerEvents="none"
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+      }}
+    >
+      {size.width > 0 && size.height > 0 ? (
+        <Svg width={size.width} height={size.height}>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" {...end}>
+              {colors.map((c, i) => {
+                const { color, opacity } = stopParts(c);
+                return (
+                  <Stop
+                    key={i}
+                    offset={String(stops?.[i] ?? i / Math.max(1, colors.length - 1))}
+                    stopColor={color}
+                    stopOpacity={opacity}
+                  />
+                );
+              })}
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={size.width} height={size.height} fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
+    </View>
   );
 }
