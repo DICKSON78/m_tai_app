@@ -529,9 +529,9 @@ class AuthApiController extends Controller
             \Log::error('Failed to send password reset email: ' . $e->getMessage());
         }
 
+        // Never return the token: it is only delivered by email.
         return response()->json([
-            'message' => 'Reset token has been generated. Check your email.',
-            'token' => $token,
+            'message' => __('If that email is registered, a reset code has been sent to it.'),
         ]);
     }
 
