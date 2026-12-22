@@ -24,6 +24,7 @@ small.lb{display:block;color:#555;font-size:6.6pt;text-transform:uppercase;lette
 .itm th.r,.itm td.r{text-align:right}
 .itm td{padding:2.4mm 2.6mm;border:.3mm solid #000;font-size:8.2pt}
 .itm td.r{white-space:nowrap}
+.itm tr.sub td{background:#f5f5f5;font-weight:700}
 .cols{width:100%;margin-top:7mm;table-layout:fixed}.cols>tbody>tr>td,.cols>tr>td{vertical-align:top;padding:0}
 .cols td.cl{width:50%}.cols td.cg{width:6%}.cols td.cr{width:44%}
 h3{font-size:9.6pt;font-weight:700;margin:0 0 1.5mm}
@@ -36,3 +37,4 @@ h3{font-size:9.6pt;font-weight:700;margin:0 0 1.5mm}
 .led tr.bal td{font-weight:700}
 .note{margin-top:6mm;border:.3mm solid #000;padding:2.5mm 3mm;font-size:7.8pt}
 .foot{position:fixed;left:0;right:0;bottom:-11mm;border-top:.25mm solid #bbb;padding-top:2mm;text-align:center;color:#555;font-size:6.6pt}
+.pn:after{content:counter(page)}

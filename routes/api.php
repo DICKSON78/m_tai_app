@@ -99,6 +99,7 @@ Route::post('/locations/streets', [LocationController::class, 'learnStreet']);
 
 // Public marketplace browsing (view without account; buying requires auth)
 Route::get('/public/shops/search', [ShopController::class, 'searchShops']);
+Route::get('/public/shops/code/{code}', [ShopController::class, 'byCode']);
 Route::get('/public/shops/{business}', [ShopController::class, 'openShop']);
 Route::get('/public/shops/{business}/products', [ShopController::class, 'shopProducts']);
 Route::get('/public/shops/{business}/closure-notice', [ShopController::class, 'closureNotice']);
@@ -225,6 +226,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/businesses/{business}/reports/sales', [ReportController::class, 'salesReport']);
         Route::get('/businesses/{business}/reports/profit', [ReportController::class, 'profitReport']);
         Route::get('/businesses/{business}/reports/kpis', [ReportController::class, 'kpis']);
+        Route::get('/businesses/{business}/reports/pdf', [ReportController::class, 'reportPdf']);
         Route::get('/businesses/{business}/reports/expenses', [ReportController::class, 'expenseReport']);
         Route::get('/businesses/{business}/reports/inventory', [ReportController::class, 'inventoryReport']);
         Route::get('/businesses/{business}/reports/customers', [ReportController::class, 'customerReport']);
@@ -592,6 +594,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/payrolls/{payroll}/process', [HrPayrollController::class, 'process']);
         Route::post('/payrolls/{payroll}/pay', [HrPayrollController::class, 'pay']);
         Route::put('/payrolls/items/{item}', [HrPayrollController::class, 'updateItem']);
+        Route::get('/payrolls/items/{item}/pdf', [HrPayrollController::class, 'payslipPdf']);
         Route::delete('/payrolls/{payroll}', [HrPayrollController::class, 'destroy']);
 
         // Performance Reviews

@@ -5,7 +5,7 @@ import PageHeader from '../../components/casfeta/PageHeader';
 import HeroBanner from '../../components/casfeta/HeroBanner';
 import DataItem from '../../components/casfeta/DataItem';
 import EmptyState from '../../components/casfeta/EmptyState';
-import { Wallet, Users, Calendar, Clock, DollarSign, PlayCircle, CreditCard } from 'lucide-react';
+import { Wallet, Users, Calendar, Clock, DollarSign, PlayCircle, CreditCard, Download } from 'lucide-react';
 
 const STATUS_LABELS = {
     draft: { label: 'Draft', classes: 'bg-gray-100 text-gray-700' },
@@ -28,6 +28,27 @@ export default function PayrollDetailPage() {
     const [payroll, setPayroll] = useState(null);
     const [loading, setLoading] = useState(true);
     const [acting, setActing] = useState(false);
+    const [downloading, setDownloading] = useState(null);
+
+    const downloadPayslip = async (item) => {
+        setDownloading(item.id);
+        try {
+            const res = await api.get(`/owner/hr/payrolls/items/${item.id}/pdf`, { responseType: 'blob' });
+            const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const name = `${item.employee?.first_name || 'employee'}-${item.employee?.last_name || ''}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `payslip-${name}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            console.error('Failed to download payslip:', error);
+        } finally {
+            setDownloading(null);
+        }
+    };
 
     const fetchPayroll = async () => {
         try {
@@ -188,6 +209,7 @@ export default function PayrollDetailPage() {
                                                 <th className="text-right">Other</th>
                                                 <th className="text-right">Net Pay</th>
                                                 <th>Status</th>
+                                                <th className="text-right">Payslip</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -208,6 +230,18 @@ export default function PayrollDetailPage() {
                                                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${item.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
                                                             {item.status}
                                                         </span>
+                                                    </td>
+                                                    <td className="text-right">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => downloadPayslip(item)}
+                                                            disabled={downloading === item.id}
+                                                            title="Download payslip PDF"
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                                                        >
+                                                            <Download size={14} />
+                                                            {downloading === item.id ? '...' : 'PDF'}
+                                                        </button>
                                                     </td>
                                                 </tr>
                                             ))}

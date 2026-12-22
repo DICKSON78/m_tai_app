@@ -14,6 +14,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ReportController extends Controller
 {
@@ -668,6 +669,39 @@ class ReportController extends Controller
                 'date_to' => $dateTo,
             ],
         ]);
+    }
+
+    /**
+     * The Reports screen as a PDF (A4, black and white; the M-TAI logo is the
+     * only colour): the same sales and profit figures for the same period.
+     */
+    public function reportPdf(Request $request, Business $business)
+    {
+        $sales = $this->salesReport($request, $business)->getData(true);
+        $profit = $this->profitReport($request, $business)->getData(true);
+        $from = $sales['summary']['date_from'];
+        $to = $sales['summary']['date_to'];
+
+        $expenses = $business->expenses()
+            ->whereDate('date', '>=', $from)
+            ->whereDate('date', '<=', $to)
+            ->select('category', DB::raw('SUM(amount) as amount'))
+            ->groupBy('category')
+            ->orderByDesc('amount')
+            ->get()
+            ->map(fn ($e) => ['name' => ucfirst(str_replace('_', ' ', (string) ($e->category ?: 'Other'))), 'amount' => (float) $e->amount])
+            ->all();
+
+        $pdf = Pdf::loadView('reports.pdf', [
+            'brand' => $business->pdfBrand(),
+            'sales' => $sales,
+            'profit' => $profit,
+            'expenses' => $expenses,
+            'from' => \Illuminate\Support\Carbon::parse($from),
+            'to' => \Illuminate\Support\Carbon::parse($to),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download("report-{$from}-to-{$to}.pdf");
     }
 
     protected function authorizeBusiness(Request $request, Business $business)

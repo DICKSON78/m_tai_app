@@ -138,7 +138,7 @@ class DatabaseSeeder extends Seeder
             ['user_id' => $owner->id],
             [
                 'business_name' => 'Juma Supermarket',
-                'business_code' => 'Ilala-00001',
+                'business_code' => Business::generateBusinessCode(),
                 'business_type' => 'Supermarket',
                 'business_category' => 'Groceries & Retail',
                 'region' => 'Dar es Salaam',

@@ -131,16 +131,51 @@ class Business extends Model
         return $this->hasMany(Coupon::class);
     }
 
-    public static function generateBusinessCode($district): string
+    /** Letters for Shop Codes: no I or O, so a code is never misread as 1 or 0. */
+    private const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+    /**
+     * Shop Code: 3 letters + 6 digits, e.g. TDX209837. Unique across current
+     * and legacy codes. $district is kept for old callers and is ignored.
+     */
+    public static function generateBusinessCode($district = null): string
     {
-        $prefix = $district.'-';
-        $last = static::where('business_code', 'like', $prefix.'%')
-            ->latest('id')
-            ->first();
+        do {
+            $letters = '';
+            for ($i = 0; $i < 3; $i++) {
+                $letters .= self::CODE_LETTERS[random_int(0, strlen(self::CODE_LETTERS) - 1)];
+            }
+            $code = $letters.str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        } while (static::where('business_code', $code)->orWhere('legacy_business_code', $code)->exists());
 
-        $number = $last ? intval(substr($last->business_code, -5)) + 1 : 1;
+        return $code;
+    }
 
-        return $prefix.str_pad($number, 5, '0', STR_PAD_LEFT);
+    /** Find a shop by its Shop Code, or by its old district code so earlier links keep working. */
+    /** Name and contact lines for the header of a PDF issued in this business's name. */
+    public function pdfBrand(): array
+    {
+        $this->loadMissing('user');
+
+        return [
+            'name' => $this->name,
+            'code' => $this->business_code,
+            'address' => collect([$this->street, $this->ward, $this->district, $this->region])
+                ->filter(fn ($p) => filled($p))->unique()->join(', '),
+            'phone' => $this->user->phone ?? '',
+            'email' => $this->user->email ?? '',
+        ];
+    }
+
+    public static function findByCode(?string $code): ?self
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return null;
+        }
+
+        return static::whereRaw('UPPER(business_code) = ?', [$code])->first()
+            ?? static::whereRaw('UPPER(legacy_business_code) = ?', [$code])->first();
     }
 
     protected function logo(): Attribute

@@ -15,7 +15,7 @@ class BusinessFactory extends Factory
         return [
             'user_id' => User::factory(),
             'business_name' => $this->faker->company(),
-            'business_code' => 'ILA-'.$this->faker->unique()->numerify('######'),
+            'business_code' => strtoupper($this->faker->unique()->bothify('???######')),
             'business_type' => 'retail',
             'business_category' => 'supermarket',
             'region' => 'Dar es Salaam',

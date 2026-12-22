@@ -7,6 +7,7 @@ use App\Models\HrEmployee;
 use App\Models\Business;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class HrPayrollController extends Controller
 {
@@ -94,6 +95,8 @@ class HrPayrollController extends Controller
 
     public function updateItem(Request $request, PayrollItem $item)
     {
+        $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
+        if ($item->payroll?->business_id !== $businessId) abort(404);
         $validated = $request->validate([
             'allowances' => 'sometimes|numeric|min:0',
             'bonuses' => 'sometimes|numeric|min:0',
@@ -106,6 +109,23 @@ class HrPayrollController extends Controller
         $item->net_pay = $item->base_salary + $item->allowances + $item->bonuses + ($item->overtime_hours * $item->overtime_rate) - $item->tax_deduction - $item->other_deductions;
         $item->save();
         return response()->json($item);
+    }
+
+    /** One employee's pay slip as a PDF (A5 landscape, black and white). */
+    public function payslipPdf(Request $request, PayrollItem $item)
+    {
+        $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
+        $item->load(['payroll.business', 'employee']);
+        if ($item->payroll?->business_id !== $businessId) abort(404);
+
+        $pdf = Pdf::loadView('payslips.pdf', [
+            'item' => $item,
+            'brand' => $item->payroll->business->pdfBrand(),
+        ])->setPaper('a5', 'landscape');
+
+        $who = \Illuminate\Support\Str::slug($item->employee?->full_name ?: 'employee');
+
+        return $pdf->download("payslip-{$who}-{$item->payroll->period_end->format('Y-m')}.pdf");
     }
 
     public function destroy(Request $request, Payroll $payroll)

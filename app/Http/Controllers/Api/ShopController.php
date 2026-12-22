@@ -22,13 +22,26 @@ class ShopController extends Controller
             ->when($request->filled('q'), function ($q) use ($request) {
                 $q->where(function ($sub) use ($request) {
                     $sub->where('business_name', 'like', "%{$request->q}%")
-                        ->orWhere('business_code', 'like', "%{$request->q}%");
+                        ->orWhere('business_code', 'like', "%{$request->q}%")
+                        ->orWhere('legacy_business_code', 'like', "%{$request->q}%");
                 });
             })
             ->withCount('products')
             ->paginate(12);
 
         return PublicBusinessResource::collection($businesses);
+    }
+
+    /** Resolve a Shop Code (as printed on the shop's QR poster) to the shop. */
+    public function byCode(string $code)
+    {
+        $business = Business::findByCode($code);
+        if (! $business || ! $this->isPubliclyAvailable($business)) {
+            return response()->json(['message' => __('No open shop has this Shop Code.')], 404);
+        }
+        $business->loadCount('products');
+
+        return new PublicBusinessResource($business);
     }
 
     public function openShop(Request $request, Business $business)

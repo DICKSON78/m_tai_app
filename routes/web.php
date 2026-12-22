@@ -33,6 +33,13 @@ Route::get('/marketplace/{businessId}', function (string $businessId) {
     return view('app', ['og' => $og]);
 })->whereNumber('businessId');
 
+// Shop QR / Shop Code entry: /shop/TDX209837 opens that shop's public page.
+Route::get('/shop/{code}', function (string $code) {
+    $business = Business::findByCode($code);
+
+    return $business ? redirect("/marketplace/{$business->id}") : redirect('/marketplace');
+})->where('code', '[A-Za-z0-9-]+');
+
 // SPA - serve the React app for all routes
 Route::get('/login', function () {
     return view('app');

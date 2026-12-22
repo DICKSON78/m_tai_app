@@ -381,7 +381,7 @@ class AssistedSessionController extends Controller
         if ($user) {
             return [$user, null];
         }
-        $business = Business::where('business_code', $code)->first();
+        $business = Business::findByCode($code);
         if ($business && $business->user) {
             return [$business->user, $business];
         }
