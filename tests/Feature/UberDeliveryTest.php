@@ -220,6 +220,44 @@ class UberDeliveryTest extends TestCase
         $this->assertGreaterThan(3000, $order->delivery_fee); // not the client's 1
     }
 
+    public function test_quote_marks_which_vehicles_can_carry_the_load(): void
+    {
+        Sanctum::actingAs($this->buyer);
+        $res = $this->postJson('/api/deliveries/quote', [
+            'business_id' => $this->shop->id, 'destination_latitude' => -6.77, 'destination_longitude' => 39.24, 'load_size' => 'large',
+        ])->assertOk();
+
+        $fits = collect($res->json('options'))->pluck('fits', 'vehicle_type');
+        $this->assertFalse($fits['motorcycle']);
+        $this->assertFalse($fits['car']);
+        $this->assertTrue($fits['pickup']);
+        $this->assertTrue($fits['truck']);
+        $this->assertSame('pickup', $res->json('recommended')); // cheapest that fits
+        $this->assertCount(4, $res->json('load_sizes'));
+    }
+
+    public function test_checkout_refuses_a_vehicle_too_small_for_the_load(): void
+    {
+        $product = Product::factory()->create(['business_id' => $this->shop->id]);
+        Sanctum::actingAs($this->buyer);
+        $payload = [
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+            'customer_name' => 'Buyer', 'customer_phone' => '0712000999', 'payment_method' => 'cash',
+            'delivery_requested' => true, 'delivery_latitude' => -6.77, 'delivery_longitude' => 39.24,
+        ];
+
+        $this->postJson('/api/orders/checkout', $payload + ['delivery_vehicle_type' => 'motorcycle', 'delivery_load_size' => 'large'])
+            ->assertStatus(422)->assertJsonValidationErrors('delivery_vehicle_type');
+
+        $this->postJson('/api/orders/checkout', $payload + ['delivery_vehicle_type' => 'pickup', 'delivery_load_size' => 'large'])->assertCreated();
+        $order = Order::latest('id')->first();
+        $this->assertSame('large', $order->delivery_load_size);
+
+        // The driver sees how big the load is.
+        $delivery = app(\App\Services\DeliveryRequestService::class)->forOrder($order, $this->buyer, 'pickup');
+        $this->assertSame('large', $delivery->load_size);
+    }
+
     public function test_admin_changes_a_rate(): void
     {
         Sanctum::actingAs(User::factory()->create(['role' => 'admin']));

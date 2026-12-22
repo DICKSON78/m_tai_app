@@ -197,6 +197,12 @@ export interface Delivery {
   loading_cost?: number | string | null;
   loading_cost_verified_at?: string | null;
   loading_cost_disputed?: boolean;
+  vehicle_type?: string | null;
+  /** small / medium / large / bulk — how big the customer said the load is */
+  load_size?: string | null;
+  distance_km?: number | string | null;
+  rating?: number | null;
+  rating_comment?: string | null;
 
   status: DeliveryStatus | string;
   created_at?: string;

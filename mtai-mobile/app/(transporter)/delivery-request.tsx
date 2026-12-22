@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Linking,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { navigateInApp } from '../../src/utils/driverNavigation';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import CargoPoster from '../../src/components/transport/CargoPoster';
+import { loadSizeLabel } from '../../src/constants/vehicles';
 import * as Location from 'expo-location';
 import api from '../../src/api/client';
 import { showMessage } from '../../src/utils/dialog';
@@ -89,6 +90,12 @@ export default function DeliveryRequestScreen() {
       }
 
       if (next.status !== 'pending') {
+        // Already accepted by this driver (e.g. opened again from a notification): go to the trip.
+        if (['accepted', 'in_transit'].includes(String(next.status)) && !respondedRef.current) {
+          respondedRef.current = true;
+          router.replace({ pathname: '/(transporter)/delivery-detail', params: { id: String(next.id) } });
+          return;
+        }
         setExpired(true);
       }
     } catch (error) {
@@ -243,6 +250,11 @@ export default function DeliveryRequestScreen() {
                 <Text style={styles.posterLabel}>OFFERED FARE</Text>
                 <Text style={styles.posterPrice}>{formatMoney(delivery.offered_price)}</Text>
                 {delivery.item_description ? <Text style={styles.posterSub} numberOfLines={2}>{delivery.item_description}</Text> : null}
+                {loadSizeLabel(delivery.load_size) ? (
+                  <Text style={styles.posterSub} numberOfLines={1}>
+                    {loadSizeLabel(delivery.load_size)!.label} load · {loadSizeLabel(delivery.load_size)!.hint}
+                  </Text>
+                ) : null}
               </View>
             </View>
 
@@ -276,10 +288,9 @@ export default function DeliveryRequestScreen() {
                         : null
                     }
                     destinationAddress={delivery?.destination}
-                    onNavigate={() => {
-                      const url = `https://www.google.com/maps/dir/?api=1&destination=${pickupCoords.latitude},${pickupCoords.longitude}`;
-                      Linking.openURL(url).catch(() => undefined);
-                    }}
+                    onNavigate={() =>
+                      navigateInApp(pickupCoords.latitude, pickupCoords.longitude, { stage: 'pickup', label: pickupAddress })
+                    }
                   />
                 </View>
               ) : null}
@@ -301,30 +312,45 @@ export default function DeliveryRequestScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.md }]}>
-        <Button
-          title="Reject"
-          variant="outline"
-          size="lg"
-          onPress={handleReject}
-          loading={rejecting}
-          disabled={expired || accepting}
-          style={styles.footerHalf}
-        />
-        <Button
-          title={expired ? 'Request Closed' : 'Accept Load'}
-          size="lg"
-          onPress={handleAccept}
-          loading={accepting}
-          disabled={expired || rejecting}
-          style={styles.footerHalf}
-        />
+        {expired ? (
+          // Nothing left to decide: one clear way back instead of two dead buttons.
+          <Button
+            title="Back to jobs"
+            variant="outline"
+            size="lg"
+            onPress={() => router.replace('/(transporter)/jobs')}
+            style={styles.footerHalf}
+            testID="request-back"
+          />
+        ) : (
+          <>
+            <Button
+              title="Reject"
+              variant="outline"
+              size="lg"
+              onPress={handleReject}
+              loading={rejecting}
+              disabled={accepting}
+              style={styles.footerHalf}
+            />
+            <Button
+              title="Accept"
+              size="lg"
+              onPress={handleAccept}
+              loading={accepting}
+              disabled={rejecting}
+              style={styles.footerAccept}
+              icon={<MaterialIcons name="check-circle" size={18} color={COLORS.white} />}
+            />
+          </>
+        )}
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  poster: { height: 220, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'space-between', marginBottom: SPACING.md, ...SHADOWS.md },
+  poster: { height: 220, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'space-between', marginTop: SPACING.md, ...SHADOWS.md },
   posterTop: { flexDirection: 'row', justifyContent: 'flex-end', padding: SPACING.sm + 4 },
   posterChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4 },
   posterChipText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.white },
@@ -480,5 +506,8 @@ const styles = StyleSheet.create({
   },
   footerHalf: {
     flex: 1,
+  },
+  footerAccept: {
+    flex: 1.4,
   },
 });

@@ -14,7 +14,7 @@ class Order extends Model
         'discount', 'tax', 'total', 'status', 'payment_status', 'stock_status',
         'notes', 'delivery_address', 'processed_by', 'currency_id', 'currency_code', 'exchange_rate',
         'claimed_by', 'claimed_at', 'packaging_stage', 'stage_completed_at',
-        'delivery_requested', 'delivery_vehicle_type', 'delivery_latitude', 'delivery_longitude', 'delivery_fee', 'delivery_distance_km',
+        'delivery_requested', 'delivery_vehicle_type', 'delivery_load_size', 'delivery_latitude', 'delivery_longitude', 'delivery_fee', 'delivery_distance_km',
     ];
 
     protected function casts(): array

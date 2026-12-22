@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
-import VehicleQuoteList, { tzs } from '../../components/delivery/VehicleQuoteList';
+import VehicleQuoteList, { LoadSizePicker, tzs } from '../../components/delivery/VehicleQuoteList';
 import { geocode } from '../../services/geocode';
 import ClosureNoticeBanner from '../../components/ClosureNoticeBanner';
 import { isPersonalPath, personalApiPath } from '../../services/personalMode';
@@ -80,6 +80,7 @@ export default function CheckoutPage() {
     const [quoteLoading, setQuoteLoading] = useState(false);
     const [quoteError, setQuoteError] = useState('');
     const [vehicle, setVehicle] = useState(null);
+    const [loadSize, setLoadSize] = useState(null);
     const [couponCode, setCouponCode] = useState('');
     const [couponDiscount, setCouponDiscount] = useState(0);
     const [couponMessage, setCouponMessage] = useState('');
@@ -163,16 +164,17 @@ export default function CheckoutPage() {
         if (mode !== 'deliver' || !pin || !cartBusinessId) return undefined;
         let alive = true;
         setQuoteLoading(true); setQuoteError('');
-        api.post('/deliveries/quote', { business_id: cartBusinessId, destination_latitude: pin.lat, destination_longitude: pin.lng })
+        api.post('/deliveries/quote', { business_id: cartBusinessId, destination_latitude: pin.lat, destination_longitude: pin.lng, load_size: loadSize || undefined })
             .then((res) => {
                 if (!alive) return;
                 setQuote(res.data);
-                setVehicle((v) => v || res.data.options?.find((o) => o.drivers_nearby > 0)?.vehicle_type || res.data.options?.[0]?.vehicle_type || null);
+                // Keep the customer's own pick only while it can carry the load; never pick for them.
+                setVehicle((v) => (v && res.data.options?.some((o) => o.vehicle_type === v && o.fits !== false) ? v : null));
             })
             .catch((e) => { if (alive) { setQuote(null); setQuoteError(e?.response?.data?.message || 'Could not work out the delivery price.'); } })
             .finally(() => { if (alive) setQuoteLoading(false); });
         return () => { alive = false; };
-    }, [mode, pin, cartBusinessId]);
+    }, [mode, pin, cartBusinessId, loadSize]);
 
     const pinHere = () => {
         setPinError('');
@@ -196,8 +198,10 @@ export default function CheckoutPage() {
     const chosenOption = mode === 'deliver' ? quote?.options?.find((o) => o.vehicle_type === vehicle) || null : null;
 
     const handleCheckout = async () => {
-        if (mode === 'deliver' && (!pin || !chosenOption)) {
-            setPinError(!pin ? 'Pin where to deliver so the driver can find you.' : 'Choose a vehicle for the delivery.');
+        if (mode === 'deliver' && (!pin || !loadSize || !chosenOption || chosenOption.fits === false)) {
+            setPinError(!pin ? 'Pin where to deliver so the driver can find you.'
+                : !loadSize ? 'Tell us how big your load is, then choose a vehicle that can carry it.'
+                    : 'Choose a vehicle that can carry your load.');
             return;
         }
         setSubmitting(true);
@@ -209,7 +213,7 @@ export default function CheckoutPage() {
                 delivery_address: deliveryAddress.trim() || undefined,
                 payment_method: paymentMethod,
                 ...(mode === 'deliver' && pin && chosenOption
-                    ? { delivery_requested: true, delivery_vehicle_type: chosenOption.vehicle_type, delivery_latitude: pin.lat, delivery_longitude: pin.lng }
+                    ? { delivery_requested: true, delivery_vehicle_type: chosenOption.vehicle_type, delivery_load_size: loadSize, delivery_latitude: pin.lat, delivery_longitude: pin.lng }
                     : { delivery_requested: false }),
             };
             if (couponCode.trim()) {
@@ -366,9 +370,15 @@ export default function CheckoutPage() {
                         {pinError && <p className="text-sm text-red-600 mt-2">{pinError}</p>}
                         {pin && (
                             <div className="mt-3">
-                                <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>Choose a vehicle</label>
-                                <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={setVehicle} />
-                                <p className="text-xs text-gray-400 mt-2">You pay the driver the delivery fee when your order arrives.</p>
+                                <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>What are you sending?</label>
+                                <LoadSizePicker value={loadSize} onChange={(k) => { setLoadSize(k); setPinError(''); }} />
+                                {loadSize ? (
+                                    <>
+                                        <label className="block text-[12px] font-semibold mb-1.5 mt-3" style={{ color: '#0F172A' }}>Choose a vehicle</label>
+                                        <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={(v) => { setVehicle(v); setPinError(''); }} />
+                                        <p className="text-xs text-gray-400 mt-2">You pay the driver the delivery fee when your order arrives.</p>
+                                    </>
+                                ) : <p className="text-xs text-gray-400 mt-2">Pick the load size to see the vehicles that can carry it.</p>}
                             </div>
                         )}
                     </div>

@@ -12,6 +12,15 @@ export interface Position {
  * Live device position (Uber-style blue dot). Uses watchPositionAsync on
  * native and the browser geolocation API on web via expo-location.
  */
+/** expo-location's web build throws when a watch is removed; leaving a screen must never crash. */
+function stop(sub: Location.LocationSubscription | null) {
+  try {
+    sub?.remove();
+  } catch {
+    /* already gone */
+  }
+}
+
 export default function useMyPosition(enabled = true): Position | null {
   const [pos, setPos] = useState<Position | null>(null);
 
@@ -29,14 +38,14 @@ export default function useMyPosition(enabled = true): Position | null {
           { accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 15 },
           (l) => setPos({ lat: l.coords.latitude, lng: l.coords.longitude, accuracy: l.coords.accuracy, heading: l.coords.heading }),
         );
-        if (cancelled) sub.remove();
+        if (cancelled) stop(sub);
       } catch {
         /* location unavailable: the map still shows the stops */
       }
     })();
     return () => {
       cancelled = true;
-      sub?.remove();
+      stop(sub);
     };
   }, [enabled]);
 

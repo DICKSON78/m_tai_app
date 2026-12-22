@@ -2,14 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Image,
-  Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { navigateInApp } from '../../src/utils/driverNavigation';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -179,13 +178,11 @@ export default function ActiveMapScreen() {
     deliveries.find((d) => d.id === selectedId) ?? deliveries[0] ?? null;
 
   const openNavigation = useCallback((latitude: number, longitude: number) => {
-    const fallbackUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
-    const appUrl = Platform.select({
-      ios: `maps:?daddr=${latitude},${longitude}&dirflg=d`,
-      android: `google.navigation:q=${latitude},${longitude}&mode=d`,
+    navigateInApp(latitude, longitude, {
+      stage: selected && selected.status !== 'in_transit' ? 'pickup' : 'destination',
+      label: selected?.delivery_address ?? null,
     });
-    Linking.openURL(appUrl ?? fallbackUrl).catch(() => Linking.openURL(fallbackUrl));
-  }, []);
+  }, [selected]);
 
   const recenter = useCallback(() => {
     if (!userCoords) {

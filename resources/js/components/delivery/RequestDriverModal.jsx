@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import api from '../../services/api';
 import { geocode } from '../../services/geocode';
-import VehicleQuoteList, { tzs } from './VehicleQuoteList';
+import VehicleQuoteList, { LoadSizePicker, tzs } from './VehicleQuoteList';
 
 const here = () => new Promise((resolve) => {
     if (!navigator.geolocation) return resolve(null);
@@ -24,6 +24,7 @@ export default function RequestDriverModal({ open, onClose, order, onRequested }
     const [needPickup, setNeedPickup] = useState(false);
     const [loading, setLoading] = useState(false);
     const [vehicle, setVehicle] = useState(null);
+    const [loadSize, setLoadSize] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
@@ -32,6 +33,7 @@ export default function RequestDriverModal({ open, onClose, order, onRequested }
         setDest(pinned ? { lat: Number(order.delivery_latitude), lng: Number(order.delivery_longitude) } : null);
         setAddress(order.delivery_address || '');
         setVehicle(order.delivery_vehicle_type || null);
+        setLoadSize(order.delivery_load_size || null);
         setError(''); setQuote(null); setPickup(null); setNeedPickup(false);
     }, [open, order, pinned]);
 
@@ -42,15 +44,16 @@ export default function RequestDriverModal({ open, onClose, order, onRequested }
             const res = await api.post('/deliveries/quote', {
                 ...(pickup ? { pickup_latitude: pickup.lat, pickup_longitude: pickup.lng } : { business_id: order.business_id }),
                 destination_latitude: dest.lat, destination_longitude: dest.lng,
+                load_size: loadSize || undefined,
             });
             setQuote(res.data); setNeedPickup(false);
-            setVehicle((v) => v || res.data.options?.find((o) => o.drivers_nearby > 0)?.vehicle_type || res.data.options?.[0]?.vehicle_type || null);
+            setVehicle((v) => (v && res.data.options?.some((o) => o.vehicle_type === v && o.fits !== false) ? v : null));
         } catch (e) {
             setQuote(null);
             if (e?.response?.status === 422 && !pickup) setNeedPickup(true);
             setQuoteError(e?.response?.data?.message || 'Could not work out the price.');
         } finally { setLoading(false); }
-    }, [dest, pickup, order]);
+    }, [dest, pickup, order, loadSize]);
 
     useEffect(() => { if (open) loadQuote(); }, [open, loadQuote]);
 
@@ -71,6 +74,7 @@ export default function RequestDriverModal({ open, onClose, order, onRequested }
         try {
             await api.post(`/orders/${order.id}/request-driver`, {
                 vehicle_type: vehicle,
+                load_size: loadSize,
                 ...(pickup ? { pickup_latitude: pickup.lat, pickup_longitude: pickup.lng } : {}),
                 destination: address.trim() || undefined,
                 destination_latitude: dest.lat, destination_longitude: dest.lng,
@@ -110,13 +114,19 @@ export default function RequestDriverModal({ open, onClose, order, onRequested }
 
                 {dest && (
                     <>
-                        <label className="block text-sm font-semibold text-gray-600 mb-1">Vehicle</label>
-                        <VehicleQuoteList quote={quote} loading={loading} error={needPickup ? '' : quoteError} value={vehicle} onChange={setVehicle} />
+                        <label className="block text-sm font-semibold text-gray-600 mb-1">How big is the load?</label>
+                        <LoadSizePicker value={loadSize} onChange={setLoadSize} />
+                        {loadSize && (
+                            <>
+                                <label className="block text-sm font-semibold text-gray-600 mb-1 mt-3">Vehicle</label>
+                                <VehicleQuoteList quote={quote} loading={loading} error={needPickup ? '' : quoteError} value={vehicle} onChange={setVehicle} />
+                            </>
+                        )}
                     </>
                 )}
                 {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
                 <p className="text-xs text-gray-400 mt-3">The customer pays the driver the delivery fee when the goods arrive.</p>
-                <button onClick={submit} disabled={!chosen || !dest || busy} data-testid="request-driver-submit"
+                <button onClick={submit} disabled={!chosen || chosen.fits === false || !loadSize || !dest || busy} data-testid="request-driver-submit"
                     className="w-full mt-3 py-3 rounded-xl bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] text-sm font-bold disabled:opacity-50">
                     {busy ? 'Requesting…' : chosen ? `Request ${chosen.label} · ${tzs(chosen.fare)}` : 'Request driver'}
                 </button>

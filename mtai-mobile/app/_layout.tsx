@@ -17,6 +17,7 @@ import {
   handleNotificationResponse,
 } from '../src/utils/notifications';
 import usePushNotifications from '../src/hooks/usePushNotifications';
+import useNotificationAlerts from '../src/hooks/useNotificationAlerts';
 
 // Every Text/TextInput renders in Poppins unless a style sets its own family.
 applyDefaultFont();
@@ -31,6 +32,7 @@ export default function RootLayout() {
 
   configureNotificationHandler();
   usePushNotifications();
+  useNotificationAlerts();
 
   const isLoading = useAuthStore((state) => state.isLoading);
   const restoreSession = useAuthStore((state) => state.restoreSession);

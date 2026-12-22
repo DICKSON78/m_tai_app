@@ -14,7 +14,7 @@ const TAB_BAR_HEIGHT = 62;
 
 const ACTIVE_MAP: Record<string, string[]> = {
   '/': ['/', '/delivery-request', '/map', '/notifications', '/wallet'],
-  '/jobs': ['/jobs', '/delivery-detail'],
+  '/jobs': ['/jobs', '/delivery-detail', '/navigate'],
   '/reports': ['/reports', '/report-incident', '/incident-detail'],
   '/profile': ['/profile'],
 };
@@ -75,6 +75,7 @@ export default function TransporterLayout() {
       <Tabs.Screen name="delivery-request" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="map" options={{ href: null }} />
+      <Tabs.Screen name="navigate" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       <Tabs.Screen name="report-incident" options={{ href: null }} />
       <Tabs.Screen name="incident-detail" options={{ href: null }} />
       <Tabs.Screen name="transport-services" options={{ href: null }} />

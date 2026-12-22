@@ -22,6 +22,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/the
 import { useCartStore } from '../../src/store/cartStore';
 import { useAuthStore } from '../../src/store/authStore';
 import VehicleQuoteList, { type Quote } from '../../src/components/delivery/VehicleQuoteList';
+import LoadSizePicker from '../../src/components/delivery/LoadSizePicker';
 import { currentPoint, geocodeAddress, type Point } from '../../src/utils/geo';
 import { extractErrorMessage } from '../../src/utils/transport';
 
@@ -105,6 +106,8 @@ export default function CheckoutScreen() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [vehicle, setVehicle] = useState<string | null>(null);
+  // The customer says how big the load is; only vehicles that can carry it can be chosen.
+  const [loadSize, setLoadSize] = useState<string | null>(null);
 
   useEffect(() => {
     if (mode !== 'deliver' || !pin || businessId == null) return;
@@ -112,18 +115,24 @@ export default function CheckoutScreen() {
     setQuoteLoading(true);
     setQuoteError(null);
     api
-      .post('/deliveries/quote', { business_id: businessId, destination_latitude: pin.lat, destination_longitude: pin.lng })
+      .post('/deliveries/quote', {
+        business_id: businessId,
+        destination_latitude: pin.lat,
+        destination_longitude: pin.lng,
+        load_size: loadSize ?? undefined,
+      })
       .then((res) => {
         if (!alive) return;
         setQuote(res.data);
-        setVehicle((v) => v ?? res.data.options?.find((o: any) => o.drivers_nearby > 0)?.vehicle_type ?? res.data.options?.[0]?.vehicle_type ?? null);
+        // Keep the customer's own pick only while it can still carry the load; never pick for them.
+        setVehicle((v) => (v && res.data.options?.some((o: any) => o.vehicle_type === v && o.fits !== false) ? v : null));
       })
       .catch((e) => alive && (setQuote(null), setQuoteError(extractErrorMessage(e, 'Could not work out the delivery price.'))))
       .finally(() => alive && setQuoteLoading(false));
     return () => {
       alive = false;
     };
-  }, [mode, pin, businessId]);
+  }, [mode, pin, businessId, loadSize]);
 
   const pinHere = async () => {
     setLocating(true);
@@ -212,8 +221,11 @@ export default function CheckoutScreen() {
     if (mode === 'deliver' && !pin) {
       setPinError('Pin where to deliver so the driver can find you.');
       hasError = true;
-    } else if (mode === 'deliver' && !chosenOption) {
-      setPinError('Choose a vehicle for the delivery.');
+    } else if (mode === 'deliver' && !loadSize) {
+      setPinError('Tell us how big your load is, then choose a vehicle that can carry it.');
+      hasError = true;
+    } else if (mode === 'deliver' && (!chosenOption || chosenOption.fits === false)) {
+      setPinError('Choose a vehicle that can carry your load.');
       hasError = true;
     }
 
@@ -235,7 +247,13 @@ export default function CheckoutScreen() {
         customer_phone: trimmedPhone,
         delivery_address: deliveryAddress.trim() || undefined,
         ...(mode === 'deliver' && pin && chosenOption
-          ? { delivery_requested: true, delivery_vehicle_type: chosenOption.vehicle_type, delivery_latitude: pin.lat, delivery_longitude: pin.lng }
+          ? {
+              delivery_requested: true,
+              delivery_vehicle_type: chosenOption.vehicle_type,
+              delivery_load_size: loadSize ?? undefined,
+              delivery_latitude: pin.lat,
+              delivery_longitude: pin.lng,
+            }
           : { delivery_requested: false }),
         payment_method: paymentMethod,
         coupon_code: couponAppliedCode ?? undefined,
@@ -383,9 +401,23 @@ export default function CheckoutScreen() {
 
           {pin ? (
             <>
-              <Text style={styles.sectionTitle}>Choose a vehicle</Text>
-              <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={setVehicle} />
-              <Text style={styles.feeNote}>You pay the driver the delivery fee when your order arrives.</Text>
+              <Text style={styles.sectionTitle}>What are you sending?</Text>
+              <LoadSizePicker
+                value={loadSize}
+                onChange={(k) => {
+                  setLoadSize(k);
+                  if (pinError) setPinError(null);
+                }}
+              />
+              {loadSize ? (
+                <>
+                  <Text style={styles.sectionTitle}>Choose a vehicle</Text>
+                  <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={(v) => { setVehicle(v); if (pinError) setPinError(null); }} />
+                  <Text style={styles.feeNote}>You pay the driver the delivery fee when your order arrives.</Text>
+                </>
+              ) : (
+                <Text style={styles.feeNote}>Pick the load size to see the vehicles that can carry it.</Text>
+              )}
             </>
           ) : null}
           </>

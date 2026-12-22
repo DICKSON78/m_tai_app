@@ -50,6 +50,8 @@ class OrderController extends Controller
             // Uber-style: deliver to a pinned point with a chosen vehicle (fare from distance).
             'delivery_requested' => 'sometimes|boolean',
             'delivery_vehicle_type' => 'nullable|required_if:delivery_requested,true,1|string|exists:delivery_rates,vehicle_type',
+            // How big the load is; the chosen vehicle must be able to carry it.
+            'delivery_load_size' => 'nullable|in:'.implode(',', \App\Services\DeliveryFareService::loadSizeKeys()),
             'delivery_latitude' => 'nullable|required_if:delivery_requested,true,1|numeric|between:-90,90',
             'delivery_longitude' => 'nullable|required_if:delivery_requested,true,1|numeric|between:-180,180',
             'payment_method' => 'required|in:cash,mobile_money,bank_transfer,card,other',
@@ -61,6 +63,14 @@ class OrderController extends Controller
             'exchange_rate' => 'nullable|numeric|min:0',
             'idempotency_key' => 'nullable|string|max:255',
         ]);
+
+        // The chosen vehicle must be big enough for the load.
+        if (! empty($validated['delivery_requested'])
+            && ! \App\Services\DeliveryFareService::fits($validated['delivery_vehicle_type'] ?? null, $validated['delivery_load_size'] ?? null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'delivery_vehicle_type' => [app(\App\Services\DeliveryFareService::class)->tooSmallMessage($validated['delivery_vehicle_type'], $validated['delivery_load_size'])],
+            ]);
+        }
 
         $currencyCode = strtoupper($validated['currency_code'] ?? 'TZS');
         $exchangeRate = (float) ($validated['exchange_rate'] ?? 1);
@@ -996,12 +1006,14 @@ class OrderController extends Controller
 
         $fares = app(\App\Services\DeliveryFareService::class);
         $rate = $fares->rateFor($validated['delivery_vehicle_type'] ?? null);
+        $load = $validated['delivery_load_size'] ?? null;
         $pickup = $business ? $fares->businessPoint($business) : null;
         $km = $pickup ? $fares->roadKm($pickup['lat'], $pickup['lng'], (float) $validated['delivery_latitude'], (float) $validated['delivery_longitude']) : null;
 
         return [
             'delivery_requested' => true,
             'delivery_vehicle_type' => $rate?->vehicle_type,
+            'delivery_load_size' => $load,
             'delivery_latitude' => (float) $validated['delivery_latitude'],
             'delivery_longitude' => (float) $validated['delivery_longitude'],
             'delivery_fee' => $rate ? $fares->fare($rate, $km ?? 0) : null,

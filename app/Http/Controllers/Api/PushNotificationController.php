@@ -5,14 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Services\PushSender;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class PushNotificationController extends Controller
 {
-    private const EXPO_API_URL = 'https://exp.host/--/api/v2/push/send';
-
     public function subscribe(Request $request)
     {
         $validated = $request->validate([
@@ -20,6 +17,11 @@ class PushNotificationController extends Controller
             'platform' => 'required|in:ios,android,web',
             'device_name' => 'nullable|string|max:255',
         ]);
+
+        // A device belongs to whoever signed in on it last.
+        PushSubscription::where('endpoint', $validated['token'])
+            ->where('user_id', '!=', $request->user()->id)
+            ->delete();
 
         $subscription = PushSubscription::updateOrCreate(
             [
@@ -75,42 +77,6 @@ class PushNotificationController extends Controller
 
     public static function sendNotification(User $user, string $title, string $body, array $data = [])
     {
-        $subscriptions = PushSubscription::where('user_id', $user->id)
-            ->where('is_active', true)
-            ->get();
-
-        if ($subscriptions->isEmpty()) {
-            return false;
-        }
-
-        $messages = $subscriptions->map(fn (PushSubscription $subscription) => [
-            'to' => $subscription->endpoint,
-            'title' => $title,
-            'body' => $body,
-            'data' => $data,
-            'sound' => 'default',
-            'badge' => 1,
-        ])->values()->all();
-
-        try {
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/json',
-                'Accept' => 'application/json',
-            ])->post(self::EXPO_API_URL, $messages);
-
-            if ($response->successful()) {
-                $subscriptions->each(fn (PushSubscription $subscription) => $subscription->update(['last_used_at' => now()]));
-
-                return true;
-            }
-
-            Log::warning('Expo push failed', ['response' => $response->json()]);
-
-            return false;
-        } catch (\Exception $e) {
-            Log::error('Push notification failed: '.$e->getMessage());
-
-            return false;
-        }
+        return app(PushSender::class)->send($user, $title, $body, $data);
     }
 }

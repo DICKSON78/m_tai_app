@@ -75,6 +75,7 @@ class DeliveryRequestService
             'offered_price' => $fare,
             'is_negotiable' => false,
             'vehicle_type' => $rate->vehicle_type,
+            'load_size' => $order->delivery_load_size,
             'distance_km' => $km,
             'requested_by' => $requester?->id,
             'pickup_latitude' => $pickup['lat'] ?? null,

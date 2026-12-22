@@ -12,6 +12,7 @@ use App\Services\DeliveryDispatchService;
 use App\Services\DeliveryFareService;
 use App\Services\DeliveryRequestService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -36,6 +37,7 @@ class DeliveryRequestController extends Controller
             'pickup_longitude' => 'nullable|required_without:business_id|numeric|between:-180,180',
             'destination_latitude' => 'required|numeric|between:-90,90',
             'destination_longitude' => 'required|numeric|between:-180,180',
+            'load_size' => 'nullable|in:'.implode(',', DeliveryFareService::loadSizeKeys()),
         ]);
 
         $pickup = isset($v['pickup_latitude'], $v['pickup_longitude'])
@@ -51,7 +53,7 @@ class DeliveryRequestController extends Controller
 
         return response()->json($this->fares->quote($pickup, [
             'lat' => (float) $v['destination_latitude'], 'lng' => (float) $v['destination_longitude'],
-        ]) + ['pickup' => $pickup]);
+        ], $v['load_size'] ?? null) + ['pickup' => $pickup]);
     }
 
     public function rates()
@@ -74,12 +76,18 @@ class DeliveryRequestController extends Controller
 
         $v = $request->validate([
             'vehicle_type' => 'required|string|exists:delivery_rates,vehicle_type',
+            'load_size' => 'nullable|in:'.implode(',', DeliveryFareService::loadSizeKeys()),
             'pickup_latitude' => 'nullable|numeric|between:-90,90',
             'pickup_longitude' => 'nullable|numeric|between:-180,180',
             'destination' => 'nullable|string|max:500',
             'destination_latitude' => 'nullable|numeric|between:-90,90',
             'destination_longitude' => 'nullable|numeric|between:-180,180',
         ]);
+
+        // Older app versions don't send a load size; newer ones always do.
+        if (! DeliveryFareService::fits($v['vehicle_type'], $v['load_size'] ?? null)) {
+            throw ValidationException::withMessages(['vehicle_type' => [$this->fares->tooSmallMessage($v['vehicle_type'], $v['load_size'])]]);
+        }
 
         $pickup = isset($v['pickup_latitude'], $v['pickup_longitude'])
             ? ['lat' => (float) $v['pickup_latitude'], 'lng' => (float) $v['pickup_longitude']] : null;
@@ -95,6 +103,9 @@ class DeliveryRequestController extends Controller
             ])->save();
         }
 
+        if (! empty($v['load_size'])) {
+            $order->forceFill(['delivery_load_size' => $v['load_size']])->save();
+        }
         $delivery = $this->requests->forOrder($order, $user, $v['vehicle_type'], $pickup, $destination);
 
         return response()->json([
@@ -120,7 +131,7 @@ class DeliveryRequestController extends Controller
 
         return response()->json([
             'delivery' => $delivery?->load('transporter:id,full_name,phone,vehicle_type,plate_number,ratings'),
-            'order' => $order->only(['id', 'delivery_requested', 'delivery_vehicle_type', 'delivery_fee', 'delivery_distance_km', 'delivery_latitude', 'delivery_longitude', 'delivery_address', 'status']),
+            'order' => $order->only(['id', 'delivery_requested', 'delivery_vehicle_type', 'delivery_load_size', 'delivery_fee', 'delivery_distance_km', 'delivery_latitude', 'delivery_longitude', 'delivery_address', 'status']),
         ]);
     }
 

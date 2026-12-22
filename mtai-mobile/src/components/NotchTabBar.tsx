@@ -26,6 +26,9 @@ export const barBottomPadding = (insetBottom: number) => Math.max(10, insetBotto
 export default function NotchTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const focusedKey = state.routes[state.index]?.key;
+  // Full-screen pages (e.g. driver navigation) hide the bar with tabBarStyle display:none.
+  const focusedStyle = StyleSheet.flatten(descriptors[focusedKey ?? '']?.options?.tabBarStyle as any);
+  const hidden = focusedStyle?.display === 'none';
 
   const tabs = state.routes
     .map((route) => {
@@ -71,6 +74,8 @@ export default function NotchTabBar({ state, descriptors, navigation }: BottomTa
           outputRange: tabs.map((_, i) => i * slotWidth + slotWidth / 2 - notchSize / 2),
         })
       : slotWidth / 2 - notchSize / 2;
+
+  if (hidden) return null;
 
   return (
     <View style={[styles.wrap, { paddingBottom: barBottomPadding(insets.bottom) }]}>

@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { navigateInApp } from '../../src/utils/driverNavigation';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -17,7 +18,6 @@ import { Delivery } from '../../src/api/types';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
-import Card from '../../src/components/Card';
 import DeliveryMap from '../../src/components/DeliveryMap';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
@@ -25,7 +25,9 @@ import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import ChipGroup from '../../src/components/ChipGroup';
 import CargoPoster from '../../src/components/transport/CargoPoster';
-import { Banner, DetailCard, FeedbackStrip, InfoRow as KitInfoRow, StatusHeader, Stepper } from '../../src/components/details/DetailKit';
+import { Banner, DetailCard, SheetIcon } from '../../src/components/details/DetailKit';
+import BottomSheet from '../../src/components/BottomSheet';
+import { loadSizeLabel, vehicleIcon } from '../../src/constants/vehicles';
 import { confirmAction, showMessage } from '../../src/utils/dialog';
 import { CARGO_DAMAGE, CARGO_STATUSES, deliveryLabel } from '../../src/utils/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -110,35 +112,6 @@ function formatDateTime(iso?: string | null): string | null {
   return `${day}, ${time}`;
 }
 
-function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
-  if (value == null || value === '') return null;
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{String(value)}</Text>
-    </View>
-  );
-}
-
-function AddressBlock({
-  tag,
-  tagColor,
-  address,
-}: {
-  tag: string;
-  tagColor: string;
-  address: string;
-}) {
-  return (
-    <View style={styles.addressBlock}>
-      <View style={[styles.addressTag, { backgroundColor: tagColor }]}>
-        <Text style={styles.addressTagText}>{tag}</Text>
-      </View>
-      <Text style={styles.addressText}>{address}</Text>
-    </View>
-  );
-}
-
 export default function DeliveryDetailScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const deliveryId = Number(Array.isArray(params.id) ? params.id[0] : params.id);
@@ -153,6 +126,7 @@ export default function DeliveryDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [code, setCode] = useState('');
   const [completing, setCompleting] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [handoverDamage, setHandoverDamage] = useState<number | null>(0);
   const [handoverStatus, setHandoverStatus] = useState<(typeof CARGO_STATUSES)[number]['key']>('safe');
   const [handoverFee, setHandoverFee] = useState('');
@@ -253,6 +227,7 @@ export default function DeliveryDetailScreen() {
     try {
       await api.post(`/deliveries/${delivery.id}/confirm-completion`, { completion_code: code.trim() });
       setCode('');
+      setCodeOpen(false);
       await fetchDelivery();
       showMessage('Delivery completed', `Order ${orderLabel(delivery)} was confirmed by the receiver.`);
     } catch (error) {
@@ -296,12 +271,23 @@ export default function DeliveryDetailScreen() {
     }
   }, [delivery, sendingCost, loadingCost, fetchDelivery]);
 
+  // Turn-by-turn inside the app: to the pickup first, then to the drop-off once the goods are on board.
   const openDirections = useCallback((latitude: number, longitude: number) => {
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
-    Linking.openURL(url).catch(() =>
-      showMessage('Navigation unavailable', 'Could not open maps on this device.')
+    if (!delivery) return;
+    const toDropOff =
+      delivery.status === 'in_transit' &&
+      delivery.destination_latitude != null &&
+      delivery.destination_longitude != null;
+    navigateInApp(
+      toDropOff ? Number(delivery.destination_latitude) : latitude,
+      toDropOff ? Number(delivery.destination_longitude) : longitude,
+      {
+        stage: toDropOff ? 'destination' : 'pickup',
+        label: toDropOff ? delivery.destination : pickupAddress(delivery),
+        phone: toDropOff ? delivery.customer?.phone ?? delivery.order?.customer?.phone : null,
+      }
     );
-  }, []);
+  }, [delivery]);
 
   const callCustomer = useCallback(() => {
     const phone = delivery?.customer?.phone ?? delivery?.order?.customer?.phone;
@@ -333,185 +319,234 @@ export default function DeliveryDetailScreen() {
   }
 
   const meta = statusMeta(delivery.status);
-  const eta = formatDateTime(delivery.accepted_at ?? delivery.estimated_delivery);
   const customer = delivery.customer ?? delivery.order?.customer;
-  const order = delivery.order;
+  const customerName = customer?.name ?? customer?.full_name ?? 'Customer';
+  const customerPhone = customer?.phone ?? null;
   const flowIndex = (STATUS_FLOW as readonly string[]).indexOf(delivery.status);
   const isCompleted = delivery.status === 'delivered';
   const isCancelled = delivery.status === 'cancelled' || delivery.status === 'transferred';
   const isPendingLike = delivery.status === 'pending';
-  const nextAction =
-    flowIndex >= 0 && flowIndex < STATUS_FLOW.length - 1
-      ? NEXT_ACTION[delivery.status as Exclude<FlowStatus, 'delivered'>]
-      : null;
-  const destinationCoords =
+  const active = delivery.status === 'accepted' || delivery.status === 'in_transit';
+  const toDropOff = delivery.status === 'in_transit';
+  const fare = Number(delivery.offered_price ?? delivery.order?.total ?? 0);
+  const load = loadSizeLabel(delivery.load_size);
+  const pickupCoords =
     delivery.pickup_latitude != null && delivery.pickup_longitude != null
-      ? { latitude: delivery.pickup_latitude, longitude: delivery.pickup_longitude }
+      ? { latitude: Number(delivery.pickup_latitude), longitude: Number(delivery.pickup_longitude) }
       : delivery.latitude != null && delivery.longitude != null
         ? { latitude: delivery.latitude, longitude: delivery.longitude }
+        : null;
+  const dropCoords =
+    delivery.destination_latitude != null && delivery.destination_longitude != null
+      ? { latitude: Number(delivery.destination_latitude), longitude: Number(delivery.destination_longitude) }
+      : null;
+  const stopCoords = toDropOff ? dropCoords ?? pickupCoords : pickupCoords;
+  const stopAddress = toDropOff ? dropoffAddress(delivery) : pickupAddress(delivery);
+
+  const footerAction = isPendingLike
+    ? 'respond'
+    : delivery.status === 'accepted'
+      ? 'start'
+      : delivery.status === 'in_transit'
+        ? 'complete'
         : null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header title="Delivery Detail" subtitle={meta.label} onBack={() => router.back()} />
+      <Header title="Delivery" subtitle={orderLabel(delivery)} onBack={() => router.back()} />
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: (footerAction ? 120 : SPACING.xl) + insets.bottom },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={COLORS.primary}
-            colors={[COLORS.primary]}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={COLORS.primary} colors={[COLORS.primary]} />
         }
+        testID="transporter-delivery-detail"
       >
-        <View style={styles.poster}>
-          <CargoPoster delivery={delivery} style={StyleSheet.absoluteFill} iconSize={72} />
-          <View style={styles.posterTop}>
-            <View style={[styles.posterStatus, { backgroundColor: meta.color }]}>
-              <Text style={styles.posterStatusText}>{meta.label.toUpperCase()}</Text>
+        {/* Trip summary */}
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={[styles.statusPill, { backgroundColor: meta.color + '22' }]}>
+              <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
+              <Text style={[styles.statusText, { color: meta.color }]} numberOfLines={1}>{meta.label}</Text>
             </View>
-            <Text style={styles.posterFare}>TZS {Number(delivery.offered_price ?? order?.total ?? 0).toLocaleString()}</Text>
+            <Text style={styles.heroCode} numberOfLines={1}>{orderLabel(delivery)}</Text>
           </View>
-          <View style={styles.posterBottom}>
-            <Text style={styles.posterTitle}>{orderLabel(delivery)}</Text>
-            {delivery.item_description ? <Text style={styles.posterSub} numberOfLines={2}>{delivery.item_description}</Text> : null}
-            {eta ? <Text style={styles.posterSub}>Accepted · {eta}</Text> : null}
+          <Text style={styles.heroLabel}>Your fare</Text>
+          <Text style={styles.heroFare} numberOfLines={1} adjustsFontSizeToFit>TZS {fare.toLocaleString()}</Text>
+          <View style={styles.chips}>
+            {delivery.vehicle_type ? (
+              <View style={styles.chip}>
+                <MaterialIcons name={vehicleIcon(delivery.vehicle_type)} size={14} color={COLORS.white} />
+                <Text style={styles.chipText}>{delivery.vehicle_type.charAt(0).toUpperCase() + delivery.vehicle_type.slice(1)}</Text>
+              </View>
+            ) : null}
+            {delivery.distance_km != null ? (
+              <View style={styles.chip}>
+                <MaterialIcons name="route" size={14} color={COLORS.white} />
+                <Text style={styles.chipText}>{Number(delivery.distance_km).toFixed(1)} km</Text>
+              </View>
+            ) : null}
+            {load ? (
+              <View style={styles.chip}>
+                <MaterialIcons name={load.icon} size={14} color={COLORS.white} />
+                <Text style={styles.chipText}>{load.label} load</Text>
+              </View>
+            ) : null}
+          </View>
+          {flowIndex >= 0 ? (
+            <View style={styles.progress} testID="delivery-stepper">
+              {STEP_LABELS.map((label, i) => {
+                const done = i <= flowIndex;
+                return (
+                  <React.Fragment key={label}>
+                    {i > 0 ? <View style={[styles.progressLine, done && styles.progressLineOn]} /> : null}
+                    <View style={styles.progressStep}>
+                      <View style={[styles.progressDot, done && styles.progressDotOn]}>
+                        {done ? <MaterialIcons name="check" size={12} color={COLORS.secondary} /> : null}
+                      </View>
+                      <Text style={[styles.progressLabel, done && styles.progressLabelOn]} numberOfLines={1}>{label}</Text>
+                    </View>
+                  </React.Fragment>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
+        {isCancelled ? (
+          <Banner text={delivery.status === 'transferred' ? 'Transferred to another transporter after an approved incident.' : 'This delivery was cancelled.'} />
+        ) : null}
+
+        {isCompleted ? (
+          <View style={styles.doneCard} testID="delivery-done">
+            <View style={styles.doneIcon}>
+              <MaterialIcons name="verified" size={26} color={COLORS.white} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.doneTitle}>Delivered</Text>
+              <Text style={styles.doneSub}>
+                {delivery.completion_code_used_at ? `Receiver confirmed · ${formatDateTime(delivery.completion_code_used_at) ?? ''}` : 'Nothing more to do.'}
+              </Text>
+              {delivery.rating ? (
+                <View style={styles.ratingRow}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <MaterialIcons key={n} name={n <= Number(delivery.rating) ? 'star' : 'star-border'} size={16} color={COLORS.warning} />
+                  ))}
+                  {delivery.rating_comment ? <Text style={styles.ratingComment} numberOfLines={1}>“{delivery.rating_comment}”</Text> : null}
+                </View>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Where to go now */}
+        {active ? (
+          <View style={styles.card}>
+            <Text style={styles.cardEyebrow}>{toDropOff ? 'NEXT · DROP-OFF' : 'NEXT · PICKUP'}</Text>
+            <Text style={styles.stopTitle} numberOfLines={2}>{stopAddress}</Text>
+            {stopCoords ? (
+              <View style={styles.mapWrap}>
+                <DeliveryMap
+                  coordinate={pickupCoords ?? stopCoords}
+                  address={pickupAddress(delivery)}
+                  destination={dropCoords}
+                  destinationAddress={delivery.destination}
+                  headingTo={toDropOff ? 'destination' : 'pickup'}
+                  height={180}
+                  onNavigate={() => openDirections(stopCoords.latitude, stopCoords.longitude)}
+                />
+              </View>
+            ) : (
+              <Text style={styles.muted}>No map point for this stop — call the {toDropOff ? 'receiver' : 'shop'} for directions.</Text>
+            )}
+            <View style={styles.stopActions}>
+              {stopCoords ? (
+                <Button
+                  title="Navigate"
+                  size="md"
+                  onPress={() => openDirections(stopCoords.latitude, stopCoords.longitude)}
+                  icon={<MaterialIcons name="navigation" size={18} color={COLORS.white} />}
+                  style={{ flex: 1 }}
+                  testID="detail-navigate"
+                />
+              ) : null}
+              {customerPhone ? (
+                <Button
+                  title="Call"
+                  size="md"
+                  variant="outline"
+                  onPress={callCustomer}
+                  icon={<MaterialIcons name="call" size={18} color={COLORS.primaryDark} />}
+                  style={{ flex: stopCoords ? 0.6 : 1 }}
+                />
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Route */}
+        <View style={styles.card}>
+          <Text style={styles.cardEyebrow}>ROUTE</Text>
+          <View style={styles.routeRow}>
+            <View style={styles.routeRail}>
+              <View style={[styles.routeDot, { backgroundColor: COLORS.primary }]} />
+              <View style={styles.routeLine} />
+              <View style={[styles.routeDot, { backgroundColor: COLORS.secondary }]} />
+            </View>
+            <View style={{ flex: 1, gap: SPACING.md }}>
+              <View>
+                <Text style={styles.routeLabel}>Pickup</Text>
+                <Text style={styles.routeValue}>{pickupAddress(delivery)}</Text>
+              </View>
+              <View>
+                <Text style={styles.routeLabel}>Drop-off</Text>
+                <Text style={styles.routeValue}>{dropoffAddress(delivery)}</Text>
+              </View>
+            </View>
           </View>
         </View>
 
-        <DetailCard style={styles.section} testID="transporter-delivery-detail">
-          <StatusHeader
-            label={meta.label}
-            color={meta.color}
-            amount={`TZS ${Number(delivery.offered_price ?? order?.total ?? 0).toLocaleString()}`}
-          />
-          {flowIndex >= 0 ? <Stepper steps={STEP_LABELS} current={flowIndex} testID="delivery-stepper" /> : null}
-          {isCancelled ? <Banner text={delivery.status === 'transferred' ? 'Transferred to another transporter after an approved incident.' : 'This delivery was cancelled.'} /> : null}
-          {delivery.completion_code_used_at ? (
-            <FeedbackStrip icon="verified" label="Receiver confirmed" value={formatDateTime(delivery.completion_code_used_at) ?? ''} color={COLORS.success} />
-          ) : null}
-        </DetailCard>
-
-        <DetailCard style={styles.section} title="Pickup Location">
-          {destinationCoords ? (
-            <>
-              <DeliveryMap
-                coordinate={destinationCoords}
-                address={pickupAddress(delivery)}
-                destination={
-                  delivery.destination_latitude != null && delivery.destination_longitude != null
-                    ? { latitude: delivery.destination_latitude, longitude: delivery.destination_longitude }
-                    : null
-                }
-                destinationAddress={delivery.destination}
-                headingTo={delivery.status === 'in_transit' ? 'destination' : 'pickup'}
-                height={260}
-                onNavigate={() =>
-                  openDirections(destinationCoords.latitude, destinationCoords.longitude)
-                }
-              />
-              <View style={styles.mapAddressBlock}>
-                <Text style={styles.mapAddressText} numberOfLines={2}>
-                  {pickupAddress(delivery)}
-                </Text>
-                <Text style={styles.mapAddressCoords}>
-                  {destinationCoords.latitude.toFixed(5)}, {destinationCoords.longitude.toFixed(5)}
-                </Text>
-              </View>
-            </>
-          ) : (
-            <View style={styles.mapPreview}>
-              <View style={styles.mapPin}>
-                <View style={styles.mapPinInner} />
-              </View>
-              <Text style={styles.mapPreviewAddress} numberOfLines={2}>
-                {pickupAddress(delivery)}
-              </Text>
-              <Text style={styles.mapPreviewHint}>
-                No coordinates were captured for this pickup point.
+        {/* Cargo */}
+        <View style={styles.card}>
+          <Text style={styles.cardEyebrow}>CARGO</Text>
+          <View style={styles.cargoRow}>
+            <View style={styles.cargoThumb}>
+              <CargoPoster delivery={delivery} style={StyleSheet.absoluteFill} iconSize={28} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.cargoTitle} numberOfLines={2}>{delivery.item_description || 'Goods'}</Text>
+              <Text style={styles.muted}>
+                {[delivery.quantity ? `${delivery.quantity} item${Number(delivery.quantity) === 1 ? '' : 's'}` : null, load ? `${load.label} · ${load.hint}` : null]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
               </Text>
             </View>
-          )}
-        </DetailCard>
+          </View>
+        </View>
 
-        <DetailCard style={styles.section} title="Addresses">
-          <AddressBlock tag="PICKUP" tagColor={COLORS.green[500]} address={pickupAddress(delivery)} />
-          <AddressBlock tag="DROP-OFF" tagColor={COLORS.red[500]} address={dropoffAddress(delivery)} />
-        </DetailCard>
-
-        {order ? (
-          <DetailCard style={styles.section} title="Order Details">
-            <KitInfoRow icon="receipt-long" label="Order number" value={order.order_number} />
-            <KitInfoRow icon="storefront" label="Store" value={order.business?.name} />
-            <KitInfoRow icon="inventory-2" label="Items" value={order.items_count} />
-            <KitInfoRow icon="schedule" label="Placed" value={formatDateTime(order.created_at)} />
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Order Total</Text>
-              <PriceTag price={order.total} size="lg" />
-            </View>
-          </DetailCard>
-        ) : null}
-
+        {/* Customer */}
         {customer ? (
-          <DetailCard style={styles.section} title="Customer">
-            <View style={styles.customerRow}>
-              <Avatar
-                uri={customer.avatar}
-                name={customer.name ?? customer.full_name ?? 'Customer'}
-                size={48}
-              />
-              <View style={styles.customerInfo}>
-                <Text style={styles.customerName} numberOfLines={1}>
-                  {customer.name ?? customer.full_name ?? 'Customer'}
-                </Text>
-                {customer.phone ? (
-                  <Text style={styles.customerPhone}>{customer.phone}</Text>
-                ) : null}
+          <View style={styles.card}>
+            <Text style={styles.cardEyebrow}>RECEIVER</Text>
+            <View style={styles.personRow}>
+              <Avatar uri={customer.avatar} name={customerName} size={44} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.personName} numberOfLines={1}>{customerName}</Text>
+                {customerPhone ? <Text style={styles.muted}>{customerPhone}</Text> : null}
               </View>
-              {customer.phone ? (
-                <Button title="Call" variant="outline" size="sm" onPress={callCustomer} />
+              {customerPhone ? (
+                <TouchableOpacity style={styles.roundBtn} onPress={callCustomer} accessibilityLabel="Call receiver">
+                  <MaterialIcons name="call" size={20} color={COLORS.primaryDark} />
+                </TouchableOpacity>
               ) : null}
             </View>
-          </DetailCard>
+          </View>
         ) : null}
 
-        {delivery.status === 'in_transit' ? (
-          <DetailCard style={styles.section} title="Complete delivery">
-            <View style={styles.inspectNotice}>
-              <MaterialIcons name="fact-check" size={18} color={COLORS.primaryDark} />
-              <Text style={styles.inspectText}>
-                Let the receiver inspect the goods first. They then give you their Delivery Completion Code.
-              </Text>
-            </View>
-            {delivery.has_active_completion_code === false ? (
-              <Text style={styles.codeHint}>The receiver has not generated a code yet. Ask them to open the delivery in their M-TAI app.</Text>
-            ) : null}
-            <View style={styles.inputLike}>
-              <TextInput
-                testID="completion-code-input"
-                value={code}
-                onChangeText={(v) => setCode(v.replace(/[^0-9]/g, '').slice(0, 6))}
-                placeholder="6-digit code from the receiver"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="number-pad"
-                style={[styles.textInput, styles.codeInput]}
-              />
-            </View>
-            <Button
-              testID="completion-submit"
-              title="Confirm delivery"
-              onPress={handleComplete}
-              loading={completing}
-              disabled={code.length !== 6}
-              style={{ marginTop: SPACING.sm }}
-            />
-          </DetailCard>
-        ) : null}
-
-
-        {(delivery.leg_number ?? 1) > 1 && (delivery.status === 'accepted' || delivery.status === 'in_transit') && !handoverSent ? (
+        {(delivery.leg_number ?? 1) > 1 && active && !handoverSent ? (
           <DetailCard style={styles.section} title={`Handover report (leg ${delivery.leg_number})`}>
             <Text style={styles.codeHint}>This job continues an approved cargo shift. Record what you received.</Text>
             <Text style={styles.infoLabel}>Cargo status on receipt</Text>
@@ -529,8 +564,9 @@ export default function DeliveryDetailScreen() {
           </DetailCard>
         ) : null}
 
-        {(delivery.status === 'accepted' || delivery.status === 'in_transit') ? (
-          <DetailCard style={styles.section} title="Initial loading cost">
+        {active ? (
+          <View style={styles.card}>
+            <Text style={styles.cardEyebrow}>LOADING COST</Text>
             {delivery.loading_cost != null ? (
               <View style={styles.costRow}>
                 <PriceTag price={Number(delivery.loading_cost)} />
@@ -541,7 +577,7 @@ export default function DeliveryDetailScreen() {
                 />
               </View>
             ) : (
-              <Text style={styles.codeHint}>If loading cost applies, record it for the customer to verify.</Text>
+              <Text style={styles.muted}>If loading cost applies, record it for the customer to verify.</Text>
             )}
             {!delivery.loading_cost_verified_at ? (
               <View style={styles.costInputRow}>
@@ -551,350 +587,184 @@ export default function DeliveryDetailScreen() {
                 <Button title="Send" size="sm" onPress={handleLoadingCost} loading={sendingCost} disabled={!loadingCost} />
               </View>
             ) : null}
-          </DetailCard>
+          </View>
         ) : null}
 
-        {!isCancelled && delivery.status !== 'pending' ? (
-          <Card style={styles.incidentCard} onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}>
-            <View style={styles.incidentRow}>
-              <View style={styles.incidentIcon}>
-                <MaterialIcons name="assignment" size={20} color={COLORS.primaryDark} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.customerName}>Report an incident</Text>
-                <Text style={styles.codeHint}>Accident, breakdown, theft or other. M TAI reviews before any action.</Text>
-              </View>
-              <MaterialIcons name="chevron-right" size={22} color={COLORS.gray[400]} />
+        {!isCancelled && !isPendingLike ? (
+          <TouchableOpacity
+            style={[styles.card, styles.linkRow]}
+            activeOpacity={0.8}
+            onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}
+          >
+            <View style={styles.linkIcon}>
+              <MaterialIcons name="report-problem" size={20} color={COLORS.warning} />
             </View>
-          </Card>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.personName}>Report an incident</Text>
+              <Text style={styles.muted}>Accident, breakdown, theft or other</Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={22} color={COLORS.gray[400]} />
+          </TouchableOpacity>
         ) : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.md }]}>
-        {isCancelled ? (
-          <Text style={styles.footerNoteCancelled}>This delivery was cancelled.</Text>
-        ) : delivery.status === 'transferred' ? (
-          <Text style={styles.footerNoteCancelled}>Transferred to another transporter after an approved incident. Not completed by this leg.</Text>
-        ) : delivery.status === 'in_transit' ? (
-          <Text style={styles.footerHint}>Enter the receiver's completion code above to finish.</Text>
-        ) : isCompleted ? (
-          <View style={styles.completedNote}>
-            <Text style={styles.completedNoteText}>Delivery complete — nothing more to do.</Text>
-          </View>
-        ) : isPendingLike ? (
-          <View style={styles.footerActions}>
+      {/* One clear next step; nothing else sits over the content. */}
+      {footerAction ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.md }]}>
+          {footerAction === 'respond' ? (
+            <View style={styles.footerActions}>
+              <Button title="Reject" variant="outline" size="lg" style={{ flex: 1 }} loading={rejecting} onPress={handleReject} />
+              <Button title="Accept" size="lg" style={{ flex: 1.4 }} onPress={handleAccept} loading={accepting} />
+            </View>
+          ) : footerAction === 'start' ? (
             <Button
-              title="Reject"
-              variant="outline"
+              title="Goods picked up · Start trip"
               size="lg"
-              style={styles.footerActionHalf}
-              loading={rejecting}
-              onPress={handleReject}
+              onPress={() =>
+                confirmAction('Start the trip?', 'Confirm you have collected the goods from the pickup point.', () => {
+                  void applyStatusUpdate('in_transit', 'Trip started');
+                }, 'Start trip')
+              }
+              loading={updating}
+              icon={<MaterialIcons name="local-shipping" size={18} color={COLORS.white} />}
+              testID="start-trip"
             />
+          ) : (
             <Button
-              title="Accept Delivery"
+              title="Complete delivery"
               size="lg"
-              style={styles.footerActionHalf}
-              onPress={handleAccept}
-              loading={accepting}
+              onPress={() => setCodeOpen(true)}
+              icon={<MaterialIcons name="verified" size={18} color={COLORS.white} />}
+              testID="open-completion"
+            />
+          )}
+        </View>
+      ) : null}
+
+      <BottomSheet
+        visible={codeOpen}
+        onClose={() => setCodeOpen(false)}
+        title="Complete delivery"
+        subtitle="Ask the receiver for their 6-digit code"
+        leading={<SheetIcon icon="verified" />}
+        testID="completion-sheet"
+        footer={
+          <View style={{ flex: 1 }}>
+            <Button
+              testID="completion-submit"
+              title="Confirm delivery"
+              size="lg"
+              onPress={handleComplete}
+              loading={completing}
+              disabled={code.length !== 6}
             />
           </View>
-        ) : nextAction ? (
-          <Button
-            title={nextAction.label}
-            size="lg"
-            onPress={() => {
-              if (!nextAction) return;
-              void applyStatusUpdate(nextAction.next, 'Status updated');
-            }}
-            loading={updating}
+        }
+      >
+        <View style={styles.sheetBody}>
+          <View style={styles.inspectNotice}>
+            <MaterialIcons name="fact-check" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.inspectText}>Let the receiver check the goods first. Then they read you the code from their M-TAI app.</Text>
+          </View>
+          {delivery.has_active_completion_code === false ? (
+            <Text style={styles.codeHint}>The receiver has no code yet — ask them to open this delivery in their app and tap “Get code”.</Text>
+          ) : null}
+          <TextInput
+            testID="completion-code-input"
+            value={code}
+            onChangeText={(v) => setCode(v.replace(/[^0-9]/g, '').slice(0, 6))}
+            placeholder="••••••"
+            placeholderTextColor={COLORS.gray[300]}
+            keyboardType="number-pad"
+            maxLength={6}
+            autoFocus
+            style={styles.codeInput}
           />
-        ) : null}
-      </View>
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  poster: { height: 210, borderRadius: RADIUS.lg, overflow: 'hidden', justifyContent: 'space-between', marginBottom: SPACING.md, ...SHADOWS.md },
-  posterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACING.sm + 4 },
-  posterStatus: { borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4 },
-  posterStatusText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, color: COLORS.white },
-  posterFare: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.white, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
-  posterBottom: { padding: SPACING.md },
-  posterTitle: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.white },
-  posterSub: { fontFamily: FONTS.regular, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  inspectNotice: { flexDirection: 'row', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2, marginBottom: SPACING.sm },
-  inspectText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text, lineHeight: 18 },
-  codeInput: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, letterSpacing: 6, textAlign: 'center' },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  scrollContent: { padding: SPACING.md, gap: SPACING.md },
+  section: {},
+  hero: { backgroundColor: COLORS.secondary, borderRadius: RADIUS.xl, padding: SPACING.md + 4, ...SHADOWS.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 1 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.xs },
+  heroCode: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: 'rgba(255,255,255,0.6)', flexShrink: 1 },
+  heroLabel: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: 'rgba(255,255,255,0.6)', marginTop: SPACING.md },
+  heroFare: { fontFamily: FONTS.bold, fontSize: 30, color: COLORS.white },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: RADIUS.full, paddingHorizontal: 10, paddingVertical: 4 },
+  chipText: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: COLORS.white },
+  progress: { flexDirection: 'row', alignItems: 'flex-start', marginTop: SPACING.md + 4 },
+  progressStep: { alignItems: 'center', width: 72 },
+  progressDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },
+  progressDotOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  progressLine: { flex: 1, height: 2, backgroundColor: 'rgba(255,255,255,0.2)', marginTop: 9, marginHorizontal: -26 },
+  progressLineOn: { backgroundColor: COLORS.primary },
+  progressLabel: { fontFamily: FONTS.medium, fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 6 },
+  progressLabelOn: { color: COLORS.white },
+  doneCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, backgroundColor: COLORS.green[50], borderRadius: RADIUS.lg, padding: SPACING.md },
+  doneIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.success, alignItems: 'center', justifyContent: 'center' },
+  doneTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.lg, color: COLORS.green[700] },
+  doneSub: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, marginTop: 2 },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 },
+  ratingComment: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight, marginLeft: 6 },
+  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.gray[100], ...SHADOWS.sm },
+  cardEyebrow: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1, color: COLORS.textMuted, marginBottom: SPACING.sm },
+  stopTitle: { fontFamily: FONTS.semibold, fontSize: FONTS.size.lg, color: COLORS.text },
+  mapWrap: { marginTop: SPACING.sm, borderRadius: RADIUS.md, overflow: 'hidden' },
+  stopActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+  muted: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, marginTop: 2 },
+  routeRow: { flexDirection: 'row', gap: SPACING.md },
+  routeRail: { alignItems: 'center', paddingTop: 4 },
+  routeDot: { width: 12, height: 12, borderRadius: 6 },
+  routeLine: { width: 2, flex: 1, minHeight: 28, backgroundColor: COLORS.gray[200], marginVertical: 4 },
+  routeLabel: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: COLORS.textMuted },
+  routeValue: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text, marginTop: 1 },
+  cargoRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  cargoThumb: { width: 56, height: 56, borderRadius: RADIUS.md, overflow: 'hidden', backgroundColor: COLORS.gray[100] },
+  cargoTitle: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  personName: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  roundBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.primarySurface, alignItems: 'center', justifyContent: 'center' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  linkIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFF7E6', alignItems: 'center', justifyContent: 'center' },
   costRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   costInputRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
-  incidentRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
-  footerHint: { textAlign: 'center', fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  scrollContent: {
-    padding: SPACING.md,
-    paddingBottom: SPACING.xxl * 2,
-  },
-  section: {
-    marginBottom: SPACING.md,
-  },
-  incidentCard: {
-    marginBottom: SPACING.md,
-    borderRadius: RADIUS.lg + 4,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
-  },
-  orderNumber: {
-    fontSize: FONTS.size.xl,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  etaText: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    marginTop: SPACING.xs + 2,
-  },
-  sectionTitle: {
-    fontSize: FONTS.size.sm,
-    fontFamily: FONTS.bold,
-    color: COLORS.textLight,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: SPACING.md,
-  },
-  stepsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  stepItem: {
-    alignItems: 'center',
-    width: 64,
-  },
-  stepDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: COLORS.gray[300],
-    backgroundColor: COLORS.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepDotDone: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  stepDotCurrent: {
-    borderColor: COLORS.primary,
-  },
-  stepDotInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.primary,
-  },
-  stepLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: COLORS.gray[200],
-    marginTop: 9,
-    marginHorizontal: -18,
-  },
-  stepLineDone: {
-    backgroundColor: COLORS.primary,
-  },
-  stepLabel: {
-    fontSize: FONTS.size.xs,
-    color: COLORS.textLight,
-    marginTop: SPACING.sm,
-    textAlign: 'center',
-  },
-   stepLabelActive: {
-     color: COLORS.primaryDark,
-     fontFamily: FONTS.bold,
-   },
-   mapAddressBlock: {
-    marginTop: SPACING.sm,
-    gap: 2,
-  },
-  mapAddressText: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-  },
-  mapAddressCoords: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    fontVariant: ['tabular-nums'],
-  },
-  mapPreview: {
-    alignItems: 'center',
-    backgroundColor: COLORS.gray[50],
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: COLORS.gray[300],
-    paddingVertical: SPACING.lg,
-    paddingHorizontal: SPACING.md,
-  },
-  mapPin: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: SPACING.sm,
-  },
-  mapPinInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.white,
-  },
-  mapPreviewAddress: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-    textAlign: 'center',
-  },
-  mapPreviewCoords: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    marginTop: SPACING.xs,
-  },
-  mapPreviewHint: {
-    fontSize: FONTS.size.xs,
-    color: COLORS.gray[400],
-    marginTop: SPACING.sm,
-  },
-  addressBlock: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.md,
-    gap: SPACING.sm,
-  },
-  addressTag: {
-    borderRadius: RADIUS.sm,
-    paddingVertical: 3,
-    paddingHorizontal: SPACING.sm,
-    marginTop: 1,
-  },
-  addressTagText: {
-    color: COLORS.white,
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.bold,
-    letterSpacing: 0.5,
-  },
-  addressText: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    color: COLORS.gray[700],
-    lineHeight: 21,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.gray[200],
-  },
-  infoLabel: {
-    fontSize: FONTS.size.md,
-    color: COLORS.textLight,
-  },
-  infoValue: {
-    flex: 1,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-    textAlign: 'right',
-    marginLeft: SPACING.lg,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: SPACING.md,
-  },
-  totalLabel: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  customerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  customerInfo: {
-    flex: 1,
-  },
-  customerName: {
-    fontSize: FONTS.size.lg,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  customerPhone: {
-    fontSize: FONTS.size.sm,
-    color: COLORS.textLight,
-    marginTop: 2,
-  },
   footer: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     backgroundColor: COLORS.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.gray[200],
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,
+    ...SHADOWS.md,
   },
-  footerActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  footerActionHalf: {
-    flex: 1,
-  },
-  completedNote: {
-    backgroundColor: COLORS.green[100],
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-  },
-  completedNoteText: {
-    color: COLORS.green[700],
-    fontFamily: FONTS.semibold,
-    fontSize: FONTS.size.md,
-  },
-  footerNoteCancelled: {
-    color: COLORS.red[700],
-    fontFamily: FONTS.semibold,
+  footerActions: { flexDirection: 'row', gap: SPACING.sm },
+  sheetBody: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, gap: SPACING.sm },
+  inspectNotice: { flexDirection: 'row', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.sm + 2 },
+  inspectText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text, lineHeight: 18 },
+  codeInput: {
+    ...FIELD,
+    height: 64,
+    fontFamily: FONTS.bold,
+    fontSize: 28,
+    letterSpacing: 10,
     textAlign: 'center',
-    paddingVertical: SPACING.sm,
-  },
-  codeBox: { backgroundColor: COLORS.green[50], borderRadius: RADIUS.md, padding: SPACING.md, marginTop: SPACING.xs },
-  codeLabel: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium },
-  codeValue: { fontSize: FONTS.size.xxl, fontFamily: FONTS.bold, color: COLORS.primaryDark, letterSpacing: 4, marginTop: 4 },
-  codeHint: { fontSize: FONTS.size.xs, color: COLORS.textMuted, marginTop: 4 },
-  incidentTypeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  typeChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: COLORS.gray[100] },
-  typeChipActive: { backgroundColor: COLORS.primary },
-  typeChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight, fontFamily: FONTS.medium, textTransform: 'capitalize' },
-  typeChipTextActive: { color: '#fff' },
+    color: COLORS.text,
+    ...(FIELD.outlineStyle ? { outlineStyle: 'none' } : null),
+  } as any,
+  codeHint: { fontSize: FONTS.size.xs, color: COLORS.textMuted, marginTop: 4, fontFamily: FONTS.regular },
+  infoLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight, fontFamily: FONTS.medium },
   // The wrapper carries the login-style pill; the field inside is bare.
   inputLike: { ...FIELD, paddingVertical: 2, justifyContent: 'center' },
   textInput: { fontFamily: FONTS.regular, fontSize: FONTS.size.md, color: COLORS.text, minHeight: 44, paddingVertical: 8, ...(FIELD.outlineStyle ? { outlineStyle: 'none' } : null) } as any,

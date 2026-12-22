@@ -27,6 +27,23 @@ export interface LiveMapState {
   fitPadding?: { top?: number; bottom?: number };
   /** Extra job pins (transporter map) */
   pins?: MapPin[];
+  /**
+   * Turn-by-turn mode: the map follows the vehicle up close and the page
+   * posts the road route with its turns (`route` message, `steps`).
+   */
+  nav?: boolean;
+}
+
+/** One turn of the road route (OSRM maneuver). */
+export interface RouteStep {
+  type: string;
+  modifier?: string;
+  name?: string;
+  exit?: number;
+  /** metres of this step (from this turn to the next) */
+  distance: number;
+  lat: number;
+  lng: number;
 }
 
 export const LIVE_MAP_HTML = `<!DOCTYPE html>
@@ -76,6 +93,21 @@ export const LIVE_MAP_HTML = `<!DOCTYPE html>
   recenter.onclick = function(){ follow=true; recenter.style.display='none'; fit(true); };
 
   function ll(p){ return [p.lat, p.lng]; }
+  // Metres from p to the drawn road route (nav mode reroutes only when the driver leaves it).
+  var routePts = null;
+  function offRoute(p){
+    if (!routePts || routePts.length < 2) return Infinity;
+    var P = map.project([p.lat, p.lng], 18), best = Infinity;
+    for (var i = 1; i < routePts.length; i++) {
+      var A = map.project(routePts[i-1], 18), B = map.project(routePts[i], 18);
+      var dx = B.x-A.x, dy = B.y-A.y, len = dx*dx+dy*dy, t = len ? ((P.x-A.x)*dx+(P.y-A.y)*dy)/len : 0;
+      t = Math.max(0, Math.min(1, t));
+      var cx = A.x+t*dx-P.x, cy = A.y+t*dy-P.y, d = Math.sqrt(cx*cx+cy*cy);
+      if (d < best) best = d;
+    }
+    // pixels at zoom 18 → metres
+    return best * 156543.03 * Math.cos(p.lat*Math.PI/180) / Math.pow(2, 18);
+  }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 
   function setMarker(m, p, icon, label){
@@ -109,22 +141,36 @@ export const LIVE_MAP_HTML = `<!DOCTYPE html>
     }
     if (!a || !b) { if (routeLine) { map.removeLayer(routeLine); routeLine=null; } return; }
     var key = a.lat.toFixed(3)+','+a.lng.toFixed(3)+'>'+b.lat.toFixed(3)+','+b.lng.toFixed(3);
+    if (state.nav && routePts && a === state.vehicle && offRoute(a) < 60 && lastRouteKey && lastRouteKey.split('>')[1] === key.split('>')[1]) return;
     if (key === lastRouteKey) return;
     lastRouteKey = key;
     var straight = [ll(a), ll(b)];
     if (routeLine) routeLine.setLatLngs(straight); else routeLine = L.polyline(straight, { color:'#00A886', weight:5, opacity:.85 }).addTo(map);
-    fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson')
+    fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson'+(state.nav?'&steps=true':''))
       .then(function(r){ return r.json(); })
       .then(function(j){
         if (key !== lastRouteKey || !j.routes || !j.routes[0]) return;
         var pts = j.routes[0].geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
+        routePts = pts;
         routeLine.setLatLngs(pts);
-        post({ type:'route', distance_km: Math.round(j.routes[0].distance/100)/10, duration_min: Math.max(1, Math.round(j.routes[0].duration/60)) });
+        var steps = [];
+        if (state.nav && j.routes[0].legs && j.routes[0].legs[0]) {
+          steps = j.routes[0].legs[0].steps.map(function(st){ var m = st.maneuver || {}; var loc = m.location || [0,0];
+            return { type: m.type, modifier: m.modifier, exit: m.exit, name: st.name || st.ref || '', distance: st.distance, lat: loc[1], lng: loc[0] }; });
+        }
+        post({ type:'route', distance_km: Math.round(j.routes[0].distance/100)/10, duration_min: Math.max(1, Math.round(j.routes[0].duration/60)), steps: steps });
       }).catch(function(){});
   }
 
   function fit(force){
     if (!follow && !force) return;
+    if (state.nav && state.vehicle) {
+      programmatic = true;
+      map.once('moveend', function(){ programmatic = false; });
+      var z = map.getZoom(); map.setView(ll(state.vehicle), (z >= 15 && z <= 18) ? z : 17, { animate: true });
+      setTimeout(function(){ programmatic = false; }, 800);
+      return;
+    }
     var pts = [];
     [state.pickup, state.destination, state.vehicle].forEach(function(p){ if (p) pts.push(ll(p)); });
     (state.pins||[]).forEach(function(p){ pts.push(ll(p)); });

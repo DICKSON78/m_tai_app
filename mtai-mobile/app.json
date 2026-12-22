@@ -22,7 +22,8 @@
       "package": "com.mtai.app",
       "permissions": [
         "POST_NOTIFICATIONS"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-router",

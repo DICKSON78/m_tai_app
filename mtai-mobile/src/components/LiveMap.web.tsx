@@ -4,7 +4,7 @@ import { LIVE_MAP_HTML } from './liveMapHtml';
 import { COLORS, RADIUS } from '../constants/theme';
 import type { LiveMapProps } from './LiveMap.native';
 
-export type { LiveMapProps, LiveMapState, LatLng, MapPin } from './LiveMap.native';
+export type { LiveMapProps, LiveMapState, LatLng, MapPin, RouteStep } from './LiveMap.native';
 
 export default function LiveMap({ height = 240, style, onPinPress, onRoute, ...state }: LiveMapProps) {
   const frame = useRef<HTMLIFrameElement | null>(null);

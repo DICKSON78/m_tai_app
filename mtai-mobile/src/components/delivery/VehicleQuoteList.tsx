@@ -10,12 +10,19 @@ export interface QuoteOption {
   fare: number;
   drivers_nearby: number;
   pickup_eta_minutes: number | null;
+  /** What the vehicle carries, in plain words */
+  capacity?: string | null;
+  /** false when the load is too big for this vehicle */
+  fits?: boolean;
 }
 
 export interface Quote {
   distance_km: number;
   eta_minutes: number;
   options: QuoteOption[];
+  load_size?: string | null;
+  /** Cheapest vehicle that can carry the load */
+  recommended?: string | null;
 }
 
 export const tzs = (n: number | string | null | undefined) =>
@@ -58,29 +65,44 @@ export default function VehicleQuoteList({
       <Text style={styles.trip}>
         {quote.distance_km} km · about {quote.eta_minutes} min on the road
       </Text>
-      {quote.options.map((o) => {
+      {/* Vehicles that can carry the load first; too-small ones stay visible but can't be picked. */}
+      {[...quote.options].sort((a, b) => Number(b.fits !== false) - Number(a.fits !== false)).map((o) => {
         const on = value === o.vehicle_type;
         const available = o.drivers_nearby > 0;
+        const tooSmall = o.fits === false;
+        const best = !tooSmall && quote.recommended === o.vehicle_type;
         return (
           <TouchableOpacity
             key={o.vehicle_type}
-            style={[styles.row, on && styles.rowOn]}
-            onPress={() => onChange(o.vehicle_type)}
+            style={[styles.row, on && styles.rowOn, tooSmall && styles.rowOff]}
+            onPress={() => !tooSmall && onChange(o.vehicle_type)}
+            disabled={tooSmall}
             activeOpacity={0.85}
             testID={`vehicle-${o.vehicle_type}`}
+            accessibilityState={{ disabled: tooSmall, selected: on }}
           >
-            <View style={[styles.icon, on && styles.iconOn]}>
-              <MaterialIcons name={vehicleIcon(o.vehicle_type)} size={22} color={on ? COLORS.white : COLORS.primaryDark} />
+            <View style={[styles.icon, on && styles.iconOn, tooSmall && styles.iconOff]}>
+              <MaterialIcons name={vehicleIcon(o.vehicle_type)} size={22} color={on ? COLORS.white : tooSmall ? COLORS.gray[400] : COLORS.primaryDark} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>{o.label}</Text>
-              <Text style={[styles.sub, available && { color: COLORS.primaryDark }]}>
-                {available
-                  ? `${o.drivers_nearby} nearby${o.pickup_eta_minutes != null ? ` · ${o.pickup_eta_minutes} min away` : ''}`
-                  : 'None nearby now — we keep looking'}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, tooSmall && styles.textOff]} numberOfLines={1}>{o.label}</Text>
+                {best ? (
+                  <View style={styles.bestPill}>
+                    <Text style={styles.bestText} numberOfLines={1}>Best fit</Text>
+                  </View>
+                ) : null}
+              </View>
+              {o.capacity ? <Text style={[styles.capacity, tooSmall && styles.textOff]} numberOfLines={2}>{o.capacity}</Text> : null}
+              <Text style={[styles.sub, available && !tooSmall && { color: COLORS.primaryDark }, tooSmall && { color: COLORS.error }]} numberOfLines={2}>
+                {tooSmall
+                  ? 'Too small for your load'
+                  : available
+                    ? `${o.drivers_nearby} nearby${o.pickup_eta_minutes != null ? ` · ${o.pickup_eta_minutes} min away` : ''}`
+                    : 'None nearby now — we keep looking'}
               </Text>
             </View>
-            <Text style={[styles.fare, on && { color: COLORS.primaryDark }]}>{tzs(o.fare)}</Text>
+            <Text style={[styles.fare, on && { color: COLORS.primaryDark }, tooSmall && styles.textOff]}>{tzs(o.fare)}</Text>
           </TouchableOpacity>
         );
       })}
@@ -96,6 +118,13 @@ const styles = StyleSheet.create({
   trip: { fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.textLight },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.gray[200], backgroundColor: COLORS.white },
   rowOn: { borderColor: COLORS.primary, backgroundColor: COLORS.teal[50] },
+  rowOff: { backgroundColor: COLORS.gray[50], borderColor: COLORS.gray[100] },
+  iconOff: { backgroundColor: COLORS.gray[100] },
+  textOff: { color: COLORS.gray[400] },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bestPill: { backgroundColor: COLORS.primary, borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 1 },
+  bestText: { fontFamily: FONTS.semibold, fontSize: 10, color: COLORS.white },
+  capacity: { marginTop: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.gray[600] },
   icon: { width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: COLORS.primary + '1A', alignItems: 'center', justifyContent: 'center' },
   iconOn: { backgroundColor: COLORS.primary },
   label: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },

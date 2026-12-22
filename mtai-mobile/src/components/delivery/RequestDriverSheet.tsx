@@ -10,11 +10,12 @@ import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import { SheetIcon } from '../details/DetailKit';
 import VehicleQuoteList, { type Quote, tzs } from './VehicleQuoteList';
+import LoadSizePicker from './LoadSizePicker';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
-  order: { id: number; business_id?: number; delivery_address?: string | null; delivery_latitude?: number | null; delivery_longitude?: number | null; delivery_vehicle_type?: string | null };
+  order: { id: number; business_id?: number; delivery_address?: string | null; delivery_latitude?: number | null; delivery_longitude?: number | null; delivery_vehicle_type?: string | null; delivery_load_size?: string | null };
   onRequested: () => void;
 }
 
@@ -32,6 +33,8 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
   const [needPickup, setNeedPickup] = useState(false);
   const [loading, setLoading] = useState(false);
   const [vehicle, setVehicle] = useState<string | null>(order.delivery_vehicle_type ?? null);
+  // The customer's load size when they gave one; otherwise the shop says it.
+  const [loadSize, setLoadSize] = useState<string | null>(order.delivery_load_size ?? null);
   const [finding, setFinding] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,10 +48,11 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
         ...(pickup ? { pickup_latitude: pickup.lat, pickup_longitude: pickup.lng } : { business_id: order.business_id }),
         destination_latitude: dest.lat,
         destination_longitude: dest.lng,
+        load_size: loadSize ?? undefined,
       });
       setQuote(res.data);
       setNeedPickup(false);
-      setVehicle((v) => v ?? res.data.options?.find((o: any) => o.drivers_nearby > 0)?.vehicle_type ?? res.data.options?.[0]?.vehicle_type ?? null);
+      setVehicle((v) => (v && res.data.options?.some((o: any) => o.vehicle_type === v && o.fits !== false) ? v : null));
     } catch (e: any) {
       setQuote(null);
       if (e?.response?.status === 422 && !pickup) setNeedPickup(true);
@@ -56,7 +60,7 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
     } finally {
       setLoading(false);
     }
-  }, [dest, pickup, order.business_id]);
+  }, [dest, pickup, order.business_id, loadSize]);
 
   useEffect(() => {
     if (visible) void loadQuote();
@@ -78,12 +82,13 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
   };
 
   const request = async () => {
-    if (!vehicle || !dest) return;
+    if (!vehicle || !dest || !loadSize) return;
     setSending(true);
     setError(null);
     try {
       await api.post(`/orders/${order.id}/request-driver`, {
         vehicle_type: vehicle,
+        load_size: loadSize,
         ...(pickup ? { pickup_latitude: pickup.lat, pickup_longitude: pickup.lng } : {}),
         destination: address.trim() || undefined,
         destination_latitude: dest.lat,
@@ -109,13 +114,13 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
       leading={<SheetIcon icon="local-shipping" />}
       testID="request-driver-sheet"
       footer={
-        <View style={{ paddingHorizontal: SPACING.lg }}>
+        <View style={{ flex: 1 }}>
           <Button
             title={chosen ? `Request ${chosen.label} · ${tzs(chosen.fare)}` : 'Request driver'}
             size="lg"
             onPress={request}
             loading={sending}
-            disabled={!chosen || !dest}
+            disabled={!chosen || !dest || !loadSize || chosen.fits === false}
             testID="request-driver-submit"
           />
         </View>
@@ -158,8 +163,14 @@ export default function RequestDriverSheet({ visible, onClose, order, onRequeste
 
         {dest ? (
           <>
-            <Text style={[styles.label, { marginTop: SPACING.md }]}>Vehicle</Text>
-            <VehicleQuoteList quote={quote} loading={loading} error={needPickup ? null : quoteError} value={vehicle} onChange={setVehicle} />
+            <Text style={[styles.label, { marginTop: SPACING.md }]}>How big is the load?</Text>
+            <LoadSizePicker value={loadSize} onChange={setLoadSize} />
+            {loadSize ? (
+              <>
+                <Text style={[styles.label, { marginTop: SPACING.md }]}>Vehicle</Text>
+                <VehicleQuoteList quote={quote} loading={loading} error={needPickup ? null : quoteError} value={vehicle} onChange={setVehicle} />
+              </>
+            ) : null}
           </>
         ) : null}
 

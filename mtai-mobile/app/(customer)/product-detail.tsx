@@ -7,6 +7,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -83,6 +84,8 @@ function formatReviewDate(iso?: string): string {
 export default function ProductDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Small phones: the price is already on the page, so the button keeps a short label.
+  const narrow = useWindowDimensions().width < 360;
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const productId = Array.isArray(params.id) ? params.id[0] : params.id;
 
@@ -537,7 +540,7 @@ export default function ProductDetailScreen() {
           </View>
 
           <Button
-            title={justAdded ? 'Added to Cart' : `Add to Cart · ${formatTZS(lineTotal)}`}
+            title={justAdded ? 'Added to Cart' : narrow ? 'Add to Cart' : `Add to Cart · ${formatTZS(lineTotal)}`}
             onPress={handleAddToCart}
             size="lg"
             loading={false}
@@ -944,7 +947,7 @@ const styles = StyleSheet.create({
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
+    gap: SPACING.sm + 4,
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.md,

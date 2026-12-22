@@ -171,6 +171,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    // Stop this device getting the account's alerts (loaded lazily: the hook imports this store).
+    try { await require('../hooks/usePushNotifications').unlinkPushDevice(); } catch {}
     try { await api.post('/logout'); } catch {}
     await clearAuth();
     setGuestStorage(false);
