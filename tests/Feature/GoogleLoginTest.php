@@ -110,9 +110,4 @@ class GoogleLoginTest extends TestCase
             ->assertStatus(422);
         $this->assertDatabaseMissing('users', ['email' => 'new.google.user@example.com']);
     }
-
-    public function test_callback_page_is_served(): void
-    {
-        $this->get('/auth/google/callback')->assertOk()->assertSee('mtai-google-signin', false);
-    }
 }

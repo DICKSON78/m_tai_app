@@ -37,7 +37,7 @@ return [
 
     'google' => [
         // OAuth client id(s) whose Google ID tokens we accept (comma separated). The web client id is public.
-        'client_id' => env('GOOGLE_CLIENT_ID', '539619482591-r20de5oac4717olku4hl6cov8jpqpq6p.apps.googleusercontent.com'),
+        'client_id' => env('GOOGLE_CLIENT_ID', '10222396465-9a0qnh980bg1q25jr58ir3nnhsin1mga.apps.googleusercontent.com'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
@@ -45,7 +45,7 @@ return [
     'firebase' => [
         'api_key' => env('FIREBASE_API_KEY'),
         // Public project id (also in the web bundle); the backend verifies Google ID tokens against it.
-        'project_id' => env('FIREBASE_PROJECT_ID', 'mtai-49d4b'),
+        'project_id' => env('FIREBASE_PROJECT_ID', 'mtai-245ef'),
         'auth_domain' => env('FIREBASE_AUTH_DOMAIN'),
         'app_id' => env('FIREBASE_APP_ID'),
         'storage_bucket' => env('FIREBASE_STORAGE_BUCKET'),

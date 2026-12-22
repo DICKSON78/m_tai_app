@@ -55,12 +55,12 @@ export default function LoginPage() {
             const userData = await loginWithGoogle();
             redirectByRole(userData.role);
         } catch (err) {
-            if (err?.code === 'cancelled') return;
+            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') return;
             console.error('Google login failed:', err);
-            setError(err?.response?.data?.errors?.id_token?.[0]
+            const msg = err?.response?.data?.errors?.id_token?.[0]
                 || err?.response?.data?.message
-                || err?.message
-                || 'Google sign-in failed. Please try again.');
+                || 'Google sign-in failed. Please try again.';
+            setError(msg);
         } finally {
             setGoogleLoading(false);
         }

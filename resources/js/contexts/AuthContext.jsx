@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
 import { getToken, saveSession, saveUser, clearSession } from '../services/tokenStore';
-import { googleSignInPopup } from '../services/googleAuth';
+import { auth, googleProvider, signInWithPopup, signOut as fbSignOut } from '../services/firebase';
 
 const AuthContext = createContext(null);
 const IDLE_TIMEOUT = 5 * 60 * 1000; // 5 minutes in ms
@@ -99,8 +99,9 @@ export function AuthProvider({ children }) {
     };
 
     const loginWithGoogle = async () => {
-        const { idToken, nonce } = await googleSignInPopup();
-        const response = await api.post('/auth/google', { id_token: idToken, nonce });
+        const result = await signInWithPopup(auth, googleProvider);
+        const idToken = await result.user.getIdToken();
+        const response = await api.post('/auth/google', { id_token: idToken });
         const { user: userData, token } = response.data;
         saveSession(token, userData);
         setUser(userData);
@@ -128,6 +129,7 @@ export function AuthProvider({ children }) {
     const logout = async () => {
         clearIdleTimer();
         try { await api.post('/logout'); } catch (e) {}
+        try { await fbSignOut(auth); } catch (e) {}
         clearSession();
         setUser(null);
     };
