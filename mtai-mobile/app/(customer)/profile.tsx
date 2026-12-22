@@ -143,7 +143,7 @@ export default function ProfileScreen() {
           contact={user?.email || user?.phone || ''}
           eyebrow={isPersonal ? 'M-TAI • PERSONAL SHOP' : 'M-TAI • MARKETPLACE'}
           icon="shopping-bag"
-          avatarUri={(user as any)?.avatar}
+          avatarUri={user?.avatar}
           style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
         />
 

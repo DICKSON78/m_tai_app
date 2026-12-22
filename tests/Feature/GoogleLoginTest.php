@@ -37,6 +37,7 @@ class GoogleLoginTest extends TestCase
             'sub' => 'google-uid-1',
             'email' => 'new.google.user@example.com',
             'name' => 'Google User',
+            'picture' => 'https://lh3.googleusercontent.com/a/pic-1',
             'iat' => time(),
             'exp' => time() + 3600,
         ], $overrides);
@@ -109,5 +110,16 @@ class GoogleLoginTest extends TestCase
         $this->postJson('/api/auth/google', ['id_token' => $this->googleToken(['email_verified' => false])])
             ->assertStatus(422);
         $this->assertDatabaseMissing('users', ['email' => 'new.google.user@example.com']);
+    }
+
+    public function test_google_picture_becomes_the_avatar_but_never_replaces_an_upload(): void
+    {
+        $this->postJson('/api/auth/google', ['id_token' => $this->token()])
+            ->assertOk()->assertJsonPath('user.avatar', 'https://lh3.googleusercontent.com/a/pic-1');
+
+        $linked = User::factory()->create(['email' => 'up@example.com', 'avatar' => 'avatars/me.jpg']);
+        $res = $this->postJson('/api/auth/google', ['id_token' => $this->token(['sub' => 'google-uid-2', 'email' => 'up@example.com'])])->assertOk();
+        $this->assertStringEndsWith('/storage/avatars/me.jpg', $res->json('user.avatar'));
+        $this->assertSame('avatars/me.jpg', $linked->fresh()->getRawOriginal('avatar'));
     }
 }

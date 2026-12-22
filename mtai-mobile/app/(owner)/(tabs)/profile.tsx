@@ -351,6 +351,7 @@ export default function OwnerProfileScreen() {
         <ProfileCover
           name={name}
           role="Business Owner"
+          avatarUri={user?.avatar}
           contact={[businessName, email].filter(Boolean).join(' · ')}
           eyebrow="M-TAI • BUSINESS"
           icon="storefront"

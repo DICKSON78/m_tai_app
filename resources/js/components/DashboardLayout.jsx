@@ -6,7 +6,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Badge } from './ui/badge';
-import { Avatar, AvatarFallback } from './ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -562,6 +562,7 @@ export default function DashboardLayout({ children }) {
                 <Separator className="bg-white/10 my-2" />
                 <div className="flex items-center gap-3 px-3 py-2.5">
                     <Avatar className="h-9 w-9 border-2 border-white/20">
+                        {user?.avatar ? <AvatarImage src={user.avatar} alt="" referrerPolicy="no-referrer" className="object-cover" /> : null}
                         <AvatarFallback className="text-white text-xs font-bold"
                                         style={{ background: 'linear-gradient(135deg, #00D4AA, #00b894)' }}>
                             {userInitials}
@@ -690,6 +691,7 @@ export default function DashboardLayout({ children }) {
                             <DropdownMenuTrigger asChild>
                                 <button className="flex items-center gap-2.5 pl-1 pr-3 py-1 rounded-full hover:bg-gray-100 transition-colors">
                                     <Avatar className="h-8 w-8 border-2 border-primary/30">
+                                        {user?.avatar ? <AvatarImage src={user.avatar} alt="" referrerPolicy="no-referrer" className="object-cover" /> : null}
                                         <AvatarFallback className="text-white text-xs font-bold"
                                                         style={{ background: 'linear-gradient(135deg, #00D4AA, #00b894)' }}>
                                             {userInitials}

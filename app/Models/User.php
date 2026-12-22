@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -20,6 +21,20 @@ class User extends Authenticatable
     ];
 
     protected $hidden = ['password', 'remember_token'];
+
+    /** Avatar as a full URL: Google profile pictures are already absolute, uploads are stored as paths. */
+    protected function avatar(): Attribute
+    {
+        return Attribute::make(get: function ($value) {
+            if (! $value) {
+                return null;
+            }
+
+            return preg_match('#^https?://#i', $value)
+                ? $value
+                : url(\Illuminate\Support\Facades\Storage::disk('public')->url($value));
+        });
+    }
 
     protected function casts(): array
     {

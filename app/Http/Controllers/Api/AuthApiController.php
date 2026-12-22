@@ -111,10 +111,17 @@ class AuthApiController extends Controller
             $user = User::where('email', $email)->first();
             if ($user && !$user->google_id) {
                 // Link an existing account that was created with a password.
-                $user->update([
-                    'google_id' => $googleId,
-                    'avatar' => $avatar ?: $user->avatar,
-                ]);
+                $user->update(['google_id' => $googleId]);
+            }
+        }
+
+        // Show the Google profile picture, unless the user uploaded their own photo.
+        if ($user && $avatar) {
+            $current = $user->getRawOriginal('avatar');
+            if (!$current || str_contains($current, 'googleusercontent.com')) {
+                if ($current !== $avatar) {
+                    $user->update(['avatar' => $avatar]);
+                }
             }
         }
 

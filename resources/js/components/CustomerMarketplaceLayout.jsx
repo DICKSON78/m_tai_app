@@ -198,14 +198,18 @@ export default function CustomerMarketplaceLayout({ children, personal = false }
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <button className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black text-[#0A140C] shrink-0 bg-gradient-to-r from-[#00D4AA] to-[#00B894] hover:shadow-lg hover:shadow-[#00D4AA]/25 transition-all" aria-label="Account">
-                                        {avatarInitial}
+                                        {user?.avatar
+                                            ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-cover" />
+                                            : avatarInitial}
                                     </button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-60">
                                     <DropdownMenuLabel>
                                         <div className="flex items-center gap-3">
-                                            <span className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black text-[#0A140C] shrink-0 bg-gradient-to-r from-[#00D4AA] to-[#00B894]">
-                                                {avatarInitial}
+                                            <span className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black text-[#0A140C] shrink-0 bg-gradient-to-r from-[#00D4AA] to-[#00B894] overflow-hidden">
+                                                {user?.avatar
+                                                    ? <img src={user.avatar} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                                                    : avatarInitial}
                                             </span>
                                             <div className="min-w-0">
                                                 <p className="font-semibold truncate">{user?.name || 'Customer'}</p>
