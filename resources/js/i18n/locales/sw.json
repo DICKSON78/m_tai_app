@@ -108,7 +108,9 @@
     "remember_password": "Unakumbuka nenosiri yako?",
     "guest_device": "Kifaa cha pamoja au cha kuazima",
     "guest_device_hint": "Hakuna kinachohifadhiwa kwenye kifaa hiki, na utatolewa baada ya dakika 10 bila shughuli au ukifunga kichupo.",
-    "login": "Ingia"
+    "login": "Ingia",
+    "driver": "Dereva",
+    "driver_desc": "Safirisha mizigo ya maduka na wateja, upate kipato kila safari."
   },
   "personal": {
     "shop": "Duka la Kibinafsi",

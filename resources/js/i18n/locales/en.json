@@ -108,7 +108,9 @@
     "remember_password": "Remember your password?",
     "guest_device": "Shared or borrowed device",
     "guest_device_hint": "Nothing is saved on this device, and you're signed out after 10 minutes of inactivity or when the tab closes.",
-    "login": "Login"
+    "login": "Login",
+    "driver": "Driver",
+    "driver_desc": "Deliver goods for shops and customers and earn on every trip."
   },
   "personal": {
     "shop": "Personal Shop",

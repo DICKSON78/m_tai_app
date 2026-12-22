@@ -134,7 +134,7 @@ export function AuthProvider({ children }) {
     };
 
     const register = async (data, type) => {
-        const endpoint = type === 'customer' ? '/register/customer' : '/register/seller';
+        const endpoint = type === 'customer' ? '/register/customer' : type === 'transporter' ? '/register/transporter' : '/register/seller';
         try {
             const response = await api.post(endpoint, { ...data, device_id: getDeviceId(), device_name: deviceName() });
             if (response.data?.otp_required) return { otpRequired: true, ...response.data };

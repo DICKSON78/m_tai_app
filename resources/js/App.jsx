@@ -24,6 +24,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterTypePage from './pages/auth/RegisterTypePage';
 import RegisterCustomerPage from './pages/auth/RegisterCustomerPage';
 import RegisterSellerPage from './pages/auth/RegisterSellerPage';
+import RegisterDriverPage from './pages/auth/RegisterDriverPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 
@@ -269,6 +270,7 @@ function AppRoutes() {
             <Route path="/register" element={<GuestRoute><RegisterTypePage /></GuestRoute>} />
             <Route path="/register/customer" element={<GuestRoute><RegisterCustomerPage /></GuestRoute>} />
             <Route path="/register/seller" element={<GuestRoute><RegisterSellerPage /></GuestRoute>} />
+            <Route path="/register/driver" element={<GuestRoute><RegisterDriverPage /></GuestRoute>} />
             <Route path="/forgot-password" element={<GuestRoute><ForgotPasswordPage /></GuestRoute>} />
             <Route path="/reset-password" element={<GuestRoute><ResetPasswordPage /></GuestRoute>} />
 
