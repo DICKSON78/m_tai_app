@@ -73,7 +73,7 @@ class SupplierController extends Controller
             'priceLists' => fn($q) => $q->where('is_active', true),
         ]);
 
-        $supplier->load_count('purchaseOrders', 'invoices', 'payments');
+        $supplier->loadCount('purchaseOrders', 'invoices', 'payments');
         $supplier->stats = [
             'total_orders' => $supplier->purchase_orders_count,
             'total_invoices' => $supplier->invoices_count,

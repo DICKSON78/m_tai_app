@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 
 class CrmController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsBusinessRecords;
+
     private function businessId(Request $r): int
     {
         $id = $r->user()->current_business_id ?? $r->user()->businesses()->first()?->id;
@@ -61,6 +63,7 @@ class CrmController extends Controller
 
     public function updateLead(Request $request, Lead $lead)
     {
+        $this->ensureOwnsBusiness($lead->business_id);
         $v = $request->validate([
             'name' => 'sometimes|string|max:255',
             'email' => 'nullable|email',
@@ -78,6 +81,7 @@ class CrmController extends Controller
 
     public function destroyLead(Lead $lead)
     {
+        $this->ensureOwnsBusiness($lead->business_id);
         $lead->activities()->delete();
         $lead->deals()->delete();
         $lead->delete();
@@ -119,6 +123,7 @@ class CrmController extends Controller
 
     public function updateDeal(Request $request, CrmDeal $deal)
     {
+        $this->ensureOwnsBusiness($deal->business_id);
         $v = $request->validate([
             'title' => 'sometimes|string|max:255',
             'amount' => 'nullable|numeric|min:0',
@@ -133,6 +138,7 @@ class CrmController extends Controller
 
     public function destroyDeal(CrmDeal $deal)
     {
+        $this->ensureOwnsBusiness($deal->business_id);
         $deal->delete();
 
         return response()->json(['message' => 'Deal deleted']);
@@ -173,6 +179,7 @@ class CrmController extends Controller
 
     public function completeActivity(CrmActivity $activity)
     {
+        $this->ensureOwnsBusiness($activity->business_id);
         $activity->update(['completed' => true]);
 
         return response()->json($activity);
@@ -180,6 +187,7 @@ class CrmController extends Controller
 
     public function destroyActivity(CrmActivity $activity)
     {
+        $this->ensureOwnsBusiness($activity->business_id);
         $activity->delete();
 
         return response()->json(['message' => 'Activity deleted']);
@@ -214,6 +222,7 @@ class CrmController extends Controller
 
     public function updateCampaign(Request $request, CrmCampaign $campaign)
     {
+        $this->ensureOwnsBusiness($campaign->business_id);
         $v = $request->validate([
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
@@ -230,6 +239,7 @@ class CrmController extends Controller
 
     public function destroyCampaign(CrmCampaign $campaign)
     {
+        $this->ensureOwnsBusiness($campaign->business_id);
         $campaign->delete();
 
         return response()->json(['message' => 'Campaign deleted']);

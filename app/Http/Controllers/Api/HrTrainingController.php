@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 
 class HrTrainingController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsBusinessRecords;
+
     public function index(Request $request)
     {
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -40,11 +42,13 @@ class HrTrainingController extends Controller
 
     public function show(Request $request, TrainingProgram $trainingProgram)
     {
+        $this->ensureOwnsBusiness($trainingProgram->business_id);
         return response()->json($trainingProgram->load('enrollments.employee:id,first_name,last_name,employee_number'));
     }
 
     public function update(Request $request, TrainingProgram $trainingProgram)
     {
+        $this->ensureOwnsBusiness($trainingProgram->business_id);
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
@@ -56,7 +60,9 @@ class HrTrainingController extends Controller
 
     public function enroll(Request $request, TrainingProgram $trainingProgram)
     {
+        $this->ensureOwnsBusiness($trainingProgram->business_id);
         $validated = $request->validate(['employee_id' => 'required|exists:hr_employees,id']);
+        $this->ensureEmployeesIn($trainingProgram->business_id, $validated['employee_id']);
         $enrollment = TrainingEnrollment::create([
             'training_program_id' => $trainingProgram->id,
             'employee_id' => $validated['employee_id'],
@@ -68,6 +74,7 @@ class HrTrainingController extends Controller
 
     public function destroy(Request $request, TrainingProgram $trainingProgram)
     {
+        $this->ensureOwnsBusiness($trainingProgram->business_id);
         $trainingProgram->enrollments()->delete();
         $trainingProgram->delete();
         return response()->json(['message' => 'Training program deleted']);

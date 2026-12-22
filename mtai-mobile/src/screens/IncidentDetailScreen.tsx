@@ -39,6 +39,12 @@ export default function IncidentDetailScreen() {
   const [disputeReason, setDisputeReason] = useState('');
 
   const load = useCallback(async () => {
+    if (!id) {
+      // Opened without a report (e.g. a stale link): nothing to fetch.
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const res = await api.get(`/incidents/${id}`);
       setIncident(res.data?.data ?? res.data);

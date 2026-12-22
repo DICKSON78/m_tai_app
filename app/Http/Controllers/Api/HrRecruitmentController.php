@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 
 class HrRecruitmentController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsBusinessRecords;
+
     public function index(Request $request)
     {
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -40,11 +42,13 @@ class HrRecruitmentController extends Controller
 
     public function show(Request $request, JobPosting $jobPosting)
     {
+        $this->ensureOwnsBusiness($jobPosting->business_id);
         return response()->json($jobPosting->load('applications', 'department:id,name'));
     }
 
     public function update(Request $request, JobPosting $jobPosting)
     {
+        $this->ensureOwnsBusiness($jobPosting->business_id);
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string',
@@ -56,6 +60,7 @@ class HrRecruitmentController extends Controller
 
     public function applications(Request $request, JobPosting $jobPosting)
     {
+        $this->ensureOwnsBusiness($jobPosting->business_id);
         $applications = $jobPosting->applications()
             ->when($request->status, fn($q, $v) => $q->where('status', $v))
             ->orderBy('created_at', 'desc')
@@ -65,6 +70,7 @@ class HrRecruitmentController extends Controller
 
     public function storeApplication(Request $request, JobPosting $jobPosting)
     {
+        $this->ensureOwnsBusiness($jobPosting->business_id);
         $validated = $request->validate([
             'candidate_name' => 'required|string|max:255',
             'candidate_email' => 'required|email|max:255',
@@ -80,6 +86,7 @@ class HrRecruitmentController extends Controller
 
     public function updateApplication(Request $request, JobApplication $jobApplication)
     {
+        $this->ensureOwnsBusiness($jobApplication->jobPosting?->business_id);
         $validated = $request->validate([
             'status' => 'sometimes|in:pending,reviewed,shortlisted,interview,hired,rejected',
             'notes' => 'nullable|string',
@@ -90,6 +97,7 @@ class HrRecruitmentController extends Controller
 
     public function destroy(Request $request, JobPosting $jobPosting)
     {
+        $this->ensureOwnsBusiness($jobPosting->business_id);
         $jobPosting->applications()->delete();
         $jobPosting->delete();
         return response()->json(['message' => 'Job posting deleted']);

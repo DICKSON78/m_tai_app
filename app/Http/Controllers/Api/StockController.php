@@ -129,6 +129,9 @@ class StockController extends Controller
 
     public function productMovements(Request $request, Product $product)
     {
+        // Only the shop that owns the product may read its stock history.
+        $this->authorizeBusiness($request, $product->business()->firstOrFail());
+
         $movements = $product->stockMovements()
             ->with('movedBy:id,name')
             ->orderBy('created_at', 'desc')

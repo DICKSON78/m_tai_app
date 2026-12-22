@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 
 class HrPerformanceController extends Controller
 {
+    use \App\Http\Controllers\Concerns\GuardsBusinessRecords;
+
     public function index(Request $request)
     {
         $businessId = $request->user()->current_business_id ?? $request->user()->businesses()->first()?->id;
@@ -31,6 +33,7 @@ class HrPerformanceController extends Controller
             'goals' => 'nullable|string',
             'comments' => 'nullable|string',
         ]);
+        $this->ensureEmployeesIn((int) ($request->user()->current_business_id ?? $request->user()->businesses()->first()?->id), $validated['employee_id'], $validated['reviewer_id']);
         $validated['status'] = 'draft';
         $review = PerformanceReview::create($validated);
         return response()->json($review, 201);
@@ -38,11 +41,13 @@ class HrPerformanceController extends Controller
 
     public function show(Request $request, PerformanceReview $performanceReview)
     {
+        $this->ensureOwnsBusiness($performanceReview->employee?->business_id);
         return response()->json($performanceReview->load('employee', 'reviewer'));
     }
 
     public function update(Request $request, PerformanceReview $performanceReview)
     {
+        $this->ensureOwnsBusiness($performanceReview->employee?->business_id);
         $validated = $request->validate([
             'rating' => 'sometimes|in:exceptional,exceeds,meets,needs_improvement,unsatisfactory',
             'strengths' => 'nullable|string',
@@ -57,6 +62,7 @@ class HrPerformanceController extends Controller
 
     public function destroy(Request $request, PerformanceReview $performanceReview)
     {
+        $this->ensureOwnsBusiness($performanceReview->employee?->business_id);
         $performanceReview->delete();
         return response()->json(['message' => 'Performance review deleted']);
     }
