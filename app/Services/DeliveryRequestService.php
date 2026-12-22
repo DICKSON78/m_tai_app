@@ -67,7 +67,7 @@ class DeliveryRequestService
         $delivery = $order->deliveries()->create([
             'business_id' => $order->business_id,
             'customer_id' => $order->customer_id,
-            'goods_category' => $business?->business_category ?: 'Order',
+            'goods_category' => 'listed', // goods from the shop's own catalogue (column is an enum in MySQL)
             'item_description' => $description !== '' ? mb_substr($description, 0, 1000) : __('Order :code', ['code' => $order->transaction_code]),
             'quantity' => max(1, (int) round($items->sum('quantity'))),
             'pickup_location' => $business ? ($business->business_name.' — '.$this->fares->businessAddress($business)) : '-',
