@@ -143,7 +143,7 @@ export function AuthProvider({ children }) {
             const serverMsg = err?.response?.data?.message;
             const serverErrors = err?.response?.data?.errors;
             const firstError = serverErrors ? Object.values(serverErrors).flat()[0] : null;
-            return { message: serverMsg || firstError || 'Registration failed' };
+            return { message: serverMsg || firstError || 'Registration failed', errors: serverErrors };
         }
     };
 

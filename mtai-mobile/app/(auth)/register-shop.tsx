@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
+import BottomSheet from '../../src/components/BottomSheet';
+import { SheetIcon } from '../../src/components/details/DetailKit';
 import AlertModal from '../../src/components/AlertModal';
 import Button from '../../src/components/Button';
 import ChipGroup from '../../src/components/ChipGroup';
@@ -31,7 +33,15 @@ const BUSINESS_TYPES = [
   { key: 'sole_proprietor', label: 'Sole proprietor' },
   { key: 'partnership', label: 'Partnership' },
   { key: 'limited_company', label: 'Limited company' },
+  { key: 'corporation', label: 'Corporation' },
   { key: 'other', label: 'Other' },
+];
+
+// Same two seller types as the web sign-up (Individual Seller / Business Seller).
+type SellerType = 'individual' | 'business';
+const SELLER_TYPES: { key: SellerType; title: string; text: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [
+  { key: 'individual', title: 'Individual Seller', text: 'Sell as a person without a registered business entity.', icon: 'person' },
+  { key: 'business', title: 'Business Seller', text: 'Sell under a registered business entity (company, partnership).', icon: 'business' },
 ];
 
 const STEPS = [
@@ -60,6 +70,8 @@ export default function RegisterShopScreen() {
   // Signed up with Google: verified email, no password needed.
   const [googleToken, setGoogleToken] = useState<string | null>(null);
 
+  const [sellerType, setSellerType] = useState<SellerType | null>(null);
+  const [typeSheet, setTypeSheet] = useState(true);
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [businessType, setBusinessType] = useState<string | null>('sole_proprietor');
@@ -95,7 +107,7 @@ export default function RegisterShopScreen() {
       if (!googleToken && password.length < 8) e.password = 'Password must be at least 8 characters';
       if (!googleToken && password !== confirm) e.confirm = 'Passwords do not match';
     } else if (s === 1) {
-      if (!shopName.trim()) e.shopName = 'Shop name is required';
+      if (sellerType === 'business' && !shopName.trim()) e.shopName = 'Business name is required';
       if (!category) e.category = 'Choose what you sell';
     } else {
       if (!region) e.region = 'Choose a region';
@@ -107,9 +119,17 @@ export default function RegisterShopScreen() {
   };
 
   const next = () => {
+    if (!sellerType) return setTypeSheet(true);
     if (!validate(step)) return;
     if (step < 2) setStep(step + 1);
     else void submit();
+  };
+
+  const pickType = (t: SellerType) => {
+    setSellerType(t);
+    if (t === 'individual') setBusinessType('sole_proprietor');
+    clear('shopName');
+    setTypeSheet(false);
   };
 
   const back = () => {
@@ -128,8 +148,9 @@ export default function RegisterShopScreen() {
         password: googleToken ? undefined : password,
         password_confirmation: googleToken ? undefined : confirm,
         google_id_token: googleToken ?? undefined,
-        business_name: shopName.trim(),
-        business_type: businessType ?? 'other',
+        // Same defaults as the web: an individual's shop is "<name>'s Business", sole proprietor.
+        business_name: shopName.trim() || `${name.trim()}'s Business`,
+        business_type: sellerType === 'individual' ? 'sole_proprietor' : businessType ?? 'sole_proprietor',
         business_category: category,
         region: region?.name,
         district: district?.name,
@@ -183,6 +204,16 @@ export default function RegisterShopScreen() {
               ))}
             </View>
 
+            {sellerType ? (
+              <TouchableOpacity style={styles.typeChip} onPress={() => setTypeSheet(true)} testID="seller-type-change">
+                <MaterialIcons name={sellerType === 'business' ? 'business' : 'person'} size={18} color={COLORS.primaryDark} />
+                <Text style={styles.typeChipText}>
+                  Selling as <Text style={styles.typeChipStrong}>{sellerType === 'business' ? 'Business Seller' : 'Individual Seller'}</Text>
+                </Text>
+                <Text style={styles.googleLinkedLink}>Change</Text>
+              </TouchableOpacity>
+            ) : null}
+
             {step === 0 ? (
               <>
                 <Input label="Fullname" value={name} onChangeText={(v) => { setName(v); clear('name'); }} placeholder="Owner's full name" error={errors.name} icon={icon('person-outline')} style={styles.field} />
@@ -218,12 +249,24 @@ export default function RegisterShopScreen() {
 
             {step === 1 ? (
               <>
-                <Input label="Shop name" value={shopName} onChangeText={(v) => { setShopName(v); clear('shopName'); }} placeholder="e.g. Mama Asha Supermarket" error={errors.shopName} icon={icon('storefront')} style={styles.field} />
+                <Input
+                  label={sellerType === 'business' ? 'Business name' : 'Shop name (optional)'}
+                  value={shopName}
+                  onChangeText={(v) => { setShopName(v); clear('shopName'); }}
+                  placeholder={sellerType === 'business' ? 'e.g. Mama Asha Supermarket Ltd' : `e.g. ${name.trim() || 'Asha'}'s Business`}
+                  error={errors.shopName}
+                  icon={icon(sellerType === 'business' ? 'business' : 'storefront')}
+                  style={styles.field}
+                />
                 <Text style={styles.label}>What do you sell?</Text>
                 <ChipGroup options={CATEGORIES} value={category} onChange={(v) => { setCategory(v); clear('category'); }} testIDPrefix="shop-category" />
                 {errors.category ? <Text style={styles.error}>{errors.category}</Text> : null}
-                <Text style={[styles.label, { marginTop: SPACING.lg }]}>Business type</Text>
-                <ChipGroup options={BUSINESS_TYPES} value={businessType} onChange={setBusinessType} />
+                {sellerType === 'business' ? (
+                  <>
+                    <Text style={[styles.label, { marginTop: SPACING.lg }]}>Business type</Text>
+                    <ChipGroup options={BUSINESS_TYPES} value={businessType} onChange={setBusinessType} testIDPrefix="business-type" />
+                  </>
+                ) : null}
               </>
             ) : null}
 
@@ -303,6 +346,36 @@ export default function RegisterShopScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      <BottomSheet
+        visible={typeSheet}
+        onClose={() => {
+          setTypeSheet(false);
+          if (!sellerType) back();
+        }}
+        title="How do you sell?"
+        subtitle="Choose your seller type to get started"
+        leading={<SheetIcon icon="storefront" />}
+        testID="seller-type-sheet"
+      >
+        <View style={styles.typeBody}>
+        {SELLER_TYPES.map((t) => {
+          const on = sellerType === t.key;
+          return (
+            <TouchableOpacity key={t.key} style={[styles.typeCard, on && styles.typeCardOn]} onPress={() => pickType(t.key)} activeOpacity={0.85} testID={`seller-type-${t.key}`}>
+              <View style={styles.typeIcon}>
+                <MaterialIcons name={t.icon} size={24} color={COLORS.primaryDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.typeTitle}>{t.title}</Text>
+                <Text style={styles.typeText}>{t.text}</Text>
+              </View>
+              <MaterialIcons name={on ? 'check-circle' : 'chevron-right'} size={22} color={on ? COLORS.primary : COLORS.gray[400]} />
+            </TouchableOpacity>
+          );
+        })}
+        </View>
+      </BottomSheet>
+
       <AlertModal
         visible={alert !== null}
         type="error"
@@ -320,6 +393,15 @@ const styles = StyleSheet.create({
   googleLinkedText: { flex: 1, fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.text },
   googleLinkedLink: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primary },
   root: { flex: 1, backgroundColor: COLORS.background },
+  typeChip: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, marginBottom: SPACING.md },
+  typeChipText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.text },
+  typeChipStrong: { fontFamily: FONTS.semibold, color: COLORS.primaryDark },
+  typeBody: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
+  typeCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.gray[200], backgroundColor: COLORS.white, marginBottom: SPACING.md },
+  typeCardOn: { borderColor: COLORS.primary, backgroundColor: COLORS.teal[50] },
+  typeIcon: { width: 48, height: 48, borderRadius: RADIUS.md, backgroundColor: COLORS.primary + '1A', alignItems: 'center', justifyContent: 'center' },
+  typeTitle: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  typeText: { marginTop: 2, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, lineHeight: 18, color: COLORS.textLight },
   sheet: {
     flex: 1,
     marginTop: -28,

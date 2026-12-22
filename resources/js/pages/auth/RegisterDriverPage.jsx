@@ -34,6 +34,31 @@ export default function RegisterDriverPage() {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const [otp, setOtp] = useState(null);
+    // Same 3 steps as the app: account -> vehicle -> where you work.
+    const [step, setStep] = useState(1);
+    const [stepDir, setStepDir] = useState('left');
+    const [animKey, setAnimKey] = useState(0);
+
+    const goStep = (s, dir) => {
+        setError('');
+        setStepDir(dir);
+        setStep(s);
+        setAnimKey((k) => k + 1);
+    };
+
+    const accountNext = (e) => {
+        e.preventDefault();
+        if (!googleToken && form.password.length < 6) return setError('Password must be at least 6 characters');
+        if (!googleToken && form.password !== form.confirmPassword) return setError('Passwords do not match');
+        goStep(2, 'left');
+    };
+
+    const enter = stepDir === 'left' ? 'step-enter-left' : 'step-enter-right';
+    const backBtn = (to) => (
+        <button type="button" onClick={() => goStep(to, 'right')} className="flex-1 py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-all">
+            ← Back
+        </button>
+    );
 
     const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -52,9 +77,6 @@ export default function RegisterDriverPage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
-        if (!googleToken && form.password.length < 6) return setError('Password must be at least 6 characters');
-        if (!googleToken && form.password !== form.confirmPassword) return setError('Passwords do not match');
-
         setLoading(true);
         try {
             const result = await register({
@@ -71,7 +93,11 @@ export default function RegisterDriverPage() {
 
             if (result?.otpRequired) return setOtp(result);
             if (result?.id) window.location.href = '/transporter/dashboard';
-            else setError(result?.message || 'Registration failed. Please try again.');
+            else {
+                setError(result?.message || 'Registration failed. Please try again.');
+                // Account fields (e.g. email taken) live on step 1.
+                if (result?.errors && ['name', 'email', 'phone', 'password'].some((f) => result.errors[f])) goStep(1, 'right');
+            }
         } finally {
             setLoading(false);
         }
@@ -94,7 +120,7 @@ export default function RegisterDriverPage() {
     return (
         <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">
             <div className="w-full max-w-2xl">
-                <div className="text-center mb-10">
+                <div className="text-center mb-12">
                     <div className="flex items-center justify-center gap-3 mb-8">
                         <div className="w-12 h-12 rounded-full flex items-center justify-center overflow-hidden border border-gray-100 shadow-sm">
                             <img src="/icons/icon-96x96.png?v=2" alt="M-TAI" className="w-10 h-10 rounded-full object-cover" />
@@ -103,7 +129,15 @@ export default function RegisterDriverPage() {
                     </div>
                     <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">DRIVER REGISTRATION</p>
                     <h1 className="text-4xl font-black text-gray-600 mb-3">Start Delivering</h1>
-                    <p className="text-gray-500 text-lg">Earn by delivering for shops and customers near you</p>
+                    <p className="text-gray-500 text-lg">{['Your account', 'Your vehicle', 'Where you work'][step - 1]}</p>
+                    <div className="flex items-center justify-center gap-3 mt-4" data-testid="driver-stepper">
+                        {[1, 2, 3].map((s) => (
+                            <React.Fragment key={s}>
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${step >= s ? 'bg-[#00D4AA] text-[#0A140C]' : 'bg-gray-200 text-gray-400'}`}>{s}</div>
+                                {s < 3 && <div className={`w-8 h-0.5 ${step > s ? 'bg-[#00D4AA]' : 'bg-gray-200'}`}></div>}
+                            </React.Fragment>
+                        ))}
+                    </div>
                 </div>
 
                 {error && (
@@ -112,7 +146,8 @@ export default function RegisterDriverPage() {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-5" data-testid="driver-form">
+                {step === 1 && (
+                <form key={`d1-${animKey}`} onSubmit={accountNext} className={`space-y-5 ${enter}`} data-testid="driver-form">
                     {googleToken ? (
                         <div className="flex items-center gap-3 p-3 rounded-xl border border-[#00D4AA]/40 bg-[#00D4AA]/10 text-sm text-gray-600">
                             <svg className="w-5 h-5 text-[#00A886] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -170,6 +205,14 @@ export default function RegisterDriverPage() {
                         </div>
                     )}
 
+                    <button type="submit" className="w-full py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 shadow-md hover:shadow-lg">
+                        Continue →
+                    </button>
+                </form>
+                )}
+
+                {step === 2 && (
+                <form key={`d2-${animKey}`} onSubmit={(e) => { e.preventDefault(); goStep(3, 'left'); }} className={`space-y-5 ${enter}`}>
                     <div>
                         <label className="block text-sm font-semibold text-gray-600 mb-2">Vehicle</label>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -192,20 +235,37 @@ export default function RegisterDriverPage() {
                         <input type="text" value={form.plate} onChange={(e) => set('plate', e.target.value.toUpperCase())} className={inputClasses} placeholder="e.g. MC 123 ABC" />
                     </div>
 
+                    <div className="flex gap-3">
+                        {backBtn(1)}
+                        <button type="submit" className="flex-1 py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 shadow-md hover:shadow-lg">
+                            Continue →
+                        </button>
+                    </div>
+                </form>
+                )}
+
+                {step === 3 && (
+                <form key={`d3-${animKey}`} onSubmit={handleSubmit} className={`space-y-5 ${enter}`}>
+                    <p className="text-sm text-gray-500">You get delivery offers in this area first.</p>
+
                     <LocationFields
                         value={{ region: form.region, district: form.district, ward: form.ward }}
                         onChange={(loc) => setForm((prev) => ({ ...prev, ...loc }))}
                         className={inputClasses}
                     />
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 disabled:opacity-50 shadow-md hover:shadow-lg"
-                    >
-                        {loading ? 'Creating account…' : 'CREATE DRIVER ACCOUNT'}
-                    </button>
+                    <div className="flex gap-3">
+                        {backBtn(2)}
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="flex-1 py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 disabled:opacity-50 shadow-md hover:shadow-lg"
+                        >
+                            {loading ? 'Creating account…' : 'CREATE DRIVER ACCOUNT'}
+                        </button>
+                    </div>
                 </form>
+                )}
 
                 <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
