@@ -6,6 +6,8 @@ import { personalApiPath } from '../../api/personalMode';
 import BottomSheet from '../BottomSheet';
 import Avatar from '../Avatar';
 import Button from '../Button';
+import LiveTrackingCard from '../LiveTrackingCard';
+import RequestStatusCard from '../delivery/RequestStatusCard';
 import { COLORS, SPACING } from '../../constants/theme';
 import {
   Banner,
@@ -62,6 +64,21 @@ export default function CustomerOrderSheet({ orderId, onClose, onChanged }: Prop
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [delivery, setDelivery] = useState<{ id: number; status: string } | null>(null);
+
+  const loadDelivery = useCallback(async () => {
+    if (!orderId) return setDelivery(null);
+    try {
+      const res = await api.get(`/orders/${orderId}/delivery`);
+      setDelivery(res.data?.delivery ?? null);
+    } catch {
+      setDelivery(null);
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    void loadDelivery();
+  }, [loadDelivery]);
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) return;
@@ -188,6 +205,18 @@ export default function CustomerOrderSheet({ orderId, onClose, onChanged }: Prop
             <FeedbackStrip icon="storefront" label="Store feedback" value={stock.label} color={stock.color} />
           </DetailCard>
 
+          {/* Delivery, like Uber: finding a driver → on the way (live) → rate */}
+          {delivery ? (
+            <View style={{ gap: SPACING.md }}>
+              <RequestStatusCard deliveryId={delivery.id} onChanged={loadDelivery} />
+              {['accepted', 'in_transit'].includes(delivery.status) ? <LiveTrackingCard deliveryId={delivery.id} /> : null}
+            </View>
+          ) : (order as any).delivery_requested && !cancelled ? (
+            <DetailCard>
+              <Text style={kit.muted}>Delivery requested{(order as any).delivery_fee ? ` · TZS ${Math.round(Number((order as any).delivery_fee)).toLocaleString('en-US')} to the driver` : ''}. We call the nearest driver as soon as the shop confirms your order.</Text>
+            </DetailCard>
+          ) : null}
+
           {/* Items */}
           <DetailCard title="Items" right={`${itemCount} item${itemCount === 1 ? '' : 's'}`}>
             {items.length === 0 ? <Text style={kit.muted}>Item details are unavailable.</Text> : null}
@@ -218,7 +247,7 @@ export default function CustomerOrderSheet({ orderId, onClose, onChanged }: Prop
                 ['Subtotal', formatTZS(order.subtotal)],
                 ['Discount', order.discount > 0 ? `-${formatTZS(order.discount)}` : null],
                 ['Tax', order.tax > 0 ? formatTZS(order.tax) : null],
-                ['Delivery fee', order.delivery_fee > 0 ? formatTZS(order.delivery_fee) : null],
+                ['Delivery (pay driver)', order.delivery_fee > 0 ? formatTZS(order.delivery_fee) : null],
               ]}
               total={formatTZS(order.total)}
             />

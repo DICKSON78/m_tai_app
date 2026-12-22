@@ -10,3 +10,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('subscriptions:send-reminders')->dailyAt('08:00');
 Schedule::command('products:sweep-out-of-stock')->hourly();
+// Uber-style dispatch: move expired offers on and re-offer waiting requests.
+Schedule::command('deliveries:dispatch')->everyMinute()->withoutOverlapping();

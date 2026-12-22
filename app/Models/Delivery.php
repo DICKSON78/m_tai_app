@@ -21,6 +21,7 @@ class Delivery extends Model
         'parent_delivery_id', 'incident_id', 'leg_number', 'transferred_at',
         'loading_cost', 'loading_cost_verified_by', 'loading_cost_verified_at',
         'loading_cost_disputed', 'loading_cost_dispute_reason',
+        'vehicle_type', 'distance_km', 'requested_by', 'rating', 'rating_comment', 'rated_at', 'cancelled_at', 'cancel_reason',
     ];
 
     /**
@@ -51,6 +52,10 @@ class Delivery extends Model
             'loading_cost_verified_at' => 'datetime',
             'loading_cost_disputed' => 'boolean',
             'leg_number' => 'integer',
+            'distance_km' => 'float',
+            'rating' => 'integer',
+            'rated_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 

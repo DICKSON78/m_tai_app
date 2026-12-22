@@ -86,6 +86,8 @@ class DeliveryDispatchService
         $candidates = Transporter::where('is_active', true)
             ->where('is_online', true)
             ->when(! empty($excludedIds), fn ($query) => $query->whereNotIn('id', $excludedIds))
+            // The rider asked for a vehicle type (boda, bajaji, lori…): only those drivers.
+            ->when($delivery->vehicle_type, fn ($query, $type) => $query->where('vehicle_type', $type))
             ->get();
 
         if ($candidates->isEmpty()) {

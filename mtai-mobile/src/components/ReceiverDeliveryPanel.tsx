@@ -10,6 +10,7 @@ import { extractErrorMessage, formatDateTime, formatMoney } from '../utils/trans
 import Badge from './Badge';
 import Button from './Button';
 import LiveTrackingCard from './LiveTrackingCard';
+import RequestStatusCard from './delivery/RequestStatusCard';
 import { FIELD } from '../constants/inputStyle';
 
 interface TransporterOption {
@@ -38,6 +39,9 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
   const [revealed, setRevealed] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
   const [costBusy, setCostBusy] = useState(false);
+  // Requests made Uber-style (vehicle + fare) look for the driver themselves; choosing one by hand stays optional.
+  const uberStyle = Boolean((delivery as Delivery & { vehicle_type?: string | null }).vehicle_type);
+  const [chooseOwn, setChooseOwn] = useState(false);
 
   const status = delivery.status;
   const code = delivery.completion_code ?? null;
@@ -56,8 +60,8 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
   }, [delivery.id]);
 
   useEffect(() => {
-    if (status === 'pending') void loadOptions();
-  }, [status, loadOptions]);
+    if (status === 'pending' && (!uberStyle || chooseOwn)) void loadOptions();
+  }, [status, loadOptions, uberStyle, chooseOwn]);
 
   const select = (t: TransporterOption) => {
     confirmAction('Choose this transporter?', 'They will be asked to accept your load.', async () => {
@@ -117,7 +121,18 @@ export default function ReceiverDeliveryPanel({ delivery, onChanged }: { deliver
 
   const cards: React.ReactNode[] = [];
 
-  if (status === 'pending') {
+  if (uberStyle) {
+    cards.push(<RequestStatusCard key="request" deliveryId={delivery.id} onChanged={onChanged} />);
+    if (status === 'pending' && !chooseOwn) {
+      cards.push(
+        <TouchableOpacity key="own" onPress={() => setChooseOwn(true)} style={styles.ownLink} testID="choose-own-driver">
+          <Text style={styles.ownText}>Prefer to choose a driver yourself?</Text>
+        </TouchableOpacity>,
+      );
+    }
+  }
+
+  if (status === 'pending' && (!uberStyle || chooseOwn)) {
     cards.push(
       <View key="choose" style={styles.card}>
         <Text style={styles.title}>Choose your transporter</Text>
@@ -254,6 +269,8 @@ const styles = StyleSheet.create({
   amount: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, color: COLORS.primaryDark },
   costButtons: { flexDirection: 'row', gap: SPACING.sm },
   input: { ...FIELD },
+  ownLink: { alignSelf: 'center', paddingVertical: SPACING.xs },
+  ownText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primary },
   incidentRow: { flexDirection: 'row', alignItems: 'center' },
   incidentIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
 });

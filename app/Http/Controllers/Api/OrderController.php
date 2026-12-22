@@ -47,6 +47,11 @@ class OrderController extends Controller
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'required|string|max:20',
             'delivery_address' => 'nullable|string|max:500',
+            // Uber-style: deliver to a pinned point with a chosen vehicle (fare from distance).
+            'delivery_requested' => 'sometimes|boolean',
+            'delivery_vehicle_type' => 'nullable|required_if:delivery_requested,true,1|string|exists:delivery_rates,vehicle_type',
+            'delivery_latitude' => 'nullable|required_if:delivery_requested,true,1|numeric|between:-90,90',
+            'delivery_longitude' => 'nullable|required_if:delivery_requested,true,1|numeric|between:-180,180',
             'payment_method' => 'required|in:cash,mobile_money,bank_transfer,card,other',
             'notes' => 'nullable|string|max:1000',
             'customer_type' => 'sometimes|in:registered,guest,walk_in',
@@ -282,6 +287,7 @@ class OrderController extends Controller
                     'stock_status' => 'pending',
                     'notes' => $validated['notes'] ?? null,
                     'delivery_address' => $validated['delivery_address'] ?? null,
+                ] + $this->deliveryFieldsFor($validated, $business) + [
                     'currency_id' => $currencyId,
                     'currency_code' => $currencyCode,
                     'exchange_rate' => $exchangeRate,
@@ -981,6 +987,28 @@ class OrderController extends Controller
         }
     }
 
+    /** Delivery fee and distance for one shop's order, worked out on the server (never trusted from the client). */
+    private function deliveryFieldsFor(array $validated, $business): array
+    {
+        if (empty($validated['delivery_requested'])) {
+            return [];
+        }
+
+        $fares = app(\App\Services\DeliveryFareService::class);
+        $rate = $fares->rateFor($validated['delivery_vehicle_type'] ?? null);
+        $pickup = $business ? $fares->businessPoint($business) : null;
+        $km = $pickup ? $fares->roadKm($pickup['lat'], $pickup['lng'], (float) $validated['delivery_latitude'], (float) $validated['delivery_longitude']) : null;
+
+        return [
+            'delivery_requested' => true,
+            'delivery_vehicle_type' => $rate?->vehicle_type,
+            'delivery_latitude' => (float) $validated['delivery_latitude'],
+            'delivery_longitude' => (float) $validated['delivery_longitude'],
+            'delivery_fee' => $rate ? $fares->fare($rate, $km ?? 0) : null,
+            'delivery_distance_km' => $km,
+        ];
+    }
+
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([
@@ -1007,6 +1035,16 @@ class OrderController extends Controller
             $order->update(['payment_status' => 'unpaid']);
             $this->restoreDeductedStock($order, $user);
             $order->payments()->update(['status' => 'failed']);
+        }
+
+        // The customer asked for delivery at checkout: once the shop confirms, call the nearest driver.
+        if ($validated['status'] === 'confirmed' && $order->delivery_requested && $order->delivery_vehicle_type) {
+            try {
+                app(\App\Services\DeliveryRequestService::class)
+                    ->forOrder($order->fresh(), $order->customer?->user, $order->delivery_vehicle_type);
+            } catch (\Throwable $e) {
+                Log::warning('Auto driver request failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+            }
         }
 
         if ($validated['status'] === 'completed') {

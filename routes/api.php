@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\CurrencyController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\DeliveryController;
+use App\Http\Controllers\Api\DeliveryRequestController;
 use App\Http\Controllers\Api\Du4meController;
 use App\Http\Controllers\Api\IncidentController;
 use App\Http\Controllers\Api\OrderClaimController;
@@ -328,6 +329,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Admin
     Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::get('/delivery-rates', [DeliveryRequestController::class, 'adminRates']);
+        Route::put('/delivery-rates/{rate}', [DeliveryRequestController::class, 'adminUpdateRate']);
         Route::get('/dashboard', [DashboardApiController::class, 'adminDashboard']);
         Route::get('/businesses', [AdminController::class, 'allBusinesses']);
         Route::get('/businesses/{business}', [AdminController::class, 'showBusiness']);
@@ -766,6 +769,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/deliveries/{delivery}/status', [DeliveryController::class, 'updateStatus']);
     Route::post('/deliveries/{delivery}/accept', [DeliveryController::class, 'acceptDelivery']);
     Route::get('/deliveries/{delivery}/tracking', [DeliveryController::class, 'tracking']);
+    // Uber-style delivery: fares, request a driver for an order, cancel, rate the driver.
+    Route::get('/delivery-rates', [DeliveryRequestController::class, 'rates']);
+    Route::post('/deliveries/quote', [DeliveryRequestController::class, 'quote'])->middleware('throttle:30,1');
+    Route::get('/orders/{order}/delivery', [DeliveryRequestController::class, 'forOrder']);
+    Route::post('/orders/{order}/request-driver', [DeliveryRequestController::class, 'requestForOrder'])->middleware('throttle:20,1');
+    Route::post('/deliveries/{delivery}/cancel', [DeliveryRequestController::class, 'cancel']);
+    Route::post('/deliveries/{delivery}/rate', [DeliveryRequestController::class, 'rate']);
 
     // Req §4: signed-in devices (Guest Device sessions can be revoked remotely).
     // Du4Me assisted purchasing (Req §5–6)

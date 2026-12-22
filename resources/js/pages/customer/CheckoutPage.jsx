@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import VehicleQuoteList, { tzs } from '../../components/delivery/VehicleQuoteList';
+import { geocode } from '../../services/geocode';
 import ClosureNoticeBanner from '../../components/ClosureNoticeBanner';
 import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import { useAuth } from '../../contexts/AuthContext';
@@ -69,6 +71,15 @@ export default function CheckoutPage() {
     const [customerName, setCustomerName] = useState('');
     const [customerPhone, setCustomerPhone] = useState('');
     const [deliveryAddress, setDeliveryAddress] = useState('');
+    // Uber-style delivery, same as the app: pin the drop-off, pick a vehicle, see the fare.
+    const [mode, setMode] = useState('deliver');
+    const [pin, setPin] = useState(null);
+    const [locating, setLocating] = useState(false);
+    const [pinError, setPinError] = useState('');
+    const [quote, setQuote] = useState(null);
+    const [quoteLoading, setQuoteLoading] = useState(false);
+    const [quoteError, setQuoteError] = useState('');
+    const [vehicle, setVehicle] = useState(null);
     const [couponCode, setCouponCode] = useState('');
     const [couponDiscount, setCouponDiscount] = useState(0);
     const [couponMessage, setCouponMessage] = useState('');
@@ -148,7 +159,47 @@ export default function CheckoutPage() {
         }
     };
 
+    useEffect(() => {
+        if (mode !== 'deliver' || !pin || !cartBusinessId) return undefined;
+        let alive = true;
+        setQuoteLoading(true); setQuoteError('');
+        api.post('/deliveries/quote', { business_id: cartBusinessId, destination_latitude: pin.lat, destination_longitude: pin.lng })
+            .then((res) => {
+                if (!alive) return;
+                setQuote(res.data);
+                setVehicle((v) => v || res.data.options?.find((o) => o.drivers_nearby > 0)?.vehicle_type || res.data.options?.[0]?.vehicle_type || null);
+            })
+            .catch((e) => { if (alive) { setQuote(null); setQuoteError(e?.response?.data?.message || 'Could not work out the delivery price.'); } })
+            .finally(() => { if (alive) setQuoteLoading(false); });
+        return () => { alive = false; };
+    }, [mode, pin, cartBusinessId]);
+
+    const pinHere = () => {
+        setPinError('');
+        if (!navigator.geolocation) return setPinError('Location is not available. Type your address and click "Find my address".');
+        setLocating(true);
+        navigator.geolocation.getCurrentPosition(
+            (p) => { setLocating(false); setPin({ lat: p.coords.latitude, lng: p.coords.longitude }); },
+            () => { setLocating(false); setPinError('Location is off. Type your address and click "Find my address".'); },
+            { enableHighAccuracy: true, timeout: 10000 },
+        );
+    };
+
+    const pinAddress = async () => {
+        setPinError(''); setLocating(true);
+        const p = await geocode(deliveryAddress);
+        setLocating(false);
+        if (p) setPin({ lat: Number(p.lat), lng: Number(p.lng) });
+        else setPinError('We could not find that address. Add the area and ward, e.g. "Sinza Mori, Ubungo", or use your location.');
+    };
+
+    const chosenOption = mode === 'deliver' ? quote?.options?.find((o) => o.vehicle_type === vehicle) || null : null;
+
     const handleCheckout = async () => {
+        if (mode === 'deliver' && (!pin || !chosenOption)) {
+            setPinError(!pin ? 'Pin where to deliver so the driver can find you.' : 'Choose a vehicle for the delivery.');
+            return;
+        }
         setSubmitting(true);
         setError('');
         try {
@@ -157,6 +208,9 @@ export default function CheckoutPage() {
                 customer_phone: customerPhone,
                 delivery_address: deliveryAddress.trim() || undefined,
                 payment_method: paymentMethod,
+                ...(mode === 'deliver' && pin && chosenOption
+                    ? { delivery_requested: true, delivery_vehicle_type: chosenOption.vehicle_type, delivery_latitude: pin.lat, delivery_longitude: pin.lng }
+                    : { delivery_requested: false }),
             };
             if (couponCode.trim()) {
                 payload.coupon_code = couponCode.trim();
@@ -271,6 +325,22 @@ export default function CheckoutPage() {
                         />
                     </div>
                     <div>
+                        <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>How do you want it?</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {[
+                                { k: 'deliver', t: 'Deliver to me', d: 'A nearby driver brings it' },
+                                { k: 'pickup', t: 'Pick up', d: 'Collect at the shop' },
+                            ].map((m) => (
+                                <button key={m.k} type="button" onClick={() => setMode(m.k)} data-testid={`mode-${m.k}`}
+                                    className={`text-left p-3 rounded-xl border transition-all ${mode === m.k ? 'border-[#00D4AA] bg-[#00D4AA]/10' : 'border-gray-200'}`}>
+                                    <span className="block text-sm font-semibold text-gray-700">{m.t}</span>
+                                    <span className="block text-xs text-gray-500">{m.d}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    {mode === 'deliver' && (
+                    <div>
                         <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>
                             {t('checkout.delivery_address')}
                         </label>
@@ -282,7 +352,27 @@ export default function CheckoutPage() {
                             className="w-full bg-white border rounded-lg px-4 py-3 min-h-[96px] text-[14px] outline-none focus:border-[#00D4AA] placeholder:text-[#94A3B8]"
                             style={{ borderColor: '#E2E8F0', color: '#0F172A' }}
                         />
+                        {pin ? (
+                            <div className="mt-2 flex items-center gap-2 rounded-lg bg-[#00D4AA]/10 px-3 py-2 text-sm text-gray-700" data-testid="delivery-pinned">
+                                <span className="flex-1">📍 Delivery point pinned</span>
+                                <button type="button" onClick={() => { setPin(null); setQuote(null); setVehicle(null); }} className="text-[#00A886] font-semibold">Change</button>
+                            </div>
+                        ) : (
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                                <button type="button" onClick={pinHere} disabled={locating} data-testid="pin-here" className="h-11 rounded-lg text-sm font-semibold text-white disabled:opacity-50" style={{ background: '#00D4AA' }}>Use my location</button>
+                                <button type="button" onClick={pinAddress} disabled={locating || deliveryAddress.trim().length < 3} data-testid="pin-address" className="h-11 rounded-lg border text-sm font-semibold text-gray-600 disabled:opacity-50" style={{ borderColor: '#E2E8F0' }}>Find my address</button>
+                            </div>
+                        )}
+                        {pinError && <p className="text-sm text-red-600 mt-2">{pinError}</p>}
+                        {pin && (
+                            <div className="mt-3">
+                                <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>Choose a vehicle</label>
+                                <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={setVehicle} />
+                                <p className="text-xs text-gray-400 mt-2">You pay the driver the delivery fee when your order arrives.</p>
+                            </div>
+                        )}
                     </div>
+                    )}
                     <div>
                         <label className="block text-[12px] font-semibold mb-1.5" style={{ color: '#0F172A' }}>
                             {t('common.phone_number')} *
@@ -415,6 +505,12 @@ export default function CheckoutPage() {
                         <div className="flex items-center justify-between">
                             <span className="text-[14px] font-semibold" style={{ color: '#64748B' }}>{t('actions.save')}</span>
                             <span className="text-[14px] font-semibold" style={{ color: '#00A886' }}>−{formatPrice(couponDiscount)}</span>
+                        </div>
+                    )}
+                    {chosenOption && (
+                        <div className="flex items-center justify-between">
+                            <span className="text-[14px] font-semibold" style={{ color: '#64748B' }}>Delivery · {chosenOption.label} (pay driver)</span>
+                            <span className="text-[14px] font-semibold" style={{ color: '#0F172A' }}>{tzs(chosenOption.fare)}</span>
                         </div>
                     )}
                     <div className="flex items-center justify-between">

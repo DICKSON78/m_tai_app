@@ -17,6 +17,10 @@ import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
 import OrderClaimCard from '../../src/components/OrderClaimCard';
+import LiveTrackingCard from '../../src/components/LiveTrackingCard';
+import RequestDriverSheet from '../../src/components/delivery/RequestDriverSheet';
+import RequestStatusCard from '../../src/components/delivery/RequestStatusCard';
+import { tzs } from '../../src/components/delivery/VehicleQuoteList';
 import { MaterialIcons } from '@expo/vector-icons';
 import BottomSheet from '../../src/components/BottomSheet';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -53,6 +57,18 @@ interface OrderDetail extends Omit<Order, 'delivery'> {
   discount?: number;
   notes?: string;
   payment_method?: string;
+  business_id?: number;
+  delivery_address?: string | null;
+  delivery_requested?: boolean;
+  delivery_vehicle_type?: string | null;
+  delivery_fee?: number | string | null;
+  delivery_latitude?: number | null;
+  delivery_longitude?: number | null;
+}
+
+interface OrderDelivery {
+  id: number;
+  status: string;
 }
 
 const num = (v: unknown, fallback = 0): number => {
@@ -175,6 +191,22 @@ export default function OwnerOrderDetailScreen() {
   const [stockRows, setStockRows] = useState<StockRow[]>([]);
   const [confirmingStock, setConfirmingStock] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [delivery, setDelivery] = useState<OrderDelivery | null>(null);
+  const [driverSheet, setDriverSheet] = useState(false);
+
+  const loadDelivery = useCallback(async () => {
+    if (!orderId) return;
+    try {
+      const res = await api.get(`/orders/${orderId}/delivery`);
+      setDelivery(res.data?.delivery ?? null);
+    } catch {
+      setDelivery(null);
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    void loadDelivery();
+  }, [loadDelivery]);
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) {
@@ -231,6 +263,7 @@ export default function OwnerOrderDetailScreen() {
         const res = await api.post(`/owner/orders/${order.id}/status`, { status: newStatus });
         const updated = unwrap<OrderDetail>(res.data);
         setOrder((prev) => (prev ? { ...prev, ...updated, status: updated.status ?? newStatus } : prev));
+        if (newStatus === 'confirmed') void loadDelivery();
         appAlert('Status Updated', `Order #${order.order_number} is now ${newStatus}.`);
       } catch (err: any) {
         appAlert(
@@ -241,7 +274,7 @@ export default function OwnerOrderDetailScreen() {
         setUpdating(false);
       }
     },
-    [order, updating]
+    [order, updating, loadDelivery]
   );
 
   const updateStockRow = useCallback((orderItemId: number, field: string, value: string) => {
@@ -409,6 +442,33 @@ export default function OwnerOrderDetailScreen() {
           ) : null}
         </View>
 
+        {/* Delivery: like Uber — request a driver, watch the search, then track. */}
+        {delivery ? (
+          <>
+            <RequestStatusCard deliveryId={delivery.id} onChanged={loadDelivery} />
+            {['accepted', 'in_transit'].includes(delivery.status) ? <LiveTrackingCard deliveryId={delivery.id} /> : null}
+          </>
+        ) : !['completed', 'cancelled'].includes(order.status?.toLowerCase() || '') ? (
+          <View style={styles.card} testID="order-delivery-card">
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>Delivery</Text>
+              {order.delivery_fee ? <Text style={styles.cardTitle}>{tzs(order.delivery_fee)}</Text> : null}
+            </View>
+            <Text style={styles.deliveryHint}>
+              {order.delivery_requested
+                ? `The customer asked for delivery${order.delivery_vehicle_type ? ` by ${order.delivery_vehicle_type}` : ''}. Confirming the order calls the nearest driver, or request one now.`
+                : 'Send this order with a driver. The nearest one of the type you choose gets the job.'}
+            </Text>
+            <Button
+              title="Request driver"
+              size="md"
+              onPress={() => setDriverSheet(true)}
+              icon={<MaterialIcons name="local-shipping" size={18} color={COLORS.white} />}
+              testID="order-request-driver"
+            />
+          </View>
+        ) : null}
+
         {/* Items */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>
@@ -524,6 +584,12 @@ export default function OwnerOrderDetailScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <RequestDriverSheet
+        visible={driverSheet}
+        onClose={() => setDriverSheet(false)}
+        order={order}
+        onRequested={() => { void loadDelivery(); void fetchOrder(); }}
+      />
     </BottomSheet>
   );
 }
@@ -534,6 +600,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg + 4, padding: SPACING.md, gap: SPACING.sm + 2, ...SHADOWS.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   cardTitle: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  deliveryHint: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, lineHeight: 19 },
   muted: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[500], textAlign: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },

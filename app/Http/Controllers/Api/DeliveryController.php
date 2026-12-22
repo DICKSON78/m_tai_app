@@ -881,6 +881,17 @@ class DeliveryController extends Controller
             abort(403, __('You do not have permission to view this delivery.'));
         }
 
+        // While someone watches a request, keep it moving: an offer that ran out goes to
+        // the next nearest driver, and a waiting request is offered again (at most every 10 s).
+        if ($delivery->status === 'pending' && \Illuminate\Support\Facades\Cache::add("dispatch-nudge:{$delivery->id}", 1, 10)) {
+            $this->dispatch()->expireStaleOffers(true);
+            $delivery->refresh();
+            if ($delivery->status === 'pending' && $delivery->transporter_id === null) {
+                $this->dispatch()->offer($delivery);
+                $delivery->refresh();
+            }
+        }
+
         $point = fn ($lat, $lng) => ($lat !== null && $lng !== null)
             ? ['lat' => (float) $lat, 'lng' => (float) $lng]
             : null;
@@ -920,13 +931,24 @@ class DeliveryController extends Controller
             'heading_to' => $delivery->status === 'accepted' ? 'pickup' : ($delivery->status === 'in_transit' ? 'destination' : null),
             'distance_km' => $distanceKm,
             'eta_minutes' => $etaMinutes,
-            'transporter' => $t ? [
+            'transporter' => $t && $delivery->status !== 'pending' ? [
                 'full_name' => $t->full_name,
                 'vehicle_type' => $t->vehicle_type,
                 'plate_number' => $t->plate_number,
                 'phone' => $live ? $t->phone : null,
+                'rating' => (float) $t->ratings,
             ] : null,
-            'poll_seconds' => 15,
+            // Uber-style request state for the receiver's screen.
+            'searching' => $delivery->status === 'pending',
+            'offered_to_driver' => $delivery->status === 'pending' && $delivery->hasActiveOffer(),
+            'offer_expires_at' => $delivery->status === 'pending' ? optional($delivery->offer_expires_at)->toIso8601String() : null,
+            'vehicle_type' => $delivery->vehicle_type,
+            'fare' => $delivery->offered_price !== null ? (float) $delivery->offered_price : null,
+            'trip_km' => $delivery->distance_km,
+            'can_cancel' => $delivery->isReceiver($user) && in_array($delivery->status, ['pending', 'accepted'], true),
+            'can_rate' => $delivery->isReceiver($user) && $delivery->status === 'delivered' && $delivery->transporter_id && ! $delivery->rated_at,
+            'rating' => $delivery->rating,
+            'poll_seconds' => $delivery->status === 'pending' ? 5 : 15,
         ]);
     }
 

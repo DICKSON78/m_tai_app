@@ -6,6 +6,7 @@ import { isPersonalPath, personalApiPath } from '../../services/personalMode';
 import { X, RotateCcw, CheckCircle, ClipboardList, Check, Truck, Home, XCircle } from 'lucide-react';
 import CustomerPageHeader from '../../components/CustomerPageHeader';
 import { FileText } from 'lucide-react';
+import OrderDeliverySection from '../../components/delivery/OrderDeliverySection';
 
 const STATUS_CONFIG = {
     pending: { label: 'Pending', badge: 'badge badge-yellow' },
@@ -309,6 +310,7 @@ export default function OrderDetailPage() {
                 <OrderTracker status={order.status} />
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     <div className="lg:col-span-2 space-y-6">
+                        <OrderDeliverySection order={order} />
                         {order.shop_name && (
                             <div className="card">
                                 <h2 className="text-sm font-semibold text-gray-500 uppercase mb-3">Shop</h2>

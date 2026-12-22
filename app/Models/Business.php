@@ -18,11 +18,14 @@ class Business extends Model
         'ward', 'street', 'road', 'working_days', 'working_hours',
         'payment_code', 'bank_account_number', 'opening_capital',
         'status', 'is_published', 'settings', 'suspension_reason', 'verified_at',
+        'latitude', 'longitude',
     ];
 
     protected function casts(): array
     {
         return [
+            'latitude' => 'float',
+            'longitude' => 'float',
             'working_days' => 'array',
             'working_hours' => 'array',
             'opening_capital' => 'decimal:2',

@@ -3,6 +3,7 @@ import api from '../../services/api';
 import Pagination from '../../components/Pagination';
 import { Truck, Search, MapPin, CheckCircle, Package, Clock, SlidersHorizontal, X } from 'lucide-react';
 import PageHeader from '../../components/casfeta/PageHeader';
+import DeliveryRatesPanel from '../../components/delivery/DeliveryRatesPanel';
 
 const STATUS_COLORS = {
     pending: 'bg-yellow-100 text-yellow-700',
@@ -46,6 +47,7 @@ export default function AdminDeliveriesPage() {
                 subtitle="Monitor all delivery operations across the platform"
                 icon={<Truck size={20} />}
             />
+            <DeliveryRatesPanel />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                     <div className="stat-card bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
                         <div className="flex items-center justify-between">

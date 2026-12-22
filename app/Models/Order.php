@@ -14,6 +14,7 @@ class Order extends Model
         'discount', 'tax', 'total', 'status', 'payment_status', 'stock_status',
         'notes', 'delivery_address', 'processed_by', 'currency_id', 'currency_code', 'exchange_rate',
         'claimed_by', 'claimed_at', 'packaging_stage', 'stage_completed_at',
+        'delivery_requested', 'delivery_vehicle_type', 'delivery_latitude', 'delivery_longitude', 'delivery_fee', 'delivery_distance_km',
     ];
 
     protected function casts(): array
@@ -25,7 +26,17 @@ class Order extends Model
             'total' => 'decimal:2',
             'claimed_at' => 'datetime',
             'stage_completed_at' => 'datetime',
+            'delivery_requested' => 'boolean',
+            'delivery_latitude' => 'float',
+            'delivery_longitude' => 'float',
+            'delivery_fee' => 'float',
+            'delivery_distance_km' => 'float',
         ];
+    }
+
+    public function deliveries()
+    {
+        return $this->hasMany(Delivery::class);
     }
 
     public function business()

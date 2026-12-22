@@ -21,6 +21,9 @@ import Input from '../../src/components/Input';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useCartStore } from '../../src/store/cartStore';
 import { useAuthStore } from '../../src/store/authStore';
+import VehicleQuoteList, { type Quote } from '../../src/components/delivery/VehicleQuoteList';
+import { currentPoint, geocodeAddress, type Point } from '../../src/utils/geo';
+import { extractErrorMessage } from '../../src/utils/transport';
 
 interface CouponResult {
   discount?: number;
@@ -93,6 +96,55 @@ export default function CheckoutScreen() {
       alive = false;
     };
   }, [businessId]);
+  // Uber-style delivery: pin where to deliver, pick a vehicle, see the fare.
+  const [mode, setMode] = useState<'deliver' | 'pickup'>('deliver');
+  const [pin, setPin] = useState<Point | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [vehicle, setVehicle] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'deliver' || !pin || businessId == null) return;
+    let alive = true;
+    setQuoteLoading(true);
+    setQuoteError(null);
+    api
+      .post('/deliveries/quote', { business_id: businessId, destination_latitude: pin.lat, destination_longitude: pin.lng })
+      .then((res) => {
+        if (!alive) return;
+        setQuote(res.data);
+        setVehicle((v) => v ?? res.data.options?.find((o: any) => o.drivers_nearby > 0)?.vehicle_type ?? res.data.options?.[0]?.vehicle_type ?? null);
+      })
+      .catch((e) => alive && (setQuote(null), setQuoteError(extractErrorMessage(e, 'Could not work out the delivery price.'))))
+      .finally(() => alive && setQuoteLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [mode, pin, businessId]);
+
+  const pinHere = async () => {
+    setLocating(true);
+    setPinError(null);
+    const p = await currentPoint();
+    setLocating(false);
+    if (p) setPin(p);
+    else setPinError('Location is off. Type your address above and tap "Find my address".');
+  };
+
+  const pinAddress = async () => {
+    setLocating(true);
+    setPinError(null);
+    const p = await geocodeAddress(deliveryAddress);
+    setLocating(false);
+    if (p) setPin(p);
+    else setPinError('We could not find that address. Add the area and ward, e.g. "Sinza Mori, Ubungo", or use your location.');
+  };
+
+  const chosenOption = mode === 'deliver' ? quote?.options.find((o) => o.vehicle_type === vehicle) ?? null : null;
+
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponAppliedCode, setCouponAppliedCode] = useState<string | null>(null);
@@ -151,11 +203,18 @@ export default function CheckoutScreen() {
       setAddressError('Please enter your full name.');
       hasError = true;
     }
-    if (!deliveryAddress.trim()) {
+    if (mode === 'deliver' && !deliveryAddress.trim()) {
       setAddressError('Please enter your delivery address.');
       hasError = true;
     } else {
       setAddressError(null);
+    }
+    if (mode === 'deliver' && !pin) {
+      setPinError('Pin where to deliver so the driver can find you.');
+      hasError = true;
+    } else if (mode === 'deliver' && !chosenOption) {
+      setPinError('Choose a vehicle for the delivery.');
+      hasError = true;
     }
 
     const trimmedPhone = phone.trim();
@@ -174,7 +233,10 @@ export default function CheckoutScreen() {
         items: items.map((i) => ({ product_id: i.product.id, quantity: i.quantity })),
         customer_name: fullName.trim(),
         customer_phone: trimmedPhone,
-        delivery_address: deliveryAddress.trim(),
+        delivery_address: deliveryAddress.trim() || undefined,
+        ...(mode === 'deliver' && pin && chosenOption
+          ? { delivery_requested: true, delivery_vehicle_type: chosenOption.vehicle_type, delivery_latitude: pin.lat, delivery_longitude: pin.lng }
+          : { delivery_requested: false }),
         payment_method: paymentMethod,
         coupon_code: couponAppliedCode ?? undefined,
       });
@@ -272,6 +334,25 @@ export default function CheckoutScreen() {
             autoCapitalize="words"
           />
 
+          <Text style={styles.sectionTitle}>How do you want it?</Text>
+          <View style={styles.modeRow}>
+            {([
+              { k: 'deliver', icon: 'local-shipping', t: 'Deliver to me', d: 'A nearby driver brings it' },
+              { k: 'pickup', icon: 'storefront', t: 'Pick up', d: 'Collect at the shop' },
+            ] as const).map((m) => {
+              const on = mode === m.k;
+              return (
+                <TouchableOpacity key={m.k} style={[styles.modeCard, on && styles.modeCardOn]} onPress={() => setMode(m.k)} activeOpacity={0.85} testID={`mode-${m.k}`}>
+                  <MaterialIcons name={m.icon} size={22} color={on ? COLORS.primaryDark : COLORS.gray[400]} />
+                  <Text style={styles.modeTitle}>{m.t}</Text>
+                  <Text style={styles.modeSub}>{m.d}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {mode === 'deliver' ? (
+          <>
           <Input
             label="Delivery Address"
             value={deliveryAddress}
@@ -283,6 +364,32 @@ export default function CheckoutScreen() {
             multiline
             error={addressError ?? undefined}
           />
+
+          {pin ? (
+            <View style={styles.pinRow} testID="delivery-pinned">
+              <MaterialIcons name="place" size={18} color={COLORS.primaryDark} />
+              <Text style={styles.pinText}>Delivery point pinned</Text>
+              <TouchableOpacity onPress={() => { setPin(null); setQuote(null); setVehicle(null); }}>
+                <Text style={styles.couponRemove}>Change</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.pinButtons}>
+              <Button title="Use my location" size="md" onPress={pinHere} loading={locating} icon={<MaterialIcons name="my-location" size={18} color={COLORS.white} />} style={{ flex: 1 }} testID="pin-here" />
+              <Button title="Find my address" size="md" variant="outline" onPress={pinAddress} disabled={locating || deliveryAddress.trim().length < 3} style={{ flex: 1 }} />
+            </View>
+          )}
+          {pinError ? <Text style={styles.pinError}>{pinError}</Text> : null}
+
+          {pin ? (
+            <>
+              <Text style={styles.sectionTitle}>Choose a vehicle</Text>
+              <VehicleQuoteList quote={quote} loading={quoteLoading} error={quoteError} value={vehicle} onChange={setVehicle} />
+              <Text style={styles.feeNote}>You pay the driver the delivery fee when your order arrives.</Text>
+            </>
+          ) : null}
+          </>
+          ) : null}
 
           <Input
             label="Phone Number"
@@ -394,6 +501,12 @@ export default function CheckoutScreen() {
                 </Text>
               </View>
             ) : null}
+            {chosenOption ? (
+              <View style={styles.summaryTotalRow}>
+                <Text style={styles.summaryTotalLabel}>Delivery · {chosenOption.label} (pay driver)</Text>
+                <Text style={styles.summaryLineTotal}>{formatTZS(chosenOption.fare)}</Text>
+              </View>
+            ) : null}
             <View style={styles.summaryTotalRow}>
               <Text style={styles.summaryTotalLabel}>Total</Text>
               <Text style={styles.summaryTotalValue}>{formatTZS(discountedTotal)}</Text>
@@ -424,6 +537,16 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
+  modeRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
+  modeCard: { flex: 1, padding: SPACING.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.gray[200], backgroundColor: COLORS.white, gap: 2 },
+  modeCardOn: { borderColor: COLORS.primary, backgroundColor: COLORS.teal[50] },
+  modeTitle: { marginTop: 4, fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  modeSub: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight },
+  pinRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.teal[50], borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.sm },
+  pinText: { flex: 1, fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.text },
+  pinButtons: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
+  pinError: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.red[500], marginBottom: SPACING.sm },
+  feeNote: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight, marginTop: SPACING.sm },
   root: {
     flex: 1,
     backgroundColor: COLORS.background,

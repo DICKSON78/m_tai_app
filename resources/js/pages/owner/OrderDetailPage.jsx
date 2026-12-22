@@ -6,6 +6,7 @@ import PageHeader from '../../components/casfeta/PageHeader';
 import HeroBanner from '../../components/casfeta/HeroBanner';
 import DataItem from '../../components/casfeta/DataItem';
 import EmptyState from '../../components/casfeta/EmptyState';
+import OrderDeliverySection from '../../components/delivery/OrderDeliverySection';
 import { ShoppingCart, User, Phone, MapPin, Package, CreditCard, DollarSign, Calendar, Clock, FileText, CheckCircle, RefreshCw, XCircle } from 'lucide-react';
 
 const ORDER_STATUS_MAP = {
@@ -314,6 +315,7 @@ export default function OrderDetailPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
+                    <OrderDeliverySection order={order} shop onChanged={fetchOrder} />
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-100">
                             <div className="flex items-center gap-2">
