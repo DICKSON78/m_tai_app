@@ -1,89 +1,68 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../src/api/client';
-import Badge from '../../src/components/Badge';
-import Card from '../../src/components/Card';
-import EmptyState from '../../src/components/EmptyState';
-import Header from '../../src/components/Header';
-import LoadingScreen from '../../src/components/LoadingScreen';
-import PriceTag from '../../src/components/PriceTag';
-import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
+import BottomSheet from '../../src/components/BottomSheet';
+import Button from '../../src/components/Button';
+import {
+  DetailBody,
+  DetailCard,
+  FeedbackStrip,
+  InfoRow,
+  ItemLine,
+  SheetError,
+  SheetIcon,
+  SheetLoading,
+  StatGrid,
+  StatusHeader,
+  kit,
+} from '../../src/components/details/DetailKit';
+import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
 import { showMessage } from '../../src/utils/dialog';
+import { productImageUri } from '../../src/utils/image';
 
-interface OwnerProduct {
-  is_discontinued?: boolean;
-  id: number;
-  name: string;
-  description?: string;
-  sku?: string;
-  barcode?: string;
-  price: number;
-  compare_at_price?: number;
-  cost_price?: number;
-  wholesale_price?: number;
-  stock_quantity: number;
-  quantity: number;
-  low_stock_threshold: number;
-  category?: { id: number; name: string };
-  is_active: boolean;
-  location?: string;
+const n = (v: unknown) => Number(v ?? 0) || 0;
+const tzs = (v: unknown) => `TZS ${Math.round(n(v)).toLocaleString('en-US')}`;
+
+function stockMeta(qty: number, threshold: number) {
+  if (qty <= 0) return { label: 'Out of stock', color: COLORS.error };
+  if (qty <= threshold) return { label: 'Low stock', color: COLORS.warning };
+  return { label: 'In stock', color: COLORS.success };
 }
 
-function unwrap<T>(payload: unknown): T {
-  const body = payload as Record<string, any> | null;
-  if (body && typeof body === 'object' && !Array.isArray(body.data) && 'data' in body) {
-    return body.data as T;
-  }
-  return payload as T;
+const MOVE: Record<string, { label: string; sign: string; color: string }> = {
+  in: { label: 'Stock in', sign: '+', color: COLORS.success },
+  purchase: { label: 'Purchase', sign: '+', color: COLORS.success },
+  return: { label: 'Return', sign: '+', color: COLORS.success },
+  adjustment: { label: 'Adjustment', sign: '±', color: COLORS.info },
+  out: { label: 'Stock out', sign: '−', color: COLORS.error },
+  sale: { label: 'Sale', sign: '−', color: COLORS.primaryDark },
+  damage: { label: 'Damaged', sign: '−', color: COLORS.error },
+  transfer: { label: 'Transfer', sign: '±', color: COLORS.info },
+};
+
+function when(iso?: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-interface StockStatus {
-  label: string;
-  bg: string;
-  text: string;
-}
-
-const LOW_STOCK_BG = 'rgba(245, 158, 11, 0.14)';
-const LOW_STOCK_TEXT = '#92400E';
-
-function getStockStatus(quantity: number, threshold: number): StockStatus {
-  if (quantity <= 0) return { label: 'Out of Stock', bg: COLORS.red[100], text: COLORS.red[700] };
-  if (quantity <= threshold) return { label: 'Low Stock', bg: LOW_STOCK_BG, text: LOW_STOCK_TEXT };
-  return { label: 'In Stock', bg: COLORS.green[100], text: COLORS.green[700] };
-}
-
-export default function OwnerProductDetailScreen() {
+/** Owner product details: a bottom sheet over Inventory, in the order-details design. */
+export default function OwnerProductDetailSheet() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const productId = Array.isArray(params.id) ? params.id[0] : params.id;
 
-  const [product, setProduct] = useState<OwnerProduct | null>(null);
-  const [savingStatus, setSavingStatus] = useState(false);
-
-  const toggleDiscontinued = async (value: boolean) => {
-    if (!product) return;
-    setSavingStatus(true);
-    try {
-      await api.put(`/owner/products/${product.id}`, { is_discontinued: value });
-      setProduct({ ...product, is_discontinued: value });
-    } catch (e: any) {
-      showMessage('Could not update product', e?.response?.data?.message || 'Please try again.', undefined, { tone: 'error' });
-    } finally {
-      setSavingStatus(false);
-    }
-  };
+  const [p, setP] = useState<any | null>(null);
+  const [moves, setMoves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const fetchProduct = useCallback(async () => {
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(owner)/(tabs)/manage/inventory' as never));
+
+  const load = useCallback(async () => {
     if (!productId) {
       setError('Product not found.');
       setLoading(false);
@@ -92,188 +71,148 @@ export default function OwnerProductDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get(`/owner/products/${productId}`);
-      setProduct(unwrap<OwnerProduct>(res.data));
+      const [res, mv] = await Promise.all([
+        api.get(`/owner/products/${productId}`),
+        api.get(`/owner/products/${productId}/movements`).catch(() => null),
+      ]);
+      const body = res.data as any;
+      setP(body && body.data && !Array.isArray(body.data) ? body.data : body);
+      const list = mv?.data?.data ?? mv?.data ?? [];
+      setMoves(Array.isArray(list) ? list.slice(0, 6) : []);
     } catch (err: any) {
-      setError(
-        err?.response?.status === 404
-          ? 'This product could not be found.'
-          : err?.response?.data?.message || err?.message || 'Failed to load product.'
-      );
-      setProduct(null);
+      setP(null);
+      setError(err?.response?.status === 404 ? 'This product could not be found.' : err?.response?.data?.message || 'Failed to load product.');
     } finally {
       setLoading(false);
     }
   }, [productId]);
 
   useEffect(() => {
-    fetchProduct();
-  }, [fetchProduct]);
+    void load();
+  }, [load]);
 
-  const stockStatus = useMemo(() => {
-    if (!product) return null;
-    return getStockStatus(product.quantity, product.low_stock_threshold);
-  }, [product]);
+  const toggleDiscontinued = async (value: boolean) => {
+    if (!p) return;
+    setSaving(true);
+    try {
+      await api.put(`/owner/products/${p.id}`, { is_discontinued: value });
+      setP({ ...p, is_discontinued: value });
+    } catch (e: any) {
+      showMessage('Could not update product', e?.response?.data?.message || 'Please try again.', undefined, { tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  if (loading) return <LoadingScreen />;
-
-  if (!product) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header title="Product Detail" onBack={() => router.back()} />
-        <EmptyState
-          title="Could not load product"
-          subtitle={error ?? 'Please try again.'}
-          actionTitle="Retry"
-          onAction={fetchProduct}
-        />
-      </SafeAreaView>
-    );
-  }
+  const qty = n(p?.quantity ?? p?.stock_quantity);
+  const threshold = n(p?.low_stock_threshold) || 5;
+  const sm = stockMeta(qty, threshold);
+  const sell = n(p?.selling_price ?? p?.price);
+  const buy = n(p?.buying_price ?? p?.cost_price);
+  const margin = sell > 0 && buy > 0 ? Math.round(((sell - buy) / sell) * 100) : null;
+  const image = p ? productImageUri(p) : null;
 
   return (
-    <View style={styles.root}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header
-          title="Product Detail"
-          onBack={() => router.back()}
-        />
+    <BottomSheet
+      mode="route"
+      onClose={close}
+      title={p?.name ?? 'Product'}
+      subtitle={p ? [p.category?.name, p.sku].filter(Boolean).join(' · ') || 'Product' : undefined}
+      leading={<SheetIcon icon="inventory-2" />}
+      testID="owner-product-sheet"
+      footer={p ? <Button title="Close" variant="outline" size="md" onPress={close} style={{ flex: 1 }} testID="product-sheet-close" /> : null}
+    >
+      {loading ? (
+        <SheetLoading />
+      ) : !p ? (
+        <SheetError message={error ?? 'Please try again.'} onRetry={load} />
+      ) : (
+        <DetailBody testID="owner-product-detail">
+          <DetailCard>
+            <StatusHeader label={sm.label} color={sm.color} amount={tzs(sell)} />
+            <StatGrid
+              stats={[
+                { label: 'In stock', value: String(qty), color: sm.color },
+                { label: 'Low at', value: String(threshold) },
+                { label: 'Margin', value: margin != null ? `${margin}%` : '—', color: margin != null && margin < 0 ? COLORS.error : undefined },
+              ]}
+            />
+            <FeedbackStrip
+              icon={p.is_published ? 'visibility' : 'visibility-off'}
+              label="Customers"
+              value={p.is_discontinued ? 'Hidden (discontinued)' : p.is_published ? 'Listed in your shop' : 'Draft, not listed'}
+              color={p.is_discontinued || !p.is_published ? COLORS.gray[500] : COLORS.success}
+            />
+          </DetailCard>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <Card style={styles.mainCard}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name}>{product.name}</Text>
-              {stockStatus ? (
-                <Badge label={stockStatus.label} color={stockStatus.bg} textColor={stockStatus.text} size="sm" />
-              ) : null}
-            </View>
+          <DetailCard title="Product">
+            <ItemLine first name={p.name} imageUri={image} sub={p.unit ? `Sold per ${p.unit}` : undefined} amount={tzs(sell)} />
+            {p.description ? <Text style={styles.desc}>{p.description}</Text> : null}
+          </DetailCard>
 
-            {product.category ? (
-              <Badge label={product.category.name} color={COLORS.primaryLight} textColor={COLORS.primaryDark} size="sm" style={styles.selfStart} />
-            ) : null}
+          <DetailCard title="Pricing">
+            <InfoRow icon="sell" label="Selling" value={tzs(sell)} />
+            <InfoRow icon="shopping-cart" label="Buying" value={buy ? tzs(buy) : null} />
+            <InfoRow icon="local-shipping" label="Wholesale" value={n(p.wholesale_price) ? tzs(p.wholesale_price) : null} />
+            <InfoRow icon="price-change" label="Was" value={n(p.compare_at_price) ? tzs(p.compare_at_price) : null} />
+          </DetailCard>
 
-            {product.sku ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>SKU</Text>
-                <Text style={styles.infoValue}>{product.sku}</Text>
-              </View>
-            ) : null}
+          <DetailCard title="Stock history" right={moves.length ? `last ${moves.length}` : undefined}>
+            {moves.length === 0 ? <Text style={kit.muted}>No stock movements yet.</Text> : null}
+            {moves.map((m, idx) => {
+              const meta = MOVE[String(m.type).toLowerCase()] ?? { label: String(m.type ?? 'Movement'), sign: '', color: COLORS.gray[500] };
+              return (
+                <ItemLine
+                  key={String(m.id ?? idx)}
+                  first={idx === 0}
+                  name={meta.label}
+                  sub={[when(m.created_at), m.moved_by?.name].filter(Boolean).join(' · ')}
+                  amount={`${meta.sign}${Math.abs(n(m.quantity))}`}
+                  note={m.balance_after != null ? `Balance ${n(m.balance_after)}` : m.notes ?? null}
+                  noteColor={meta.color}
+                />
+              );
+            })}
+          </DetailCard>
 
-            {product.barcode ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Barcode</Text>
-                <Text style={styles.infoValue}>{product.barcode}</Text>
-              </View>
-            ) : null}
-
-            {product.location ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Location</Text>
-                <Text style={styles.infoValue}>{product.location}</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Active</Text>
-              <Text style={styles.infoValue}>{product.is_active ? 'Yes' : 'No'}</Text>
-            </View>
-
+          <DetailCard title="Details">
+            <InfoRow icon="qr-code-2" label="SKU" value={p.sku} />
+            <InfoRow icon="qr-code-scanner" label="Barcode" value={p.barcode} />
+            <InfoRow icon="category" label="Category" value={p.category?.name} />
+            <InfoRow icon="place" label="Location" value={p.location} />
+            <InfoRow icon="receipt-long" label="Times sold" value={p.order_items_count != null ? String(p.order_items_count) : null} />
             {/* Create Order §8: discontinued is separate from temporary zero stock. */}
-            <View style={styles.infoRow}>
-              <View style={{ flex: 1, paddingRight: SPACING.sm }}>
-                <Text style={styles.infoLabel}>Discontinued</Text>
-                <Text style={styles.hint}>
-                  {product.is_discontinued
+            <View style={styles.switchRow}>
+              <View style={kit.infoIcon}>
+                <MaterialIcons name="block" size={15} color={COLORS.primaryDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchLabel}>Discontinued</Text>
+                <Text style={kit.note}>
+                  {p.is_discontinued
                     ? 'Hidden from customers.'
-                    : product.quantity <= 0
+                    : qty <= 0
                       ? 'Out of stock: stays listed for 29 days, then hides automatically.'
                       : 'Listed for customers.'}
                 </Text>
               </View>
               <Switch
                 testID="toggle-discontinued"
-                value={!!product.is_discontinued}
-                disabled={savingStatus}
+                value={!!p.is_discontinued}
+                disabled={saving}
                 onValueChange={toggleDiscontinued}
                 trackColor={{ true: COLORS.primary, false: COLORS.gray[300] }}
               />
             </View>
-          </Card>
-
-          <Card style={styles.card}>
-            <Text style={styles.cardTitle}>Pricing & Stock</Text>
-            <View style={styles.stockBar}>
-              <View style={[styles.stockFill, { width: `${Math.min((product.quantity / Math.max(product.quantity + 10, 1)) * 100, 100)}%`, backgroundColor: stockStatus?.bg }]} />
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Selling Price</Text>
-              <PriceTag price={product.price} size="md" />
-            </View>
-            {typeof product.cost_price === 'number' ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Buying Price</Text>
-                <PriceTag price={product.cost_price} size="md" />
-              </View>
-            ) : null}
-            {typeof product.wholesale_price === 'number' ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Wholesale Price</Text>
-                <PriceTag price={product.wholesale_price} size="md" />
-              </View>
-            ) : null}
-            {typeof product.compare_at_price === 'number' && product.compare_at_price > 0 ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Compare At</Text>
-                <PriceTag price={product.compare_at_price} size="md" />
-              </View>
-            ) : null}
-            <View style={styles.divider} />
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Quantity</Text>
-              <Text style={[styles.infoValue, { fontFamily: FONTS.bold, fontSize: FONTS.size.lg }]}>
-                {product.quantity}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Low Stock Threshold</Text>
-              <Text style={styles.infoValue}>{product.low_stock_threshold}</Text>
-            </View>
-          </Card>
-
-          {product.description ? (
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Description</Text>
-              <Text style={styles.description}>{product.description}</Text>
-            </Card>
-          ) : null}
-        </ScrollView>
-      </SafeAreaView>
-    </View>
+          </DetailCard>
+        </DetailBody>
+      )}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
-  safe: { flex: 1 },
-  scrollContent: { padding: SPACING.md, paddingBottom: SPACING.xl, gap: SPACING.md },
-  mainCard: { gap: SPACING.sm + 2 },
-  nameRow: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: SPACING.sm,
-  },
-  name: { flex: 1, fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.text },
-  selfStart: { alignSelf: 'flex-start' },
-  card: { gap: SPACING.sm + 2 },
-  cardTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text },
-  infoRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  infoLabel: { fontSize: FONTS.size.md, color: COLORS.textLight },
-  hint: { fontSize: FONTS.size.sm, color: COLORS.gray[500], marginTop: 2 },
-  infoValue: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.gray[200], marginVertical: SPACING.xs },
-  stockBar: {
-    height: 8, borderRadius: RADIUS.full, backgroundColor: COLORS.gray[100], overflow: 'hidden',
-  },
-  stockFill: { height: '100%', borderRadius: RADIUS.full },
-  description: { fontSize: FONTS.size.md, color: COLORS.textLight, lineHeight: 22 },
+  desc: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[600], lineHeight: 20 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 2 },
+  switchLabel: { fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.text },
 });

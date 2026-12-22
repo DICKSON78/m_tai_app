@@ -43,7 +43,8 @@ return [
 
     'firebase' => [
         'api_key' => env('FIREBASE_API_KEY'),
-        'project_id' => env('FIREBASE_PROJECT_ID'),
+        // Public project id (also in the web bundle); the backend verifies Google ID tokens against it.
+        'project_id' => env('FIREBASE_PROJECT_ID', 'mtai-49d4b'),
         'auth_domain' => env('FIREBASE_AUTH_DOMAIN'),
         'app_id' => env('FIREBASE_APP_ID'),
         'storage_bucket' => env('FIREBASE_STORAGE_BUCKET'),

@@ -13,6 +13,8 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FIELD } from '../../constants/inputStyle';
+import BottomSheet from '../BottomSheet';
+import { SheetIcon } from '../details/DetailKit';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../constants/theme';
 
 export type Place = { id: number | null; name: string };
@@ -89,12 +91,15 @@ export default function LocationSelect({
       </TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.md }]}>
-            <View style={styles.handle} />
-            <Text style={styles.sheetTitle}>{label}</Text>
+      <BottomSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label}
+        subtitle={allowCustom ? 'Search, pick, or type a new name' : 'Search or pick from the list'}
+        leading={<SheetIcon icon={icon} />}
+        testID="location-sheet"
+      >
+          <View style={styles.pickBody}>
             <View style={styles.search}>
               <MaterialIcons name="search" size={20} color={COLORS.gray[400]} />
               <TextInput
@@ -150,8 +155,7 @@ export default function LocationSelect({
               />
             )}
           </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
@@ -177,6 +181,7 @@ const styles = StyleSheet.create({
   value: { flex: 1, fontSize: FONTS.size.md, fontFamily: FONTS.regular, color: COLORS.text },
   placeholder: { color: COLORS.gray[400] },
   error: { marginTop: 4, marginLeft: 6, fontSize: FONTS.size.xs, color: COLORS.red[500], fontFamily: FONTS.regular },
+  pickBody: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(5,8,20,0.5)' },
   sheet: {
     backgroundColor: COLORS.white,

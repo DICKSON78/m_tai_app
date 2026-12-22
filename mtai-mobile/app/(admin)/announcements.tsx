@@ -2,9 +2,6 @@ import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -17,6 +14,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
 import Card from '../../src/components/Card';
+import BottomSheet from '../../src/components/BottomSheet';
+import Button from '../../src/components/Button';
+import Input from '../../src/components/Input';
+import { SheetIcon } from '../../src/components/details/DetailKit';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
@@ -237,55 +238,31 @@ export default function AdminAnnouncementsScreen() {
         }
       />
 
-      <Modal
+      <BottomSheet
         visible={modalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setModalVisible(false)}
+        onClose={() => setModalVisible(false)}
+        title="New Announcement"
+        subtitle="Broadcast to all users"
+        leading={<SheetIcon icon="campaign" />}
+        testID="announcement-sheet"
+        footer={
+          <>
+            <Button title="Cancel" variant="outline" size="md" onPress={() => setModalVisible(false)} style={{ flex: 1 }} />
+            <Button title="Send" size="md" loading={submitting} onPress={handleCreate} style={{ flex: 1 }} testID="announcement-send" />
+          </>
+        }
       >
-        <SafeAreaView style={styles.modalSafe}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
-              <Text style={styles.modalCancel}>Cancel</Text>
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>New Announcement</Text>
-            <TouchableOpacity onPress={handleCreate} disabled={submitting}>
-              <Text style={[styles.modalSend, submitting && styles.modalSendDisabled]}>
-                {submitting ? 'Sending…' : 'Send'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <KeyboardAvoidingView
-            style={styles.modalBody}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <TextInput
-              style={styles.input}
-              placeholder="Title"
-              placeholderTextColor={COLORS.gray[400]}
-              value={newTitle}
-              onChangeText={setNewTitle}
-              maxLength={200}
-            />
-            <View style={styles.inputDivider} />
-            <TextInput
-              style={[styles.input, styles.bodyInput]}
-              placeholder="Write your announcement…"
-              placeholderTextColor={COLORS.gray[400]}
-              value={newBody}
-              onChangeText={setNewBody}
-              multiline
-              textAlignVertical="top"
-            />
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
+        <View style={styles.sheetForm}>
+          <Input label="Title" value={newTitle} onChangeText={setNewTitle} placeholder="Title" />
+          <Input label="Message" value={newBody} onChangeText={setNewBody} placeholder="Write your announcement…" multiline />
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  sheetForm: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, gap: SPACING.md },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,

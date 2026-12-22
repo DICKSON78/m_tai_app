@@ -122,13 +122,16 @@ class AuthApiController extends Controller
                 'name' => $name ?? explode('@', $email)[0],
                 'email' => $email,
                 'phone' => null,
-                'password' => null,
+                // users.password is NOT NULL; Google-only accounts get an unusable random one (reset-password sets a real one).
+                'password' => Hash::make(\Illuminate\Support\Str::random(40)),
                 'photo' => $avatar,
                 'avatar' => $avatar,
                 'google_id' => $googleId,
                 'role' => 'customer',
                 'user_code' => User::generateUserCode(),
             ]);
+            // Load DB defaults (is_active etc.) that create() does not set on the model.
+            $user->refresh();
         }
 
         if (!$user->is_active) {
@@ -153,10 +156,9 @@ class AuthApiController extends Controller
     {
         try {
             $projectId = config('services.firebase.project_id');
-            $apiKey = config('services.firebase.api_key');
 
-            if (!$projectId || !$apiKey) {
-                \Log::error('Firebase project_id/api_key are not configured.');
+            if (!$projectId) {
+                \Log::error('Firebase project_id is not configured.');
                 return null;
             }
 
@@ -208,23 +210,25 @@ class AuthApiController extends Controller
 
     /**
      * Fetch a single Firebase public signing key (PEM) for the given kid.
-     * Firebase keys rotate ~hourly, so we fetch without long-lived caching.
+     * Firebase keys rotate, so they are cached for 30 minutes and refetched on an unknown kid.
      */
     protected function fetchFirebasePublicKey(string $kid): ?string
     {
         try {
-            $apiKey = config('services.firebase.api_key');
-            $url = 'https://www.googleapis.com/identitytoolkit/v3/relyingparty/publicKeys?key=' . urlencode($apiKey);
+            // Google's public signing keys for Firebase ID tokens (no API key needed); cached briefly.
+            $keys = \Illuminate\Support\Facades\Cache::remember('firebase:securetoken-keys', 1800, function () {
+                $response = \Illuminate\Support\Facades\Http::timeout(10)
+                    ->get('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
 
-            $response = \Illuminate\Support\Facades\Http::timeout(10)->get($url);
+                return $response->successful() ? $response->json() : null;
+            });
 
-            if (!$response->successful()) {
+            if (!is_array($keys) || !isset($keys[$kid])) {
+                \Illuminate\Support\Facades\Cache::forget('firebase:securetoken-keys');
                 return null;
             }
 
-            $keys = $response->json();
-
-            return $keys[$kid] ?? null;
+            return $keys[$kid];
         } catch (\Throwable $e) {
             \Log::error('Failed to fetch Firebase keys: ' . $e->getMessage());
             return null;

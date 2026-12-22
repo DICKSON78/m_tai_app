@@ -4,6 +4,9 @@ import { MaterialIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { postMultipart } from '../api/upload';
 import { API_URL } from '../api/client';
+import BottomSheet from './BottomSheet';
+import Button from './Button';
+import { Banner, DetailBody, DetailCard, ItemLine, SheetIcon } from './details/DetailKit';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { showMessage } from '../utils/dialog';
 
@@ -64,42 +67,51 @@ export default function ExcelImportButton({ shopId, onAdd }: { shopId: number | 
         </TouchableOpacity>
       </View>
 
-      <Modal visible={!!result} transparent animationType="slide" onRequestClose={() => setResult(null)}>
-        <View style={styles.overlay}>
-          <View style={styles.sheet} testID="import-preview">
-            <Text style={styles.title}>Excel preview · {result?.summary.matched} of {result?.summary.total} matched</Text>
-            <Text style={styles.notice}>{result?.notice}</Text>
-            <ScrollView style={{ maxHeight: 360 }}>
-              {result?.rows.map((r) => {
-                const st = STATUS[r.status] ?? STATUS.not_listed;
-                return (
-                  <View key={r.row} style={styles.item}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName} numberOfLines={1}>{r.product?.name ?? [r.input.product, r.input.size].filter(Boolean).join(' ')}</Text>
-                      <Text style={styles.itemMeta}>
-                        {r.input.qty || '—'} {r.unit?.unit_label ?? r.input.unit}
-                        {r.unit ? ` · TZS ${Math.round(r.unit.price).toLocaleString()}` : ''}
-                      </Text>
-                    </View>
-                    <Text style={[styles.status, { color: st.color }]}>{st.label}</Text>
-                  </View>
-                );
-              })}
-            </ScrollView>
-            <View style={styles.actions}>
-              <TouchableOpacity onPress={() => setResult(null)} style={styles.secondary}><Text style={styles.secondaryText}>Discard</Text></TouchableOpacity>
-              <TouchableOpacity
-                testID="import-add"
-                disabled={!result?.summary.matched}
-                onPress={() => { onAdd(result!.rows.filter((r) => r.status === 'matched')); setResult(null); }}
-                style={[styles.primary, !result?.summary.matched && { opacity: 0.5 }]}
-              >
-                <Text style={styles.primaryText}>Add {result?.summary.matched} to order</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <BottomSheet
+        visible={!!result}
+        onClose={() => setResult(null)}
+        title="Excel preview"
+        subtitle={result ? `${result.summary.matched} of ${result.summary.total} matched` : undefined}
+        leading={<SheetIcon icon="upload-file" />}
+        testID="import-preview"
+        footer={
+          <>
+            <Button title="Discard" variant="outline" size="md" onPress={() => setResult(null)} style={{ flex: 1 }} />
+            <Button
+              title={`Add ${result?.summary.matched ?? 0} to order`}
+              size="md"
+              disabled={!result?.summary.matched}
+              onPress={() => {
+                onAdd(result!.rows.filter((r) => r.status === 'matched'));
+                setResult(null);
+              }}
+              style={{ flex: 1 }}
+              testID="import-add"
+            />
+          </>
+        }
+      >
+        <DetailBody>
+          {result?.notice ? <Banner icon="info-outline" tone="info" text={result.notice} /> : null}
+          <DetailCard title="Rows" right={`${result?.rows.length ?? 0}`}>
+            {result?.rows.map((r, idx) => {
+              const st = STATUS[r.status] ?? STATUS.not_listed;
+              const name = r.product?.name ?? [r.input.product, r.input.size].filter(Boolean).join(' ');
+              return (
+                <ItemLine
+                  key={r.row}
+                  first={idx === 0}
+                  name={name || `Row ${r.row}`}
+                  sub={`${r.input.qty || '—'} ${r.unit?.unit_label ?? r.input.unit ?? ''}`.trim()}
+                  amount={r.unit ? `TZS ${Math.round(r.unit.price).toLocaleString()}` : undefined}
+                  note={st.label}
+                  noteColor={st.color}
+                />
+              );
+            })}
+          </DetailCard>
+        </DetailBody>
+      </BottomSheet>
     </>
   );
 }

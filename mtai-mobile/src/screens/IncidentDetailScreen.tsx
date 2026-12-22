@@ -14,8 +14,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { useAuthStore } from '../store/authStore';
 import { showMessage } from '../utils/dialog';
 import { extractErrorMessage, formatDateTime, humanize, incidentStatusMeta } from '../utils/transport';
-import Gradient from '../components/transport/Gradient';
-import { THEME_GRADIENT } from '../components/Header';
+import { Banner, DetailCard, FeedbackStrip, InfoRow, SheetError, StatusHeader, Stepper } from '../components/details/DetailKit';
 import { FIELD, FIELD_MULTILINE } from '../constants/inputStyle';
 
 const DISPUTE_SUBJECTS = [
@@ -25,6 +24,24 @@ const DISPUTE_SUBJECTS = [
   { key: 'responsibility', label: 'Responsibility' },
 ] as const;
 type DisputeSubject = (typeof DISPUTE_SUBJECTS)[number]['key'];
+
+function incidentStep(status?: string | null): number {
+  switch (status) {
+    case 'submitted':
+      return 0;
+    case 'under_review':
+    case 'more_info_required':
+    case 'disputed':
+      return 1;
+    case 'approved_for_shifting':
+    case 'in_progress':
+      return 2;
+    case 'resolved':
+      return 4;
+    default:
+      return 0;
+  }
+}
 
 export default function IncidentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -93,6 +110,7 @@ export default function IncidentDetailScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <Header title="Incident" onBack={() => router.back()} />
+        <SheetError message={id ? 'Could not load this report.' : 'No report selected.'} onRetry={id ? () => { setLoading(true); void load(); } : undefined} />
       </SafeAreaView>
     );
   }
@@ -108,27 +126,29 @@ export default function IncidentDetailScreen() {
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
-        <View style={styles.hero}>
-          <Gradient colors={THEME_GRADIENT} angle="diagonal" />
-          <Badge label={meta.label} color={COLORS.white} filled={false} textColor={COLORS.white} style={styles.heroBadge} />
-          <Text style={styles.heroTitle}>{humanize(String(incident.incident_type))}</Text>
-          <Text style={styles.heroSub}>{incident.location ?? 'Location pinned by GPS'}</Text>
-          <Text style={styles.heroSub}>Reported {formatDateTime(incident.created_at) ?? ''}</Text>
-        </View>
+        <DetailCard>
+          <StatusHeader label={meta.label} color={meta.color} amount={humanize(String(incident.incident_type))} />
+          {incident.status === 'not_approved' ? (
+            <Banner text="This report was not approved. You can raise a dispute below." />
+          ) : (
+            <Stepper steps={['Submitted', 'Review', 'Action', 'Resolved']} current={incidentStep(incident.status)} testID="incident-stepper" />
+          )}
+          <FeedbackStrip
+            icon="place"
+            label={formatDateTime(incident.created_at) ?? 'Reported'}
+            value={incident.location ?? 'Pinned by GPS'}
+            color={COLORS.primaryDark}
+          />
+        </DetailCard>
 
-        <View style={styles.card}>
-          <Row icon="inventory-2" label="Cargo status" value={humanize(String(incident.cargo_status ?? 'unknown'))} />
-          <Row icon="percent" label="Cargo damage (reported)" value={incident.cargo_condition_percent != null ? `${incident.cargo_condition_percent}%` : '—'} />
-          <Row icon="local-shipping" label="Vehicle condition (reported)" value={incident.vehicle_condition_percent != null ? `${incident.vehicle_condition_percent}%` : '—'} />
-          <Row icon="pin" label="Vehicle" value={incident.vehicle_identifier ?? '—'} />
+        <DetailCard title="Assessment">
+          <InfoRow icon="inventory-2" label="Cargo" value={humanize(String(incident.cargo_status ?? 'unknown'))} />
+          <InfoRow icon="percent" label="Cargo damage" value={incident.cargo_condition_percent != null ? `${incident.cargo_condition_percent}%` : '—'} />
+          <InfoRow icon="local-shipping" label="Vehicle" value={incident.vehicle_condition_percent != null ? `${incident.vehicle_condition_percent}%` : '—'} />
+          <InfoRow icon="pin" label="Vehicle ID" value={incident.vehicle_identifier ?? '—'} />
           {incident.description ? <Text style={styles.description}>{incident.description}</Text> : null}
-          {incident.resolution_notes ? (
-            <View style={styles.resolution}>
-              <Text style={styles.resolutionTitle}>Outcome</Text>
-              <Text style={styles.description}>{incident.resolution_notes}</Text>
-            </View>
-          ) : null}
-        </View>
+          {incident.resolution_notes ? <Banner icon="check-circle" tone="info" text={`Outcome: ${incident.resolution_notes}`} /> : null}
+        </DetailCard>
 
         {incident.evidence && incident.evidence.length > 0 ? (
           <View style={styles.card}>
@@ -173,8 +193,7 @@ export default function IncidentDetailScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>History</Text>
-        <View style={styles.card}>
+        <DetailCard title="History" right={`${(incident.updates ?? []).length}`}>
           {(incident.updates ?? []).map((u, i, all) => (
             <View key={u.id} style={styles.timelineRow}>
               <View style={styles.timelineRail}>
@@ -190,19 +209,9 @@ export default function IncidentDetailScreen() {
               </View>
             </View>
           ))}
-        </View>
+        </DetailCard>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function Row({ icon, label, value }: { icon: keyof typeof MaterialIcons.glyphMap; label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <MaterialIcons name={icon} size={18} color={COLORS.primaryDark} />
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
   );
 }
 
@@ -213,7 +222,7 @@ const styles = StyleSheet.create({
   heroBadge: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.18)' },
   heroTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.xl, color: COLORS.white, marginTop: SPACING.sm },
   heroSub: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: 'rgba(255,255,255,0.9)', marginTop: 2 },
-  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.md, gap: SPACING.sm, ...SHADOWS.sm },
+  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg + 4, padding: SPACING.md, gap: SPACING.sm + 2, ...SHADOWS.sm },
   cardAttention: { borderWidth: 1.5, borderColor: COLORS.red[300] },
   cardTitle: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.text },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },

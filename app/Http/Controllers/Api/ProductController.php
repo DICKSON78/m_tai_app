@@ -98,6 +98,8 @@ class ProductController extends Controller
             abort(403, __('You do not have permission'));
         }
 
+        $this->ensureBarcodeFree($business->id, $validated['barcode'] ?? null);
+
         $validated['business_id'] = $business->id;
         $validated['user_id'] = $request->user()->id;
         $validated['is_published'] = ($validated['status'] ?? 'draft') === 'published';
@@ -130,6 +132,25 @@ class ProductController extends Controller
         return response()->json($product);
     }
 
+    /** One barcode per shop, so a scan always finds exactly one product (bulk import enforces the same). */
+    private function ensureBarcodeFree(int $businessId, ?string $barcode, ?int $exceptId = null): void
+    {
+        if (! filled($barcode)) {
+            return;
+        }
+
+        $taken = Product::where('business_id', $businessId)
+            ->where('barcode', $barcode)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->exists();
+
+        if ($taken) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'barcode' => [__('Barcode :code is already used.', ['code' => $barcode])],
+            ]);
+        }
+    }
+
     public function update(Request $request, Product $product)
     {
         $business = $product->business;
@@ -159,6 +180,8 @@ class ProductController extends Controller
             // Create Order §8: merchant-managed, separate from zero stock.
             'is_discontinued' => 'sometimes|boolean',
         ]);
+
+        $this->ensureBarcodeFree($business->id, $validated['barcode'] ?? null, $product->id);
 
         if ($request->hasFile('image')) {
             if ($product->image) {

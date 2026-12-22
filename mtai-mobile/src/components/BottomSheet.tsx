@@ -3,7 +3,9 @@ import {
   Animated,
   Dimensions,
   Easing,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -32,6 +34,8 @@ interface Props {
   footer?: React.ReactNode;
   children: React.ReactNode;
   testID?: string;
+  /** testID of the round close button (default "sheet-close"). */
+  closeTestID?: string;
   contentStyle?: ViewStyle;
 }
 
@@ -48,6 +52,7 @@ export default function BottomSheet({
   footer,
   children,
   testID,
+  closeTestID = 'sheet-close',
 }: Props) {
   const insets = useSafeAreaInsets();
   const slide = useRef(new Animated.Value(SCREEN_H)).current;
@@ -75,7 +80,7 @@ export default function BottomSheet({
   }, [fade, slide, onClose]);
 
   const sheet = (
-    <View style={styles.wrap} testID={testID}>
+    <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID={testID}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: fade }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" />
       </Animated.View>
@@ -95,7 +100,7 @@ export default function BottomSheet({
               </Text>
             ) : null}
           </View>
-          <TouchableOpacity onPress={close} style={styles.close} hitSlop={8} testID="sheet-close" accessibilityLabel="Close">
+          <TouchableOpacity onPress={close} style={styles.close} hitSlop={8} testID={closeTestID} accessibilityLabel="Close">
             <MaterialIcons name="close" size={20} color={COLORS.gray[600]} />
           </TouchableOpacity>
         </View>
@@ -106,7 +111,7 @@ export default function BottomSheet({
           <View style={{ height: insets.bottom }} />
         )}
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 
   if (mode === 'route') return sheet;

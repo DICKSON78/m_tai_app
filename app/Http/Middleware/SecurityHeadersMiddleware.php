@@ -11,6 +11,12 @@ class SecurityHeadersMiddleware
     {
         $response = $next($request);
 
+        // Don't advertise the PHP version (expose_php).
+        $response->headers->remove('X-Powered-By');
+        if (!headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-XSS-Protection', '1; mode=block');

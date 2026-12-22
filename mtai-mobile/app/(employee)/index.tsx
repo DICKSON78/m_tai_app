@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   StyleSheet,
   Text,
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import BarcodeScanner from '../../src/components/products/BarcodeScanner';
 import api from '../../src/api/client';
 import { Product } from '../../src/api/types';
 import Button from '../../src/components/Button';
@@ -439,49 +439,16 @@ export default function PosScreen() {
         </KeyboardAvoidingView>
       </SafeAreaView>
 
-      <Modal
+      <BarcodeScanner
         visible={scanVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setScanVisible(false)}
-      >
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setScanVisible(false)}>
-          <TouchableOpacity activeOpacity={1} style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>Scan Barcode</Text>
-            <Text style={styles.modalSubtitle}>
-              Point your hardware scanner or type the barcode / SKU below.
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={scanValue}
-              onChangeText={setScanValue}
-              placeholder="Barcode or SKU"
-              placeholderTextColor={COLORS.gray[400]}
-              autoFocus
-              autoCapitalize="characters"
-              autoCorrect={false}
-              onSubmitEditing={submitScan}
-              returnKeyType="done"
-            />
-            <View style={styles.modalActions}>
-              <Button
-                title="Cancel"
-                variant="secondary"
-                onPress={() => setScanVisible(false)}
-                disabled={lookupLoading}
-                style={styles.modalButton}
-              />
-              <Button
-                title="Add Item"
-                onPress={submitScan}
-                loading={lookupLoading}
-                disabled={!scanValue.trim()}
-                style={styles.modalButton}
-              />
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        title="Scan barcode"
+        hint="Scan a product, or type its barcode / SKU, to add it to the sale."
+        onClose={() => setScanVisible(false)}
+        onScanned={(code) => {
+          setScanVisible(false);
+          void lookupCode(code);
+        }}
+      />
     </View>
   );
 }

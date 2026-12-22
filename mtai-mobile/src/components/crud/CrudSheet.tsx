@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Input from '../Input';
+import BottomSheet from '../BottomSheet';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../constants/theme';
 import { FIELD, FIELD_COMPACT } from '../../constants/inputStyle';
 import { confirmAsync } from '../../utils/dialog';
@@ -450,24 +451,41 @@ export default function CrudSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
-        <View style={styles.sheet} testID="crud-sheet">
-          <View style={styles.handle} />
-          <View style={styles.head}>
-            <View style={styles.headIcon}>
-              <MaterialIcons name={icon} size={20} color={COLORS.primaryDark} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sheetTitle}>{title}</Text>
-              {subtitle ? <Text style={styles.sheetSub}>{subtitle}</Text> : null}
-            </View>
-            <TouchableOpacity style={styles.close} onPress={onClose} testID="crud-close">
-              <MaterialIcons name="close" size={18} color={COLORS.gray[500]} />
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      leading={
+        <View style={styles.headIcon}>
+          <MaterialIcons name={icon} size={20} color={COLORS.primaryDark} />
+        </View>
+      }
+      testID="crud-sheet"
+      closeTestID="crud-close"
+      footer={
+        <>
+          {onDelete ? (
+            <TouchableOpacity style={styles.deleteBtn} onPress={del} disabled={busy} testID="crud-delete" accessibilityLabel={deleteLabel}>
+              <MaterialIcons name="delete-outline" size={20} color={COLORS.red[700]} />
             </TouchableOpacity>
-          </View>
-
+          ) : null}
+          {hideSubmit ? (
+            <TouchableOpacity style={[styles.saveBtn, styles.closeBtn]} onPress={onClose} testID="crud-done">
+              <Text style={[styles.saveText, { color: COLORS.primaryDark }]}>Close</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={[styles.saveBtn, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy} testID="crud-save">
+              {busy ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <Text style={styles.saveText}>{submitLabel ?? (isEdit ? 'Save changes' : 'Create')}</Text>
+              )}
+            </TouchableOpacity>
+          )}
+        </>
+      }
+    >
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {message ? (
               <View style={styles.banner}>
@@ -500,30 +518,7 @@ export default function CrudSheet({
               </View>
             ) : null}
           </ScrollView>
-
-          <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACING.md) }]}>
-            {onDelete ? (
-              <TouchableOpacity style={styles.deleteBtn} onPress={del} disabled={busy} testID="crud-delete">
-                <MaterialIcons name="delete-outline" size={20} color={COLORS.red[700]} />
-              </TouchableOpacity>
-            ) : null}
-            {hideSubmit ? (
-              <TouchableOpacity style={[styles.saveBtn, styles.closeBtn]} onPress={onClose} testID="crud-done">
-                <Text style={[styles.saveText, { color: COLORS.primaryDark }]}>Close</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity style={[styles.saveBtn, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy} testID="crud-save">
-                {busy ? (
-                  <ActivityIndicator color={COLORS.white} />
-                ) : (
-                  <Text style={styles.saveText}>{submitLabel ?? (isEdit ? 'Save changes' : 'Create')}</Text>
-                )}
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -609,8 +604,8 @@ const styles = StyleSheet.create({
   extraDanger: { backgroundColor: COLORS.red[50] },
   extraText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.primaryDark },
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.gray[100] },
-  deleteBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
-  saveBtn: { flex: 1, height: 52, borderRadius: RADIUS.full, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  deleteBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.red[50], alignItems: 'center', justifyContent: 'center' },
+  saveBtn: { flex: 1, height: 48, borderRadius: RADIUS.full, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
   closeBtn: { backgroundColor: COLORS.teal[50], borderWidth: 1.5, borderColor: '#A7EBDC' },
   saveText: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.white },
 });

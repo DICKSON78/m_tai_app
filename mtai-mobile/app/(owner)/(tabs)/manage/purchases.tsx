@@ -25,7 +25,7 @@ import Gradient from '../../../../src/components/transport/Gradient';
 import SegmentTabs from '../../../../src/components/SegmentTabs';
 import CrudSheet, { AddFab, type ExtraAction, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
 import { productOptions, safe } from '../../../../src/api/manageOptions';
-import { appAlert } from '../../../../src/utils/dialog';
+import { PurchaseOrderSheet, SupplierSheet, poStatusMeta } from '../../../../src/components/purchases/PurchaseSheets';
 
 const PAYMENT_TERMS: Option[] = [
   { value: 'cash', label: 'Cash' },
@@ -73,34 +73,12 @@ const FILTERS: { key: StatusFilter; label: string }[] = [
   { key: 'cancelled', label: 'Cancelled' },
 ];
 
-const STATUS_COLORS: Record<string, string> = {
-  draft: COLORS.gray[400],
-  pending: COLORS.warning,
-  ordered: COLORS.info,
-  confirmed: COLORS.info,
-  sent: COLORS.warning,
-  partially_received: '#8B5CF6',
-  shipped: COLORS.primaryDark,
-  received: COLORS.success,
-  completed: COLORS.success,
-  cancelled: COLORS.error,
-  canceled: COLORS.error,
-};
-
 interface StatusMeta {
   label: string;
   color: string;
 }
 
-function getStatusMeta(status: string): StatusMeta {
-  const key = (status || '').toLowerCase();
-  const color = STATUS_COLORS[key] ?? COLORS.gray[500];
-  const label = key
-    .split(/[_\s]+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-  return { label: label || 'Unknown', color };
-}
+const getStatusMeta = (status: string): StatusMeta => poStatusMeta(status);
 
 function extractId(body: unknown): string | null {
   if (!body || typeof body !== 'object') return null;
@@ -231,21 +209,18 @@ export default function OwnerPurchasesScreen() {
   const [query, setQuery] = useState('');
 
   const requestSeqRef = useRef(0);
-  const [sheet, setSheet] = useState<{ kind: 'order' | 'supplier'; record?: any } | null>(null);
+  // Forms (create / edit) and the detail sheets; only one modal is open at a time.
+  const [sheet, setSheet] = useState<{ kind: 'order' | 'supplier'; record?: any; prefill?: Values } | null>(null);
+  const [poId, setPoId] = useState<number | null>(null);
+  const [supplierId, setSupplierId] = useState<number | null>(null);
+  const after = (fn: () => void) => setTimeout(fn, 280);
   const [productOpts, setProductOpts] = useState<Option[]>([]);
 
   useEffect(() => {
     if (sheet?.kind === 'order') void safe(productOptions).then(setProductOpts);
   }, [sheet]);
 
-  const openOrder = useCallback(async (po: PurchaseOrder) => {
-    try {
-      const res = await api.get(`/owner/purchases/orders/${po.id}`);
-      setSheet({ kind: 'order', record: res.data?.data ?? res.data });
-    } catch (err: any) {
-      appAlert('Could not open', err?.response?.data?.message || 'Please try again.');
-    }
-  }, []);
+  const openOrder = useCallback((po: PurchaseOrder) => setPoId(po.id), []);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(searchText.trim().toLowerCase()), SEARCH_DEBOUNCE_MS);
@@ -462,7 +437,7 @@ export default function OwnerPurchasesScreen() {
               testID="po-supplier"
               style={styles.supPill}
               activeOpacity={0.85}
-              onPress={() => setSheet({ kind: 'supplier', record: sup.raw })}
+              onPress={() => setSupplierId(sup.id)}
             >
               <View style={styles.supAvatar}>
                 <Text style={styles.supInitials}>{initialsOf(sup.name)}</Text>
@@ -545,7 +520,7 @@ export default function OwnerPurchasesScreen() {
         subtitle: 'Order stock from a supplier',
         icon: 'add-shopping-cart' as const,
         fields,
-        initial: {},
+        initial: sheet.prefill ?? {},
         readOnly: false,
         submit: (v: Values) => {
           const items = (v.items ?? []).filter((i: Values) => i.product_id);
@@ -556,67 +531,27 @@ export default function OwnerPurchasesScreen() {
         extra: [] as ExtraAction[],
       };
     }
-    const status = String(r.status ?? '').toLowerCase();
-    const editable = ['draft', 'sent'].includes(status);
-    const after = async (p: Promise<unknown>) => {
-      await p;
-      setSheet(null);
-      fetchData();
-    };
-    const extra: ExtraAction[] = [];
-    if (status === 'draft')
-      extra.push({ label: 'Approve & send', icon: 'send', tone: 'primary', onPress: () => after(api.post(`/owner/purchases/orders/${r.id}/approve`)) });
-    if (status === 'sent')
-      extra.push({ label: 'Supplier confirmed', icon: 'verified', tone: 'primary', onPress: () => after(api.post(`/owner/purchases/orders/${r.id}/confirm`)) });
-    if (['confirmed', 'partially_received'].includes(status)) {
-      const pending = (r.items ?? [])
-        .map((i: any) => ({ i, left: Number(i.quantity) - Number(i.received_quantity ?? 0) }))
-        .filter((x: any) => x.left > 0);
-      if (pending.length)
-        extra.push({
-          label: 'Receive all',
-          icon: 'move-to-inbox',
-          tone: 'primary',
-          onPress: () =>
-            after(
-              api.post('/owner/purchases/receptions', {
-                purchase_order_id: r.id,
-                reception_date: new Date().toISOString().slice(0, 10),
-                items: pending.map(({ i, left }: any) => ({
-                  purchase_order_item_id: i.id,
-                  product_id: i.product_id,
-                  received_quantity: left,
-                  accepted_quantity: left,
-                })),
-              })
-            ),
-        });
-    }
-    if (!['received', 'cancelled'].includes(status))
-      extra.push({ label: 'Cancel order', icon: 'block', tone: 'danger', onPress: () => after(api.post(`/owner/purchases/orders/${r.id}/cancel`)) });
-    const fields: FieldDef[] = editable
-      ? [
-          { key: 'supplier_id', label: 'Supplier', type: 'picker', options: supplierOpts, icon: 'storefront' },
-          { key: 'expected_date', label: 'Expected delivery', type: 'date' },
-          { key: 'shipping_cost', label: 'Shipping cost (TZS)', type: 'number', icon: 'local-shipping' },
-          { key: 'discount_amount', label: 'Discount (TZS)', type: 'number', icon: 'percent' },
-          { key: 'notes', label: 'Notes', type: 'multiline' },
-        ]
-      : [];
+    // Editing an order (draft / sent); viewing and actions live in PurchaseOrderSheet.
+    const fields: FieldDef[] = [
+      { key: 'supplier_id', label: 'Supplier', type: 'picker', options: supplierOpts, icon: 'storefront' },
+      { key: 'expected_date', label: 'Expected delivery', type: 'date' },
+      { key: 'shipping_cost', label: 'Shipping cost (TZS)', type: 'number', icon: 'local-shipping' },
+      { key: 'discount_amount', label: 'Discount (TZS)', type: 'number', icon: 'percent' },
+      { key: 'notes', label: 'Notes', type: 'multiline' },
+    ];
     return {
-      title: r.po_number ?? 'Purchase order',
-      subtitle: [r.supplier?.name, getStatusMeta(status).label].filter(Boolean).join(' · '),
-      icon: 'receipt-long' as const,
+      title: `Edit ${r.po_number ?? 'purchase order'}`,
+      subtitle: r.supplier?.name ?? 'Purchase order',
+      icon: 'edit' as const,
       fields,
       initial: { ...r, shipping_cost: num(r.shipping_cost), discount_amount: num(r.discount_amount) },
-      readOnly: !editable,
+      readOnly: false,
       submit: (v: Values) => api.put(`/owner/purchases/orders/${r.id}`, v),
-      remove: ['draft', 'cancelled'].includes(status) ? () => api.delete(`/owner/purchases/orders/${r.id}`) : undefined,
-      extra,
+      remove: undefined,
+      extra: [] as ExtraAction[],
     };
   })();
 
-  const poItems: any[] = sheet?.kind === 'order' && sheet.record ? sheet.record.items ?? [] : [];
 
   if (initialLoading) {
     return (
@@ -672,8 +607,12 @@ export default function OwnerPurchasesScreen() {
           extraActions={sheetConfig.extra}
           onSubmit={async (v) => {
             await sheetConfig.submit(v);
+            const edited = sheet?.record;
             setSheet(null);
             fetchData();
+            // Back to the details the form was opened from.
+            if (edited && sheet?.kind === 'order') after(() => setPoId(edited.id));
+            if (edited && sheet?.kind === 'supplier') after(() => setSupplierId(edited.id));
           }}
           onDelete={
             sheetConfig.remove
@@ -686,30 +625,35 @@ export default function OwnerPurchasesScreen() {
           }
           onClose={() => setSheet(null)}
         >
-          {poItems.length ? (
-            <View style={styles.tTable}>
-              <View style={[styles.tRow, styles.tHead]}>
-                <Text style={[styles.tCell, styles.tHeadText, { flex: 2.2 }]}>Item</Text>
-                <Text style={[styles.tCell, styles.tHeadText, styles.tNum]}>Qty</Text>
-                <Text style={[styles.tCell, styles.tHeadText, styles.tNum, { flex: 1.4 }]}>Total</Text>
-              </View>
-              {poItems.map((it, i) => (
-                <View key={it.id ?? i} style={[styles.tRow, i % 2 === 1 && { backgroundColor: COLORS.gray[50] }]}>
-                  <Text style={[styles.tCell, { flex: 2.2 }]} numberOfLines={2}>{it.product?.name ?? it.description ?? `#${it.product_id}`}</Text>
-                  <Text style={[styles.tCell, styles.tNum]}>
-                    {Number(it.received_quantity) ? `${num(it.received_quantity)}/` : ''}{num(it.quantity)}
-                  </Text>
-                  <Text style={[styles.tCell, styles.tNum, { flex: 1.4 }]}>{formatTZS(Number(it.total ?? it.subtotal ?? 0))}</Text>
-                </View>
-              ))}
-              <View style={[styles.tRow, styles.tFoot]}>
-                <Text style={[styles.tCell, styles.tFootText, { flex: 2.2 }]}>Total</Text>
-                <Text style={[styles.tCell, styles.tFootText, styles.tNum, { flex: 2.4 }]}>{formatTZS(Number(sheet?.record?.total ?? 0))}</Text>
-              </View>
-            </View>
-          ) : null}
         </CrudSheet>
       ) : null}
+
+      <PurchaseOrderSheet
+        orderId={poId}
+        onClose={() => setPoId(null)}
+        onChanged={fetchData}
+        onEdit={(record) => {
+          setPoId(null);
+          after(() => setSheet({ kind: 'order', record }));
+        }}
+      />
+      <SupplierSheet
+        supplierId={supplierId}
+        onClose={() => setSupplierId(null)}
+        onChanged={fetchData}
+        onEdit={(record) => {
+          setSupplierId(null);
+          after(() => setSheet({ kind: 'supplier', record }));
+        }}
+        onNewOrder={(id) => {
+          setSupplierId(null);
+          after(() => setSheet({ kind: 'order', prefill: { supplier_id: id, order_date: new Date().toISOString().slice(0, 10) } }));
+        }}
+        onOpenOrder={(id) => {
+          setSupplierId(null);
+          after(() => setPoId(id));
+        }}
+      />
     </SafeAreaView>
   );
 }

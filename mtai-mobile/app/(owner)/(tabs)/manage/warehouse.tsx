@@ -20,6 +20,20 @@ import Header from '../../../../src/components/Header';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../../src/constants/theme';
 import CrudSheet, { AddFab, type ExtraAction, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
 import { productOptions, safe } from '../../../../src/api/manageOptions';
+import BottomSheet from '../../../../src/components/BottomSheet';
+import Button from '../../../../src/components/Button';
+import { appAlert } from '../../../../src/utils/dialog';
+import {
+  Banner,
+  DetailBody,
+  DetailCard,
+  InfoRow,
+  ItemLine,
+  SheetIconButton,
+  SheetIcon,
+  StatusHeader,
+  Stepper,
+} from '../../../../src/components/details/DetailKit';
 
 const WH_STATUSES: Option[] = [
   { value: 'active', label: 'Active' },
@@ -122,6 +136,9 @@ export default function WarehouseScreen() {
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
   const [sheet, setSheet] = useState<{ kind: 'warehouse' | 'transfer'; record?: any } | null>(null);
+  // A transfer opens in a detail sheet; its form is only for creating / editing.
+  const [transfer, setTransfer] = useState<any | null>(null);
+  const [transferBusy, setTransferBusy] = useState(false);
   const [productOpts, setProductOpts] = useState<Option[]>([]);
 
   useEffect(() => {
@@ -167,7 +184,7 @@ export default function WarehouseScreen() {
   const renderTransfer = ({ item }: { item: Transfer }) => {
     const st = getTransferStatus(item.status);
     return (
-      <TouchableOpacity activeOpacity={0.85} testID="wh-transfer" style={styles.rowWrap} onPress={() => setSheet({ kind: 'transfer', record: item.raw })}>
+      <TouchableOpacity activeOpacity={0.85} testID="wh-transfer" style={styles.rowWrap} onPress={() => setTransfer(item.raw)}>
         <Card style={styles.card}>
           <View style={styles.cardRow}>
             <View style={styles.cardInfo}>
@@ -230,10 +247,6 @@ export default function WarehouseScreen() {
         ]
       : [];
     const extra: ExtraAction[] = [];
-    if (r && pending) {
-      extra.push({ label: 'Confirm transfer', icon: 'check-circle', tone: 'primary', onPress: () => after(api.post(`/owner/warehouses/transfers/${r.id}/confirm`)) });
-      extra.push({ label: 'Cancel transfer', icon: 'block', tone: 'danger', onPress: () => after(api.post(`/owner/warehouses/transfers/${r.id}/cancel`)) });
-    }
     return {
       title: r ? `${nameOf(r.from_warehouse, 'Outside')} → ${nameOf(r.to_warehouse, 'Outside')}` : 'New stock transfer',
       subtitle: r ? [r.reference_number, r.product?.name, getTransferStatus(status).label].filter(Boolean).join(' · ') : 'Move stock between warehouses',
@@ -245,7 +258,7 @@ export default function WarehouseScreen() {
         const body = { ...v, quantity: v.quantity != null ? Math.round(Number(v.quantity)) : v.quantity };
         return r ? api.put(`/owner/warehouses/transfers/${r.id}`, body) : api.post('/owner/warehouses/transfers', body);
       },
-      remove: r && status !== 'received' ? () => api.delete(`/owner/warehouses/transfers/${r.id}`) : undefined,
+      remove: undefined,
       extra,
     };
   })();
@@ -357,6 +370,124 @@ export default function WarehouseScreen() {
           onClose={() => setSheet(null)}
         />
       ) : null}
+      {(() => {
+        const t = transfer;
+        const st = String(t?.status ?? 'pending').toLowerCase();
+        const meta = getTransferStatus(st);
+        const isPending = st === 'pending';
+        const step = st === 'pending' ? 0 : st === 'in_transit' ? 1 : 3;
+        const act = async (fn: () => Promise<unknown>, fail: string, close = true) => {
+          if (transferBusy) return;
+          setTransferBusy(true);
+          try {
+            await fn();
+            fetchData();
+            if (close) setTransfer(null);
+          } catch (err: any) {
+            appAlert(fail, err?.response?.data?.message || 'Please try again.');
+          } finally {
+            setTransferBusy(false);
+          }
+        };
+        return (
+          <BottomSheet
+            visible={!!t}
+            onClose={() => setTransfer(null)}
+            title={t ? `${nameOf(t.from_warehouse, 'Outside')} → ${nameOf(t.to_warehouse, 'Outside')}` : 'Transfer'}
+            subtitle={t ? [t.reference_number, formatDate(t.transfer_date ?? t.created_at)].filter(Boolean).join(' · ') : undefined}
+            leading={<SheetIcon icon="swap-horiz" />}
+            testID="transfer-sheet"
+            footer={
+              t ? (
+                <>
+                  {st !== 'received' && st !== 'completed' ? (
+                    <SheetIconButton
+                      icon="delete-outline"
+                      tone="danger"
+                      label="Delete transfer"
+                      testID="transfer-delete"
+                      onPress={() =>
+                        appAlert('Delete transfer?', 'This transfer record will be removed.', [
+                          { text: 'Keep', style: 'cancel' },
+                          { text: 'Delete', style: 'destructive', onPress: () => act(() => api.delete(`/owner/warehouses/transfers/${t.id}`), 'Could not delete') },
+                        ])
+                      }
+                    />
+                  ) : null}
+                  {isPending ? (
+                    <SheetIconButton
+                      icon="block"
+                      tone="danger"
+                      label="Cancel transfer"
+                      testID="transfer-cancel"
+                      onPress={() =>
+                        appAlert('Cancel transfer?', 'The stock will not move.', [
+                          { text: 'Keep', style: 'cancel' },
+                          { text: 'Cancel transfer', style: 'destructive', onPress: () => act(() => api.post(`/owner/warehouses/transfers/${t.id}/cancel`), 'Could not cancel') },
+                        ])
+                      }
+                    />
+                  ) : null}
+                  {isPending ? (
+                    <SheetIconButton
+                      icon="edit"
+                      label="Edit transfer"
+                      testID="transfer-edit"
+                      onPress={() => {
+                        setTransfer(null);
+                        setTimeout(() => setSheet({ kind: 'transfer', record: t }), 280);
+                      }}
+                    />
+                  ) : null}
+                  {isPending ? (
+                    <Button
+                      title="Confirm transfer"
+                      size="md"
+                      loading={transferBusy}
+                      style={{ flex: 1 }}
+                      testID="transfer-confirm"
+                      icon={<MaterialIcons name="check-circle" size={18} color={COLORS.white} />}
+                      onPress={() => act(() => api.post(`/owner/warehouses/transfers/${t.id}/confirm`), 'Could not confirm')}
+                    />
+                  ) : (
+                    <Button title="Close" variant="outline" size="md" style={{ flex: 1 }} onPress={() => setTransfer(null)} />
+                  )}
+                </>
+              ) : null
+            }
+          >
+            {t ? (
+              <DetailBody testID="transfer-detail">
+                <DetailCard>
+                  <StatusHeader label={meta.label} color={meta.text} amount={`${Number(t.quantity ?? 0).toLocaleString('en-US')} units`} />
+                  {st === 'cancelled' ? (
+                    <Banner text="This transfer was cancelled. No stock moved." />
+                  ) : (
+                    <Stepper steps={['Pending', 'In transit', 'Received']} current={step} testID="transfer-stepper" />
+                  )}
+                </DetailCard>
+                <DetailCard title="Product">
+                  <ItemLine
+                    first
+                    name={t.product?.name ?? `Product #${t.product_id}`}
+                    sub={t.product?.sku ? `SKU ${t.product.sku}` : undefined}
+                    amount={`× ${Number(t.quantity ?? 0).toLocaleString('en-US')}`}
+                  />
+                </DetailCard>
+                <DetailCard title="Route">
+                  <InfoRow icon="logout" label="From" value={String(nameOf(t.from_warehouse, 'Supplier / outside'))} />
+                  <InfoRow icon="login" label="To" value={String(nameOf(t.to_warehouse, 'Outside'))} />
+                </DetailCard>
+                <DetailCard title="Details">
+                  <InfoRow icon="tag" label="Reference" value={t.reference_number} />
+                  <InfoRow icon="event" label="Date" value={formatDate(t.transfer_date ?? t.created_at)} />
+                  <InfoRow icon="sticky-note-2" label="Note" value={t.notes} />
+                </DetailCard>
+              </DetailBody>
+            ) : null}
+          </BottomSheet>
+        );
+      })()}
     </SafeAreaView>
   );
 }

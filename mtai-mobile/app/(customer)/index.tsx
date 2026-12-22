@@ -7,7 +7,6 @@ import {
   Dimensions,
   FlatList,
   Image,
-  Modal,
   RefreshControl,
   ScrollView,
   Share,
@@ -26,6 +25,8 @@ import ShopCard from '../../src/components/ShopCard';
 import AlertModal from '../../src/components/AlertModal';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
+import BottomSheet from '../../src/components/BottomSheet';
+import { SheetIcon } from '../../src/components/details/DetailKit';
 import Button from '../../src/components/Button';
 import EmptyState from '../../src/components/EmptyState';
 import PriceTag from '../../src/components/PriceTag';
@@ -906,27 +907,21 @@ function FilterSheetModal({
   onClose: () => void;
 }) {
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Search & Filter"
+      subtitle="Choose where to search and a price range"
+      leading={<SheetIcon icon="tune" />}
+      testID="filter-sheet"
+      footer={
+        <>
+          <Button title="Clear" variant="outline" size="md" onPress={onClear} style={{ flex: 1 }} testID="filter-clear" />
+          <Button title="Apply" size="md" onPress={onApply} style={{ flex: 1 }} testID="filter-apply" />
+        </>
+      }
     >
-      <View style={styles.sheetBackdrop}>
-        <TouchableOpacity
-          style={styles.sheetBackdropTouch}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-        <View style={styles.sheetCard}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.filterSheetHeader}>
-            <Text style={styles.filterSheetTitle}>Search & Filter</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <MaterialIcons name="close" size={22} color={COLORS.gray[600]} />
-            </TouchableOpacity>
-          </View>
-
+      <View style={styles.filterBody}>
           <Text style={styles.filterLabel}>Search in</Text>
           <View style={styles.modeRow}>
             {SEARCH_MODES.map((m) => {
@@ -977,15 +972,8 @@ function FilterSheetModal({
             </View>
           </View>
 
-          <View style={styles.filterActions}>
-            <TouchableOpacity style={styles.clearButton} onPress={onClear} activeOpacity={0.8}>
-              <Text style={styles.clearButtonText}>Clear</Text>
-            </TouchableOpacity>
-            <Button title="Apply" onPress={onApply} size="md" style={styles.applyButton} />
-          </View>
-        </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -1011,6 +999,7 @@ const CARD_GAP = SPACING.md;
 const LIST_PADDING = SPACING.md;
 
 const styles = StyleSheet.create({
+  filterBody: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md },
   safe: {
     flex: 1,
     backgroundColor: COLORS.background,

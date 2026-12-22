@@ -4,7 +4,6 @@ import ShopCodeCard from '../../../src/components/ShopCodeCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Modal,
   RefreshControl,
   ScrollView,
   Share,
@@ -19,6 +18,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../../src/api/client';
 import AlertModal from '../../../src/components/AlertModal';
+import BottomSheet from '../../../src/components/BottomSheet';
+import { DetailBody, DetailCard, SheetIcon } from '../../../src/components/details/DetailKit';
 import Button from '../../../src/components/Button';
 import Header from '../../../src/components/Header';
 import { useAuthStore } from '../../../src/store/authStore';
@@ -427,32 +428,27 @@ export default function OwnerProfileScreen() {
         onConfirm={() => setShareWarning(null)}
       />
 
-      <Modal
+      <BottomSheet
         visible={shareOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShareOpen(false)}
+        onClose={() => setShareOpen(false)}
+        title="Share My Shop"
+        subtitle="Send your public shop link"
+        leading={<SheetIcon icon="share" />}
+        testID="share-shop-sheet"
+        footer={
+          <>
+            <Button title="Close" variant="outline" size="md" onPress={() => setShareOpen(false)} style={{ flex: 1 }} />
+            <Button title="Share My Shop" size="md" onPress={handleShareShop} style={{ flex: 1 }} testID="share-shop-go" />
+          </>
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Share My Shop</Text>
-              <TouchableOpacity
-                onPress={() => setShareOpen(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <MaterialIcons name="close" size={22} color={COLORS.gray[600]} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.linkBox}>
-              <Text style={styles.linkLabel}>Public Shop Link</Text>
-              <Text style={styles.linkText} selectable>
-                {shareUrl}
-              </Text>
-            </View>
-
-            <Text style={styles.noteLabel}>Promotional Note (optional)</Text>
+        <DetailBody>
+          <DetailCard title="Public shop link">
+            <Text style={styles.linkText} selectable>
+              {shareUrl}
+            </Text>
+          </DetailCard>
+          <DetailCard title="Promotional note" right="optional">
             <TextInput
               value={shareNote}
               onChangeText={setShareNote}
@@ -461,25 +457,9 @@ export default function OwnerProfileScreen() {
               multiline
               style={styles.noteInput}
             />
-
-            <View style={styles.modalActions}>
-              <Button
-                title="Close"
-                variant="outline"
-                size="md"
-                onPress={() => setShareOpen(false)}
-                style={styles.modalBtn}
-              />
-              <Button
-                title="Share My Shop"
-                size="md"
-                onPress={handleShareShop}
-                style={styles.modalBtn}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+          </DetailCard>
+        </DetailBody>
+      </BottomSheet>
     </SafeAreaView>
   );
 }

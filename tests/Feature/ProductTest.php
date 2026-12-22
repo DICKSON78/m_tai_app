@@ -230,4 +230,18 @@ class ProductTest extends TestCase
         $response->assertOk();
         $this->assertSoftDeleted('products', ['id' => $product->id]);
     }
+
+    public function test_barcode_is_unique_within_a_shop(): void
+    {
+        $url = "/api/owner/businesses/{$this->business->id}/products";
+        $data = ['name' => 'Soda', 'selling_price' => 1000, 'quantity' => 1, 'barcode' => '5551112223334', 'status' => 'published'];
+
+        $this->actingAs($this->owner)->postJson($url, $data)->assertCreated();
+        $this->actingAs($this->owner)->postJson($url, ['name' => 'Other'] + $data)
+            ->assertStatus(422)->assertJsonValidationErrors('barcode');
+
+        // Re-saving the same product with its own barcode is fine.
+        $id = \App\Models\Product::where('barcode', '5551112223334')->value('id');
+        $this->actingAs($this->owner)->putJson("/api/owner/products/{$id}", ['barcode' => '5551112223334'])->assertOk();
+    }
 }

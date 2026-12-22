@@ -25,6 +25,7 @@ import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
 import ChipGroup from '../../src/components/ChipGroup';
 import CargoPoster from '../../src/components/transport/CargoPoster';
+import { Banner, DetailCard, FeedbackStrip, InfoRow as KitInfoRow, StatusHeader, Stepper } from '../../src/components/details/DetailKit';
 import { confirmAction, showMessage } from '../../src/utils/dialog';
 import { CARGO_DAMAGE, CARGO_STATUSES, deliveryLabel } from '../../src/utils/transport';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
@@ -380,37 +381,20 @@ export default function DeliveryDetailScreen() {
           </View>
         </View>
 
-        {flowIndex >= 0 ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Delivery Progress</Text>
-            <View style={styles.stepsRow}>
-              {STATUS_FLOW.map((step, index) => (
-                <React.Fragment key={step}>
-                  {index > 0 ? (
-                    <View style={[styles.stepLine, index <= flowIndex && styles.stepLineDone]} />
-                  ) : null}
-                  <View style={styles.stepItem}>
-                    <View
-                      style={[
-                        styles.stepDot,
-                        index < flowIndex && styles.stepDotDone,
-                        index === flowIndex && styles.stepDotCurrent,
-                      ]}
-                    >
-                      {index === flowIndex ? <View style={styles.stepDotInner} /> : null}
-                    </View>
-                    <Text style={[styles.stepLabel, index <= flowIndex && styles.stepLabelActive]}>
-                      {STEP_LABELS[index]}
-                    </Text>
-                  </View>
-                </React.Fragment>
-              ))}
-            </View>
-          </Card>
-        ) : null}
+        <DetailCard style={styles.section} testID="transporter-delivery-detail">
+          <StatusHeader
+            label={meta.label}
+            color={meta.color}
+            amount={`TZS ${Number(delivery.offered_price ?? order?.total ?? 0).toLocaleString()}`}
+          />
+          {flowIndex >= 0 ? <Stepper steps={STEP_LABELS} current={flowIndex} testID="delivery-stepper" /> : null}
+          {isCancelled ? <Banner text={delivery.status === 'transferred' ? 'Transferred to another transporter after an approved incident.' : 'This delivery was cancelled.'} /> : null}
+          {delivery.completion_code_used_at ? (
+            <FeedbackStrip icon="verified" label="Receiver confirmed" value={formatDateTime(delivery.completion_code_used_at) ?? ''} color={COLORS.success} />
+          ) : null}
+        </DetailCard>
 
-        <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Pickup Location</Text>
+        <DetailCard style={styles.section} title="Pickup Location">
           {destinationCoords ? (
             <>
               <DeliveryMap
@@ -450,31 +434,28 @@ export default function DeliveryDetailScreen() {
               </Text>
             </View>
           )}
-        </Card>
+        </DetailCard>
 
-        <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Addresses</Text>
+        <DetailCard style={styles.section} title="Addresses">
           <AddressBlock tag="PICKUP" tagColor={COLORS.green[500]} address={pickupAddress(delivery)} />
           <AddressBlock tag="DROP-OFF" tagColor={COLORS.red[500]} address={dropoffAddress(delivery)} />
-        </Card>
+        </DetailCard>
 
         {order ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Order Details</Text>
-            <InfoRow label="Order number" value={order.order_number} />
-            <InfoRow label="Store" value={order.business?.name} />
-            <InfoRow label="Items" value={order.items_count} />
-            <InfoRow label="Placed" value={formatDateTime(order.created_at)} />
+          <DetailCard style={styles.section} title="Order Details">
+            <KitInfoRow icon="receipt-long" label="Order number" value={order.order_number} />
+            <KitInfoRow icon="storefront" label="Store" value={order.business?.name} />
+            <KitInfoRow icon="inventory-2" label="Items" value={order.items_count} />
+            <KitInfoRow icon="schedule" label="Placed" value={formatDateTime(order.created_at)} />
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Order Total</Text>
               <PriceTag price={order.total} size="lg" />
             </View>
-          </Card>
+          </DetailCard>
         ) : null}
 
         {customer ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Customer</Text>
+          <DetailCard style={styles.section} title="Customer">
             <View style={styles.customerRow}>
               <Avatar
                 uri={customer.avatar}
@@ -493,12 +474,11 @@ export default function DeliveryDetailScreen() {
                 <Button title="Call" variant="outline" size="sm" onPress={callCustomer} />
               ) : null}
             </View>
-          </Card>
+          </DetailCard>
         ) : null}
 
         {delivery.status === 'in_transit' ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Complete delivery</Text>
+          <DetailCard style={styles.section} title="Complete delivery">
             <View style={styles.inspectNotice}>
               <MaterialIcons name="fact-check" size={18} color={COLORS.primaryDark} />
               <Text style={styles.inspectText}>
@@ -527,21 +507,12 @@ export default function DeliveryDetailScreen() {
               disabled={code.length !== 6}
               style={{ marginTop: SPACING.sm }}
             />
-          </Card>
+          </DetailCard>
         ) : null}
 
-        {delivery.completion_code_used_at ? (
-          <Card style={styles.section}>
-            <View style={styles.doneRow}>
-              <MaterialIcons name="verified" size={22} color={COLORS.success} />
-              <Text style={styles.completedNoteText}>Receiver confirmed with their completion code · {formatDateTime(delivery.completion_code_used_at)}</Text>
-            </View>
-          </Card>
-        ) : null}
 
         {(delivery.leg_number ?? 1) > 1 && (delivery.status === 'accepted' || delivery.status === 'in_transit') && !handoverSent ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Handover report (leg {delivery.leg_number})</Text>
+          <DetailCard style={styles.section} title={`Handover report (leg ${delivery.leg_number})`}>
             <Text style={styles.codeHint}>This job continues an approved cargo shift. Record what you received.</Text>
             <Text style={styles.infoLabel}>Cargo status on receipt</Text>
             <ChipGroup options={CARGO_STATUSES} value={handoverStatus} onChange={setHandoverStatus} />
@@ -555,12 +526,11 @@ export default function DeliveryDetailScreen() {
             </View>
             <Button title="Send handover report" onPress={handleHandover} loading={sendingHandover} style={{ marginTop: SPACING.sm }} />
             <Text style={styles.codeHint}>Costs are reviewed by M TAI before they count. Nothing is charged automatically.</Text>
-          </Card>
+          </DetailCard>
         ) : null}
 
         {(delivery.status === 'accepted' || delivery.status === 'in_transit') ? (
-          <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Initial loading cost</Text>
+          <DetailCard style={styles.section} title="Initial loading cost">
             {delivery.loading_cost != null ? (
               <View style={styles.costRow}>
                 <PriceTag price={Number(delivery.loading_cost)} />
@@ -581,11 +551,11 @@ export default function DeliveryDetailScreen() {
                 <Button title="Send" size="sm" onPress={handleLoadingCost} loading={sendingCost} disabled={!loadingCost} />
               </View>
             ) : null}
-          </Card>
+          </DetailCard>
         ) : null}
 
         {!isCancelled && delivery.status !== 'pending' ? (
-          <Card style={styles.section} onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}>
+          <Card style={styles.incidentCard} onPress={() => router.push({ pathname: '/(transporter)/report-incident', params: { deliveryId: String(delivery.id) } })}>
             <View style={styles.incidentRow}>
               <View style={styles.incidentIcon}>
                 <MaterialIcons name="assignment" size={20} color={COLORS.primaryDark} />
@@ -673,6 +643,10 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: SPACING.md,
+  },
+  incidentCard: {
+    marginBottom: SPACING.md,
+    borderRadius: RADIUS.lg + 4,
   },
   summaryRow: {
     flexDirection: 'row',

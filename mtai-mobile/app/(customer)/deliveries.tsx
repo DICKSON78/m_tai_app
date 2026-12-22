@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import CustomerDeliverySheet from '../../src/components/deliveries/CustomerDeliverySheet';
 import api from '../../src/api/client';
 import { personalApiPath } from '../../src/api/personalMode';
 import Badge from '../../src/components/Badge';
@@ -134,12 +135,17 @@ export default function DeliveriesScreen() {
     fetchDeliveries(1, 'replace');
   }, [fetchDeliveries]);
 
-  const openDelivery = useCallback(
-    (id: number) => {
-      router.push({ pathname: '/(customer)/delivery-detail', params: { id: String(id) } });
-    },
-    [router]
-  );
+  // Details open as a bottom sheet over the list (like My Orders).
+  const [openId, setOpenId] = useState<number | null>(null);
+  const params = useLocalSearchParams<{ open?: string }>();
+  useEffect(() => {
+    if (params.open) {
+      setOpenId(Number(params.open));
+      router.setParams({ open: undefined });
+    }
+  }, [params.open, router]);
+
+  const openDelivery = useCallback((id: number) => setOpenId(id), []);
 
   const renderItem = useCallback(
     ({ item }: { item: DeliveryItem }) => {
@@ -242,6 +248,11 @@ export default function DeliveriesScreen() {
             colors={[COLORS.primary]}
           />
         }
+      />
+      <CustomerDeliverySheet
+        deliveryId={openId}
+        onClose={() => setOpenId(null)}
+        onChanged={() => fetchDeliveries(1, 'replace')}
       />
     </SafeAreaView>
   );

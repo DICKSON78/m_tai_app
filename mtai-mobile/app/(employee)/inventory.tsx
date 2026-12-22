@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   RefreshControl,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import BarcodeScanner from '../../src/components/products/BarcodeScanner';
 import api from '../../src/api/client';
 import Badge from '../../src/components/Badge';
 import Card from '../../src/components/Card';
@@ -334,54 +334,16 @@ export default function InventoryScreen() {
         }
       />
 
-      <Modal
+      <BarcodeScanner
         visible={scanVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setScanVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setScanVisible(false)}
-        >
-          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Find by Barcode</Text>
-            <Text style={styles.modalSubtitle}>
-              Scan with your hardware scanner or type the code to filter inventory.
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={scanValue}
-              onChangeText={setScanValue}
-              placeholder="Barcode"
-              placeholderTextColor={COLORS.gray[400]}
-              autoFocus
-              autoCapitalize="characters"
-              autoCorrect={false}
-              onSubmitEditing={submitScan}
-              returnKeyType="search"
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalSecondaryButton}
-                activeOpacity={0.8}
-                onPress={() => setScanVisible(false)}
-              >
-                <Text style={styles.modalSecondaryText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalPrimaryButton}
-                activeOpacity={0.8}
-                disabled={!scanValue.trim()}
-                onPress={submitScan}
-              >
-                <Text style={styles.modalPrimaryText}>Search</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        title="Find by barcode"
+        hint="Scan a product, or type its barcode, to filter inventory."
+        onClose={() => setScanVisible(false)}
+        onScanned={(code) => {
+          setScanVisible(false);
+          setSearchText(code.trim());
+        }}
+      />
     </SafeAreaView>
   );
 }

@@ -20,6 +20,20 @@ import Gradient from '../../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../../src/components/Header';
 import CrudSheet, { AddFab, type FieldDef, type Option, type Values } from '../../../../src/components/crud/CrudSheet';
 import { accountOptions, safe } from '../../../../src/api/manageOptions';
+import BottomSheet from '../../../../src/components/BottomSheet';
+import Button from '../../../../src/components/Button';
+import { appAlert } from '../../../../src/utils/dialog';
+import {
+  DetailBody,
+  DetailCard,
+  FeedbackStrip,
+  InfoRow,
+  ItemLine,
+  Ledger,
+  SheetIcon,
+  SheetIconButton,
+  StatusHeader,
+} from '../../../../src/components/details/DetailKit';
 
 interface Account {
   id: number;
@@ -152,6 +166,8 @@ export default function OwnerFinanceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ kind: SheetKind; record?: any } | null>(null);
+  // A posted journal entry opens in a read-only detail sheet.
+  const [entry, setEntry] = useState<any | null>(null);
   const [accountOpts, setAccountOpts] = useState<Option[]>([]);
 
   useEffect(() => {
@@ -288,7 +304,6 @@ export default function OwnerFinanceScreen() {
     };
   })();
 
-  const journalLines: any[] = sheet?.kind === 'journal' && sheet.record ? sheet.record.lines ?? [] : [];
 
   if (initialLoading) {
     return (
@@ -386,7 +401,7 @@ export default function OwnerFinanceScreen() {
                   key={entry.id}
                   activeOpacity={0.8}
                   testID="finance-entry"
-                  onPress={() => setSheet({ kind: 'journal', record: entry.raw })}
+                  onPress={() => setEntry(entry.raw)}
                   style={[styles.statementRow, index < Math.min(entries.length, 10) - 1 && styles.statementDivider]}
                 >
                   <View style={[styles.statementIcon, isOut ? styles.statementIconOut : styles.statementIconIn]}>
@@ -499,26 +514,98 @@ export default function OwnerFinanceScreen() {
           }
           onClose={() => setSheet(null)}
         >
-          {journalLines.length ? (
-            <View style={styles.jTable}>
-              <View style={[styles.jRow, styles.jHead]}>
-                <Text style={[styles.jCell, styles.jHeadText, { flex: 2 }]}>Account</Text>
-                <Text style={[styles.jCell, styles.jHeadText, styles.jNum]}>Debit</Text>
-                <Text style={[styles.jCell, styles.jHeadText, styles.jNum]}>Credit</Text>
-              </View>
-              {journalLines.map((l, i) => (
-                <View key={l.id ?? i} style={[styles.jRow, i % 2 === 1 && { backgroundColor: COLORS.gray[50] }]}>
-                  <Text style={[styles.jCell, { flex: 2 }]} numberOfLines={2}>
-                    {l.account ? `${l.account.code} · ${l.account.name}` : `#${l.account_id}`}
-                  </Text>
-                  <Text style={[styles.jCell, styles.jNum]}>{Number(l.debit) ? formatTZS(Number(l.debit)) : '—'}</Text>
-                  <Text style={[styles.jCell, styles.jNum]}>{Number(l.credit) ? formatTZS(Number(l.credit)) : '—'}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
         </CrudSheet>
       ) : null}
+      {(() => {
+        const e = entry;
+        const lines: any[] = e?.lines ?? [];
+        const debit = lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0);
+        const credit = lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0);
+        const balanced = Math.abs(debit - credit) < 0.01;
+        const posted = String(e?.status ?? 'posted').toLowerCase();
+        return (
+          <BottomSheet
+            visible={!!e}
+            onClose={() => setEntry(null)}
+            title={e?.description || 'Journal entry'}
+            subtitle={e ? [formatDate(e.date ?? e.entry_date ?? ''), e.reference].filter(Boolean).join(' · ') : undefined}
+            leading={<SheetIcon icon="receipt-long" />}
+            testID="journal-sheet"
+            footer={
+              e ? (
+                <>
+                  <SheetIconButton
+                    icon="delete-outline"
+                    tone="danger"
+                    label="Delete entry"
+                    testID="journal-delete"
+                    onPress={() =>
+                      appAlert('Delete journal entry?', 'Its lines will be removed from the ledger.', [
+                        { text: 'Keep', style: 'cancel' },
+                        {
+                          text: 'Delete',
+                          style: 'destructive',
+                          onPress: async () => {
+                            try {
+                              await api.delete(`/owner/finance/journal/${e.id}`);
+                              setEntry(null);
+                              fetchData();
+                            } catch (err: any) {
+                              appAlert('Could not delete', err?.response?.data?.message || 'Please try again.');
+                            }
+                          },
+                        },
+                      ])
+                    }
+                  />
+                  <Button title="Close" variant="outline" size="md" style={{ flex: 1 }} onPress={() => setEntry(null)} testID="journal-close" />
+                </>
+              ) : null
+            }
+          >
+            {e ? (
+              <DetailBody testID="journal-detail">
+                <DetailCard>
+                  <StatusHeader
+                    label={posted.charAt(0).toUpperCase() + posted.slice(1)}
+                    color={posted === 'posted' ? COLORS.success : COLORS.gray[500]}
+                    amount={formatTZS(debit)}
+                  />
+                  <FeedbackStrip
+                    icon={balanced ? 'check-circle' : 'error-outline'}
+                    label="Debits and credits"
+                    value={balanced ? 'Balanced' : `Off by ${formatTZS(Math.abs(debit - credit))}`}
+                    color={balanced ? COLORS.success : COLORS.error}
+                  />
+                </DetailCard>
+                <DetailCard title="Lines" right={`${lines.length}`}>
+                  {lines.map((l, i) => {
+                    const dr = Number(l.debit) || 0;
+                    return (
+                      <ItemLine
+                        key={String(l.id ?? i)}
+                        first={i === 0}
+                        name={l.account ? l.account.name : `Account #${l.account_id}`}
+                        sub={l.account?.code ? `${l.account.code}${l.description ? ` · ${l.description}` : ''}` : l.description}
+                        amount={formatTZS(dr || Number(l.credit) || 0)}
+                        note={dr ? 'Debit' : 'Credit'}
+                        noteColor={dr ? COLORS.info : COLORS.primaryDark}
+                      />
+                    );
+                  })}
+                  <Ledger rows={[['Total debit', formatTZS(debit)], ['Total credit', formatTZS(credit)]]} totalLabel="Amount" total={formatTZS(debit)} />
+                </DetailCard>
+                <DetailCard title="Details">
+                  <InfoRow icon="tag" label="Entry no." value={e.entry_number} />
+                  <InfoRow icon="event" label="Date" value={formatDate(e.date ?? e.entry_date ?? '')} />
+                  <InfoRow icon="link" label="Reference" value={e.reference} />
+                  <InfoRow icon="notes" label="Description" value={e.description} />
+                </DetailCard>
+              </DetailBody>
+            ) : null}
+          </BottomSheet>
+        );
+      })()}
     </SafeAreaView>
   );
 }
