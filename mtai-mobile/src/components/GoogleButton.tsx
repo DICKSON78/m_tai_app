@@ -19,7 +19,7 @@ function GoogleLogo({ size = 18 }: { size?: number }) {
   );
 }
 
-/** "Continue with Google" (Web: Firebase popup · Android: native account picker). */
+/** "Continue with Google" (Web: Google popup · Android: native account picker). */
 export default function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -29,8 +29,8 @@ export default function GoogleButton({ label = 'Continue with Google' }: { label
   const onPress = async () => {
     setBusy(true);
     try {
-      const idToken = await googleIdToken();
-      await loginWithGoogle(idToken);
+      const { idToken, nonce } = await googleIdToken();
+      await loginWithGoogle(idToken, nonce);
       router.replace('/');
     } catch (e: any) {
       if (e instanceof GoogleSignInCancelled) return;

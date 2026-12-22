@@ -36,7 +36,8 @@ return [
     ],
 
     'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
+        // OAuth client id(s) whose Google ID tokens we accept (comma separated). The web client id is public.
+        'client_id' => env('GOOGLE_CLIENT_ID', '539619482591-r20de5oac4717olku4hl6cov8jpqpq6p.apps.googleusercontent.com'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],

@@ -83,9 +83,10 @@ class AuthApiController extends Controller
     {
         $request->validate([
             'id_token' => 'required|string',
+            'nonce' => 'nullable|string|max:128',
         ]);
 
-        $token = $this->verifyGoogleIdToken($request->id_token);
+        $token = $this->verifyGoogleIdToken($request->id_token, $request->input('nonce'));
 
         if (!$token) {
             throw ValidationException::withMessages([
@@ -149,88 +150,94 @@ class AuthApiController extends Controller
     }
 
     /**
-     * Validate a Firebase Auth ID token (issued after Google sign-in) and
-     * return its claims, or null.
+     * Validate a Google sign-in ID token and return its claims, or null.
+     *
+     * Accepts tokens issued by Google directly (web popup / Android native sign-in,
+     * audience = one of our OAuth client IDs) and, for older app builds, Firebase
+     * ID tokens (audience = the Firebase project id).
      */
-    protected function verifyGoogleIdToken(string $idToken): ?array
+    protected function verifyGoogleIdToken(string $idToken, ?string $nonce = null): ?array
     {
         try {
-            $projectId = config('services.firebase.project_id');
-
-            if (!$projectId) {
-                \Log::error('Firebase project_id is not configured.');
-                return null;
-            }
-
             $jwt = explode('.', $idToken);
             if (count($jwt) !== 3) {
                 return null;
             }
 
             $header = (array) JWT::jsonDecode(JWT::urlsafeB64Decode($jwt[0]));
+            $claims = (array) JWT::jsonDecode(JWT::urlsafeB64Decode($jwt[1]));
             $kid = $header['kid'] ?? null;
             if (!$kid) {
                 return null;
             }
 
-            $pem = $this->fetchFirebasePublicKey($kid);
+            $direct = in_array($claims['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true);
+            $certsUrl = $direct
+                ? 'https://www.googleapis.com/oauth2/v1/certs'
+                : 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+            $pem = $this->fetchGooglePublicKey($certsUrl, $kid);
             if (!$pem) {
-                \Log::warning('Could not resolve Firebase public key for kid=' . $kid);
+                \Log::warning('Could not resolve Google public key for kid=' . $kid);
                 return null;
             }
 
-            $decoded = JWT::decode($idToken, new \Firebase\JWT\Key($pem, 'RS256'));
+            // Verifies the signature and exp/nbf/iat.
+            $payload = (array) JWT::decode($idToken, new \Firebase\JWT\Key($pem, 'RS256'));
 
-            $payload = (array) $decoded;
-
-            $expectedAud = $projectId;
-            $expectedIss = 'https://securetoken.google.com/' . $projectId;
-
-            if (($payload['aud'] ?? null) !== $expectedAud) {
-                \Log::warning('Firebase ID token audience mismatch.');
-                return null;
-            }
-
-            if (($payload['iss'] ?? null) !== $expectedIss) {
-                \Log::warning('Firebase ID token issuer mismatch.');
-                return null;
-            }
-
-            if (($payload['exp'] ?? 0) < time()) {
-                \Log::warning('Firebase ID token has expired.');
-                return null;
+            if ($direct) {
+                $allowed = array_filter(array_map('trim', explode(',', (string) config('services.google.client_id'))));
+                if (!in_array($payload['aud'] ?? null, $allowed, true)) {
+                    \Log::warning('Google ID token audience mismatch.');
+                    return null;
+                }
+                // Only a verified Google email may sign in to (or link) an account.
+                if (!filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                    return null;
+                }
+                if ($nonce !== null && ($payload['nonce'] ?? null) !== $nonce) {
+                    \Log::warning('Google ID token nonce mismatch.');
+                    return null;
+                }
+            } else {
+                $projectId = config('services.firebase.project_id');
+                if (!$projectId
+                    || ($payload['aud'] ?? null) !== $projectId
+                    || ($payload['iss'] ?? null) !== 'https://securetoken.google.com/' . $projectId) {
+                    \Log::warning('Firebase ID token audience/issuer mismatch.');
+                    return null;
+                }
             }
 
             return $payload;
         } catch (\Throwable $e) {
-            \Log::error('Firebase ID token verification failed: ' . $e->getMessage());
+            \Log::error('Google ID token verification failed: ' . $e->getMessage());
             return null;
         }
     }
 
     /**
-     * Fetch a single Firebase public signing key (PEM) for the given kid.
-     * Firebase keys rotate, so they are cached for 30 minutes and refetched on an unknown kid.
+     * Google's public signing certificate (PEM) for a key id. Keys rotate, so the set
+     * is cached for 30 minutes and refetched when an unknown kid appears.
      */
-    protected function fetchFirebasePublicKey(string $kid): ?string
+    protected function fetchGooglePublicKey(string $url, string $kid): ?string
     {
+        $cacheKey = 'google-certs:' . md5($url);
         try {
-            // Google's public signing keys for Firebase ID tokens (no API key needed); cached briefly.
-            $keys = \Illuminate\Support\Facades\Cache::remember('firebase:securetoken-keys', 1800, function () {
-                $response = \Illuminate\Support\Facades\Http::timeout(10)
-                    ->get('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+            $keys = \Illuminate\Support\Facades\Cache::remember($cacheKey, 1800, function () use ($url) {
+                $response = \Illuminate\Support\Facades\Http::timeout(10)->get($url);
 
                 return $response->successful() ? $response->json() : null;
             });
 
             if (!is_array($keys) || !isset($keys[$kid])) {
-                \Illuminate\Support\Facades\Cache::forget('firebase:securetoken-keys');
+                \Illuminate\Support\Facades\Cache::forget($cacheKey);
                 return null;
             }
 
             return $keys[$kid];
         } catch (\Throwable $e) {
-            \Log::error('Failed to fetch Firebase keys: ' . $e->getMessage());
+            \Log::error('Failed to fetch Google certificates: ' . $e->getMessage());
             return null;
         }
     }

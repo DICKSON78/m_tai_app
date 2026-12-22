@@ -40,6 +40,19 @@ Route::get('/shop/{code}', function (string $code) {
     return $business ? redirect("/marketplace/{$business->id}") : redirect('/marketplace');
 })->where('code', '[A-Za-z0-9-]+');
 
+// Google sign-in popup lands here (implicit flow) and posts the ID token back to the opener.
+Route::get('/auth/google/callback', function () {
+    $origins = collect([config('app.url'), config('app.frontend_url'), env('FRONTEND_URL'), 'https://www.mtai.co.tz', 'https://mtai.co.tz'])
+        ->filter()
+        ->map(fn ($u) => rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', $u), '/'))
+        ->when(app()->environment('local'), fn ($c) => $c->merge(['http://localhost:8081', 'http://localhost:8000', 'http://localhost:8010', 'http://127.0.0.1:8000']))
+        ->unique()->values();
+
+    return response()->view('auth-google-callback', ['origins' => $origins])
+        ->header('Cache-Control', 'no-store')
+        ->header('Referrer-Policy', 'no-referrer');
+});
+
 // SPA - serve the React app for all routes
 Route::get('/login', function () {
     return view('app');

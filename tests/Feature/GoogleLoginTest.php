@@ -19,7 +19,7 @@ class GoogleLoginTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
-        config(['services.firebase.project_id' => 'mtai-test']);
+        config(['services.firebase.project_id' => 'mtai-test', 'services.google.client_id' => 'web-client.apps.googleusercontent.com,android-client.apps.googleusercontent.com']);
 
         $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         openssl_pkey_export($key, $this->privateKey);
@@ -73,5 +73,46 @@ class GoogleLoginTest extends TestCase
     {
         $this->postJson('/api/auth/google', ['id_token' => $this->token(['iat' => time() - 7200, 'exp' => time() - 3600])])
             ->assertStatus(422);
+    }
+
+    private function googleToken(array $overrides = []): string
+    {
+        return $this->token(array_merge([
+            'iss' => 'https://accounts.google.com',
+            'aud' => 'web-client.apps.googleusercontent.com',
+            'email_verified' => true,
+        ], $overrides));
+    }
+
+    public function test_direct_google_token_signs_in_without_firebase(): void
+    {
+        $this->postJson('/api/auth/google', ['id_token' => $this->googleToken(['nonce' => 'n-123']), 'nonce' => 'n-123'])
+            ->assertOk()->assertJsonStructure(['user', 'token']);
+
+        $this->assertDatabaseHas('users', ['email' => 'new.google.user@example.com', 'google_id' => 'google-uid-1']);
+    }
+
+    public function test_direct_google_token_for_another_client_is_rejected(): void
+    {
+        $this->postJson('/api/auth/google', ['id_token' => $this->googleToken(['aud' => 'someone-else.apps.googleusercontent.com'])])
+            ->assertStatus(422);
+    }
+
+    public function test_direct_google_token_with_wrong_nonce_is_rejected(): void
+    {
+        $this->postJson('/api/auth/google', ['id_token' => $this->googleToken(['nonce' => 'a']), 'nonce' => 'b'])
+            ->assertStatus(422);
+    }
+
+    public function test_unverified_google_email_is_rejected(): void
+    {
+        $this->postJson('/api/auth/google', ['id_token' => $this->googleToken(['email_verified' => false])])
+            ->assertStatus(422);
+        $this->assertDatabaseMissing('users', ['email' => 'new.google.user@example.com']);
+    }
+
+    public function test_callback_page_is_served(): void
+    {
+        $this->get('/auth/google/callback')->assertOk()->assertSee('mtai-google-signin', false);
     }
 }
