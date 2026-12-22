@@ -1,4 +1,5 @@
 import ProfileCover from '../../../src/components/ProfileCover';
+import RoleSheet, { rolesSummary } from '../../../src/components/RoleSheet';
 import { LanguageRow } from '../../../src/components/LanguageToggle';
 import ShopCodeCard from '../../../src/components/ShopCodeCard';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -86,12 +87,14 @@ type MenuItem = {
   label: string;
   subtitle?: string;
   onPress: () => void;
+  testID?: string;
 };
 
 export default function OwnerProfileScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const logout = useAuthStore((state) => state.logout);
   const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
 
@@ -221,6 +224,13 @@ export default function OwnerProfileScreen() {
 
   const menuItems: MenuItem[] = [
     {
+      icon: 'swap-horiz',
+      label: 'Your roles',
+      subtitle: `${rolesSummary(user?.available_roles, user?.role)} · Switch or add (shop, driver)`,
+      onPress: () => setRolesOpen(true),
+      testID: 'menu-roles',
+    },
+    {
       icon: 'share',
       label: t('Share My Shop'),
       subtitle: t('Copy or share your public shop link'),
@@ -306,6 +316,7 @@ export default function OwnerProfileScreen() {
   const renderMenuRow = (item: MenuItem, last: boolean) => (
     <TouchableOpacity
       key={item.label}
+      testID={item.testID}
       activeOpacity={0.7}
       onPress={item.onPress}
       style={[styles.row, !last && styles.rowBorder]}
@@ -461,6 +472,7 @@ export default function OwnerProfileScreen() {
           </DetailCard>
         </DetailBody>
       </BottomSheet>
+      <RoleSheet visible={rolesOpen} onClose={() => setRolesOpen(false)} />
     </SafeAreaView>
   );
 }

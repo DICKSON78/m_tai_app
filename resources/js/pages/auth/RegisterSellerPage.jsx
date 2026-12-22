@@ -13,15 +13,11 @@ const COUNTRIES = [
     { code: 'RW', name: 'Rwanda', dial: '+250' },
 ];
 
+// Same list as the app's "What do you sell?" so shops look alike whichever way they signed up.
 const INDUSTRIES = [
-    { value: '', label: 'Select industry' },
-    { value: 'logistics', label: 'Logistics & Transport' },
-    { value: 'agriculture', label: 'Agriculture' },
-    { value: 'technology', label: 'Technology' },
-    { value: 'retail', label: 'Retail' },
-    { value: 'manufacturing', label: 'Manufacturing' },
-    { value: 'services', label: 'Services' },
-    { value: 'other', label: 'Other' },
+    { value: '', label: 'What do you sell?' },
+    ...['Groceries & Retail', 'Fashion & Clothing', 'Electronics', 'Hardware & Building', 'Pharmacy & Health',
+        'Beauty & Cosmetics', 'Food & Restaurant', 'Agriculture', 'Wholesale', 'Other'].map((c) => ({ value: c, label: c })),
 ];
 
 const BUSINESS_TYPES = [
@@ -33,7 +29,8 @@ const BUSINESS_TYPES = [
     { value: 'other', label: 'Other' },
 ];
 
-export default function RegisterSellerPage() {
+// adding: a signed-in customer/driver opens a shop on the same account (no account step).
+export default function RegisterSellerPage({ adding = false }) {
     const [step, setStep] = useState(1);
     const [stepDir, setStepDir] = useState('left');
     const [userType, setUserType] = useState('');
@@ -60,7 +57,7 @@ export default function RegisterSellerPage() {
     const [otp, setOtp] = useState(null);
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const { register, googleSignupToken } = useAuth();
+    const { register, googleSignupToken, addRole, user } = useAuth();
     // Signed up with Google: verified email, no password needed.
     const [googleToken, setGoogleToken] = useState(null);
 
@@ -98,14 +95,40 @@ export default function RegisterSellerPage() {
         setLoading(true);
         setError('');
 
+        if (adding) {
+            if (!formData.region || !formData.district) {
+                setError('Region and District are required');
+                setLoading(false);
+                return;
+            }
+            try {
+                await addRole('business_owner', {
+                    business_name: formData.businessName || `${user?.name || ''}'s Business`.trim(),
+                    business_type: formData.businessType || 'sole_proprietor',
+                    business_category: formData.industry || 'Other',
+                    region: formData.region,
+                    district: formData.district,
+                    ward: formData.ward || null,
+                    street: formData.street || null,
+                });
+                window.location.href = '/owner/dashboard';
+            } catch (err) {
+                const data = err?.response?.data;
+                setError((data?.errors && Object.values(data.errors).flat()[0]) || data?.message || 'Could not open the shop. Please try again.');
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
+
         if (!googleToken && formData.password !== formData.confirmPassword) {
             setError('Passwords do not match');
             setLoading(false);
             return;
         }
 
-        if (!googleToken && formData.password.length < 6) {
-            setError('Password must be at least 6 characters');
+        if (!googleToken && formData.password.length < 8) {
+            setError('Password must be at least 8 characters');
             setLoading(false);
             return;
         }
@@ -128,7 +151,7 @@ export default function RegisterSellerPage() {
                 google_id_token: googleToken || undefined,
                 business_name: formData.businessName || fullName + "'s Business",
                 business_type: formData.businessType || 'sole_proprietor',
-                business_category: formData.industry || 'retail',
+                business_category: formData.industry || 'Other',
                 region: formData.region,
                 district: formData.district,
                 ward: formData.ward || null,
@@ -180,15 +203,15 @@ export default function RegisterSellerPage() {
                         </div>
                         <span className="text-gray-600 font-black text-3xl">M-TAI</span>
                     </div>
-                    <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">Seller Registration</p>
+                    <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">{adding ? 'Open a shop on your account' : 'Seller Registration'}</p>
                     <h1 className="text-4xl font-black text-gray-600 mb-3">Start Selling</h1>
                     {step === 1 && <p className="text-gray-500 text-lg">Choose your seller type to get started</p>}
                     {step > 1 && (
                         <div className="flex items-center justify-center gap-3 mt-4">
-                            {[1,2,3].map(s => (
+                            {(adding ? [1, 3] : [1, 2, 3]).map((s, i, all) => (
                                 <React.Fragment key={s}>
-                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${step >= s ? 'bg-[#00D4AA] text-[#0A140C]' : 'bg-gray-200 text-gray-400'}`}>{s}</div>
-                                    {s < 3 && <div className={`w-8 h-0.5 ${step > s ? 'bg-[#00D4AA]' : 'bg-gray-200'}`}></div>}
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${step >= s ? 'bg-[#00D4AA] text-[#0A140C]' : 'bg-gray-200 text-gray-400'}`}>{i + 1}</div>
+                                    {i < all.length - 1 && <div className={`w-8 h-0.5 ${step > s ? 'bg-[#00D4AA]' : 'bg-gray-200'}`}></div>}
                                 </React.Fragment>
                             ))}
                         </div>
@@ -204,7 +227,7 @@ export default function RegisterSellerPage() {
                 {!userType && step === 1 && (
                     <div className="grid md:grid-cols-2 gap-6 mb-10">
                         <button
-                            onClick={() => { setUserType('individual'); goStep(2, 'left'); }}
+                            onClick={() => { setUserType('individual'); goStep(adding ? 3 : 2, 'left'); }}
                             className="group relative bg-white border border-gray-200 rounded-2xl p-8 text-left hover:border-[#00D4AA] hover:shadow-lg hover:shadow-[#00D4AA]/10 transition-all duration-500"
                         >
                             <div className="w-16 h-16 bg-[#00D4AA]/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-[#00D4AA]/20 transition-all duration-300">
@@ -223,7 +246,7 @@ export default function RegisterSellerPage() {
                         </button>
 
                         <button
-                            onClick={() => { setUserType('business'); goStep(2, 'left'); }}
+                            onClick={() => { setUserType('business'); goStep(adding ? 3 : 2, 'left'); }}
                             className="group relative bg-white border border-gray-200 rounded-2xl p-8 text-left hover:border-[#00D4AA] hover:shadow-lg hover:shadow-[#00D4AA]/10 transition-all duration-500"
                         >
                             <div className="w-16 h-16 bg-[#00D4AA]/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-[#00D4AA]/20 transition-all duration-300">
@@ -331,7 +354,7 @@ export default function RegisterSellerPage() {
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                         </svg>
                                     </div>
-                                    <input type={showPassword ? 'text' : 'password'} name="password" value={formData.password} onChange={handleChange} className={`${inputClasses} pr-11`} placeholder="Min. 6 characters" required />
+                                    <input type={showPassword ? 'text' : 'password'} name="password" value={formData.password} onChange={handleChange} className={`${inputClasses} pr-11`} placeholder="Min. 8 characters" required />
                                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 transition-colors">
                                         {showPassword ? (
                                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878l4.242 4.242M21 21l-6.879-6.879" /></svg>
@@ -364,14 +387,14 @@ export default function RegisterSellerPage() {
                     <form key={`step3-${animKey}`} onSubmit={handleSubmit} className={`space-y-5 ${stepDir === 'left' ? 'step-enter-left' : 'step-enter-right'}`}>
                         <div className="grid md:grid-cols-2 gap-5">
                             <div>
-                                <label className="block text-sm font-semibold text-gray-600 mb-1.5">Industry</label>
+                                <label className="block text-sm font-semibold text-gray-600 mb-1.5">What do you sell?</label>
                                 <div className="relative">
                                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                                         <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                                         </svg>
                                     </div>
-                                    <select name="industry" value={formData.industry} onChange={handleChange} className="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 outline-none bg-white appearance-none">
+                                    <select name="industry" value={formData.industry} onChange={handleChange} required className="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 outline-none bg-white appearance-none">
                                         {INDUSTRIES.map(ind => (
                                             <option key={ind.value} value={ind.value}>{ind.label}</option>
                                         ))}
@@ -436,7 +459,7 @@ export default function RegisterSellerPage() {
                             } />
                         </div>
                         <div className="flex gap-3">
-                            <button type="button" onClick={() => goStep(2, 'right')} className="flex-1 py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-all">
+                            <button type="button" onClick={() => { if (adding) { setUserType(''); goStep(1, 'right'); } else goStep(2, 'right'); }} className="flex-1 py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 transition-all">
                                 ← Back
                             </button>
                             <button type="submit" disabled={loading} className="flex-1 py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 disabled:opacity-50 shadow-md hover:shadow-lg">
@@ -446,12 +469,12 @@ export default function RegisterSellerPage() {
                     </form>
                 )}
 
-                <div className="mt-10 text-center">
+                {!adding && <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
                         Already have an account?{' '}
                         <Link to="/login" className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">Sign In</Link>
                     </p>
-                </div>
+                </div>}
             </div>
         </div>
     );

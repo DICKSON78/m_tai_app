@@ -1,4 +1,5 @@
 import { LanguageRow } from '../../src/components/LanguageToggle';
+import RoleSheet, { rolesSummary } from '../../src/components/RoleSheet';
 import ProfileCover from '../../src/components/ProfileCover';
 import WalletCard, { type Wallet } from '../../src/components/transport/WalletCard';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -63,6 +64,7 @@ function normalizeObject<T extends object>(payload: unknown): T {
 export default function TransporterProfileScreen() {
   const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const logout = useAuthStore((state) => state.logout);
   const enterPersonalMode = usePersonalModeStore((state) => state.enterPersonalMode);
 
@@ -193,6 +195,13 @@ export default function TransporterProfileScreen() {
 
   type MenuItem = { icon: keyof typeof MaterialIcons.glyphMap; label: string; subtitle?: string; onPress: () => void; danger?: boolean; testID?: string };
   const menu: MenuItem[] = [
+    {
+      icon: 'swap-horiz',
+      label: 'Your roles',
+      subtitle: `${rolesSummary(user?.available_roles, user?.role)} · Switch or add (shop, driver)`,
+      onPress: () => setRolesOpen(true),
+      testID: 'menu-roles',
+    },
     { icon: 'account-balance-wallet', label: t('Wallet'), subtitle: t('What you have earned'), onPress: () => router.push('/(transporter)/wallet'), testID: 'menu-wallet' },
     { icon: 'local-shipping', label: t('My Jobs'), subtitle: t('Active and completed deliveries'), onPress: () => router.push('/jobs'), testID: 'menu-jobs' },
     { icon: 'map', label: t('Deliveries map'), subtitle: t('Pickup points around you'), onPress: () => router.push('/map') },
@@ -342,6 +351,7 @@ export default function TransporterProfileScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+      <RoleSheet visible={rolesOpen} onClose={() => setRolesOpen(false)} />
     </SafeAreaView>
   );
 }

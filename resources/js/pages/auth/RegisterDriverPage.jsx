@@ -23,8 +23,9 @@ const VEHICLES = [
 
 const inputClasses = 'w-full pl-4 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 outline-none transition-all duration-200 focus:ring-2 focus:ring-[#00D4AA] focus:border-[#00D4AA]';
 
-export default function RegisterDriverPage() {
-    const { register, googleSignupToken } = useAuth();
+// adding: a signed-in customer/shop owner starts delivering on the same account (no account step).
+export default function RegisterDriverPage({ adding = false }) {
+    const { register, googleSignupToken, addRole } = useAuth();
     const [form, setForm] = useState({
         name: '', email: '', countryCode: '+255', phone: '', password: '', confirmPassword: '',
         vehicle: 'motorcycle', plate: '', region: '', district: '', ward: '',
@@ -35,7 +36,8 @@ export default function RegisterDriverPage() {
     const [loading, setLoading] = useState(false);
     const [otp, setOtp] = useState(null);
     // Same 3 steps as the app: account -> vehicle -> where you work.
-    const [step, setStep] = useState(1);
+    const first = adding ? 2 : 1;
+    const [step, setStep] = useState(first);
     const [stepDir, setStepDir] = useState('left');
     const [animKey, setAnimKey] = useState(0);
 
@@ -48,7 +50,7 @@ export default function RegisterDriverPage() {
 
     const accountNext = (e) => {
         e.preventDefault();
-        if (!googleToken && form.password.length < 6) return setError('Password must be at least 6 characters');
+        if (!googleToken && form.password.length < 8) return setError('Password must be at least 8 characters');
         if (!googleToken && form.password !== form.confirmPassword) return setError('Passwords do not match');
         goStep(2, 'left');
     };
@@ -78,6 +80,18 @@ export default function RegisterDriverPage() {
         e.preventDefault();
         setError('');
         setLoading(true);
+        if (adding) {
+            try {
+                await addRole('transporter', { vehicle_type: form.vehicle, plate_number: form.plate.trim() || undefined, region: form.region || undefined });
+                window.location.href = '/transporter/dashboard';
+            } catch (err) {
+                const data = err?.response?.data;
+                setError((data?.errors && Object.values(data.errors).flat()[0]) || data?.message || 'Could not add the driver role. Please try again.');
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
         try {
             const result = await register({
                 name: form.name.trim(),
@@ -127,13 +141,13 @@ export default function RegisterDriverPage() {
                         </div>
                         <span className="text-gray-600 font-black text-3xl">M-TAI</span>
                     </div>
-                    <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">DRIVER REGISTRATION</p>
+                    <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">{adding ? 'DELIVER WITH YOUR ACCOUNT' : 'DRIVER REGISTRATION'}</p>
                     <h1 className="text-4xl font-black text-gray-600 mb-3">Start Delivering</h1>
                     <p className="text-gray-500 text-lg">{['Your account', 'Your vehicle', 'Where you work'][step - 1]}</p>
                     <div className="flex items-center justify-center gap-3 mt-4" data-testid="driver-stepper">
-                        {[1, 2, 3].map((s) => (
+                        {[1, 2, 3].filter((s) => s >= first).map((s) => (
                             <React.Fragment key={s}>
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${step >= s ? 'bg-[#00D4AA] text-[#0A140C]' : 'bg-gray-200 text-gray-400'}`}>{s}</div>
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${step >= s ? 'bg-[#00D4AA] text-[#0A140C]' : 'bg-gray-200 text-gray-400'}`}>{s - first + 1}</div>
                                 {s < 3 && <div className={`w-8 h-0.5 ${step > s ? 'bg-[#00D4AA]' : 'bg-gray-200'}`}></div>}
                             </React.Fragment>
                         ))}
@@ -192,7 +206,7 @@ export default function RegisterDriverPage() {
                             <div>
                                 <label className="block text-sm font-semibold text-gray-600 mb-1.5">Password</label>
                                 <div className="relative">
-                                    <input type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => set('password', e.target.value)} className={`${inputClasses} pr-16`} placeholder="Min. 6 characters" required />
+                                    <input type={showPassword ? 'text' : 'password'} value={form.password} onChange={(e) => set('password', e.target.value)} className={`${inputClasses} pr-16`} placeholder="Min. 8 characters" required />
                                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3.5 text-xs font-semibold text-gray-400 hover:text-gray-600">
                                         {showPassword ? 'Hide' : 'Show'}
                                     </button>
@@ -236,7 +250,7 @@ export default function RegisterDriverPage() {
                     </div>
 
                     <div className="flex gap-3">
-                        {backBtn(1)}
+                        {!adding && backBtn(1)}
                         <button type="submit" className="flex-1 py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 shadow-md hover:shadow-lg">
                             Continue →
                         </button>
@@ -267,12 +281,12 @@ export default function RegisterDriverPage() {
                 </form>
                 )}
 
-                <div className="mt-10 text-center">
+                {!adding && <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">
                         Already have an account?{' '}
                         <Link to="/login" className="text-[#00D4AA] font-semibold hover:text-[#00B894] transition-colors">Login</Link>
                     </p>
-                </div>
+                </div>}
             </div>
         </div>
     );

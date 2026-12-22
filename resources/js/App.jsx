@@ -160,6 +160,21 @@ import IncidentDetailPage from './pages/incidents/IncidentDetailPage';
 import AdminIncidentsPage from './pages/admin/AdminIncidentsPage';
 import AdminIncidentShowPage from './pages/admin/AdminIncidentShowPage';
 
+/** Signed in, without the dashboard layout (full-page steps such as adding a role). */
+function SignedInRoute({ children }) {
+    const { user, loading } = useAuth();
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-screen">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+            </div>
+        );
+    }
+    if (!user) return <Navigate to="/login" />;
+    if (!['customer', 'business_owner', 'transporter'].includes(user.role)) return <Navigate to="/" />;
+    return children;
+}
+
 function ProtectedRoute({ children, roles }) {
     const { user, loading } = useAuth();
 
@@ -271,6 +286,9 @@ function AppRoutes() {
             <Route path="/register/customer" element={<GuestRoute><RegisterCustomerPage /></GuestRoute>} />
             <Route path="/register/seller" element={<GuestRoute><RegisterSellerPage /></GuestRoute>} />
             <Route path="/register/driver" element={<GuestRoute><RegisterDriverPage /></GuestRoute>} />
+            {/* Same account, new role: signed-in customer/driver/owner adds a shop or starts delivering. */}
+            <Route path="/account/add-shop" element={<SignedInRoute><RegisterSellerPage adding /></SignedInRoute>} />
+            <Route path="/account/add-driver" element={<SignedInRoute><RegisterDriverPage adding /></SignedInRoute>} />
             <Route path="/forgot-password" element={<GuestRoute><ForgotPasswordPage /></GuestRoute>} />
             <Route path="/reset-password" element={<GuestRoute><ResetPasswordPage /></GuestRoute>} />
 

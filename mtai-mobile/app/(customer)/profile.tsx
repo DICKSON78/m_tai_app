@@ -1,4 +1,5 @@
 import ProfileCover from '../../src/components/ProfileCover';
+import RoleSheet, { rolesSummary } from '../../src/components/RoleSheet';
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -28,11 +29,13 @@ type MenuItem = {
   label: string;
   subtitle?: string;
   onPress: () => void;
+  testID?: string;
 };
 
 export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const isPersonal = usePersonalModeStore((state) => state.isPersonal);
   const exitPersonalMode = usePersonalModeStore((state) => state.exitPersonalMode);
   const [enablingNotifications, setEnablingNotifications] = useState(false);
@@ -59,6 +62,13 @@ export default function ProfileScreen() {
   };
 
   const menuItems: MenuItem[] = [
+    {
+      icon: 'swap-horiz',
+      label: 'Your roles',
+      subtitle: `${rolesSummary(user?.available_roles, user?.role)} · Switch or add (shop, driver)`,
+      onPress: () => setRolesOpen(true),
+      testID: 'menu-roles',
+    },
     ...(isPersonal
       ? [{
           icon: 'logout' as const,
@@ -117,6 +127,7 @@ export default function ProfileScreen() {
   const renderMenuRow = (item: MenuItem, last: boolean) => (
     <TouchableOpacity
       key={item.label}
+      testID={item.testID}
       activeOpacity={0.7}
       onPress={item.onPress}
       style={[styles.row, !last && styles.rowBorder]}
@@ -217,6 +228,7 @@ export default function ProfileScreen() {
         confirmText="OK"
         onConfirm={() => setInfoAlert(null)}
       />
+      <RoleSheet visible={rolesOpen} onClose={() => setRolesOpen(false)} />
     </SafeAreaView>
   );
 }

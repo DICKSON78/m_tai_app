@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
 import AlertModal from '../../src/components/AlertModal';
@@ -31,8 +31,13 @@ const STEPS = [
 export default function RegisterTransporterScreen() {
   const router = useRouter();
   const registerTransporter = useAuthStore((s) => s.registerTransporter);
+  const addRole = useAuthStore((s) => s.addRole);
+  const me = useAuthStore((s) => s.user);
+  // mode=add: a signed-in customer/shop owner starts delivering on the same account (no account step).
+  const adding = useLocalSearchParams<{ mode?: string }>().mode === 'add' && !!me;
+  const first = adding ? 1 : 0;
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(first);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
@@ -80,7 +85,7 @@ export default function RegisterTransporterScreen() {
   };
 
   const back = () => {
-    if (step > 0) setStep(step - 1);
+    if (step > first) setStep(step - 1);
     else if (router.canGoBack()) router.back();
     else router.replace('/(auth)/register');
   };
@@ -88,6 +93,11 @@ export default function RegisterTransporterScreen() {
   const submit = async () => {
     setSubmitting(true);
     try {
+      if (adding) {
+        await addRole('transporter', { vehicle_type: vehicle ?? 'motorcycle', plate_number: plate.trim() || undefined, region: region?.name });
+        router.replace('/(transporter)');
+        return;
+      }
       const otp = await registerTransporter({
         name: name.trim(),
         email: email.trim(),
@@ -124,7 +134,7 @@ export default function RegisterTransporterScreen() {
           <PhotoHeader
             image="driver"
             height={250}
-            eyebrow={`TRANSPORTER · STEP ${step + 1} OF 3`}
+            eyebrow={adding ? `START DELIVERING · STEP ${step} OF 2` : `TRANSPORTER · STEP ${step + 1} OF 3`}
             title={meta.title}
             subtitle={meta.subtitle}
             onBack={back}
@@ -132,7 +142,7 @@ export default function RegisterTransporterScreen() {
 
           <View style={[styles.sheet, { paddingBottom: SPACING.xl + insets.bottom }]}>
             <View style={styles.stepper}>
-              {STEPS.map((s, i) => (
+              {STEPS.map((s, i) => (i < first ? null :
                 <React.Fragment key={s.title}>
                   <View style={[styles.stepDot, i <= step && styles.stepDotOn]}>
                     <MaterialIcons name={i < step ? 'check' : s.icon} size={16} color={i <= step ? COLORS.white : COLORS.gray[400]} />
@@ -245,12 +255,14 @@ export default function RegisterTransporterScreen() {
               style={{ marginTop: SPACING.lg }}
             />
 
-            <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Already have an account? </Text>
-              <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
-                <Text style={styles.footerLink}>Sign In</Text>
-              </TouchableOpacity>
-            </View>
+            {adding ? null : (
+              <View style={styles.footerRow}>
+                <Text style={styles.footerText}>Already have an account? </Text>
+                <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
+                  <Text style={styles.footerLink}>Sign In</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

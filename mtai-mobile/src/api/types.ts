@@ -7,6 +7,8 @@ export interface User {
   full_name?: string;
   current_business_id?: number;
   avatar?: string;
+  /** Every role this account holds (role = the one in use). */
+  available_roles?: string[];
 }
 
 export interface Product {

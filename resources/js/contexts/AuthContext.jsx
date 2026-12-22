@@ -147,6 +147,15 @@ export function AuthProvider({ children }) {
         }
     };
 
+    // One account, several roles: add one (shop / driver / customer) or switch to one it holds.
+    const applyUser = (userData) => {
+        saveUser(userData);
+        setUser(userData);
+        return userData;
+    };
+    const addRole = async (role, payload = {}) => applyUser((await api.post(`/account/roles/${role}`, payload)).data.user);
+    const switchRole = async (role) => applyUser((await api.post('/account/switch-role', { role })).data.user);
+
     const logout = async () => {
         clearIdleTimer();
         try { await api.post('/logout'); } catch (e) {}
@@ -156,7 +165,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout, loginWithGoogle, googleSignupToken, verifyOtp, resendOtp }}>
+        <AuthContext.Provider value={{ user, loading, login, register, logout, loginWithGoogle, googleSignupToken, verifyOtp, resendOtp, addRole, switchRole }}>
             {children}
         </AuthContext.Provider>
     );

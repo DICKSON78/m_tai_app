@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import api from '../../src/api/client';
 import BottomSheet from '../../src/components/BottomSheet';
@@ -56,8 +56,13 @@ const toPlaces = (rows: unknown): Place[] =>
 export default function RegisterShopScreen() {
   const router = useRouter();
   const registerSeller = useAuthStore((s) => s.registerSeller);
+  const addRole = useAuthStore((s) => s.addRole);
+  const me = useAuthStore((s) => s.user);
+  // mode=add: a signed-in customer/driver opens a shop on the same account (no account step).
+  const adding = useLocalSearchParams<{ mode?: string }>().mode === 'add' && !!me;
+  const first = adding ? 1 : 0;
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(first);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
@@ -133,7 +138,7 @@ export default function RegisterShopScreen() {
   };
 
   const back = () => {
-    if (step > 0) setStep(step - 1);
+    if (step > first) setStep(step - 1);
     else if (router.canGoBack()) router.back();
     else router.replace('/(auth)/register');
   };
@@ -141,6 +146,20 @@ export default function RegisterShopScreen() {
   const submit = async () => {
     setSubmitting(true);
     try {
+      if (adding) {
+        await addRole('business_owner', {
+          business_name: shopName.trim() || `${me?.name ?? ''}'s Business`.trim(),
+          business_type: sellerType === 'individual' ? 'sole_proprietor' : businessType ?? 'sole_proprietor',
+          business_category: category,
+          region: region?.name,
+          district: district?.name,
+          ward: ward?.name,
+          street: street?.name || undefined,
+          road: landmark.trim() || undefined,
+        });
+        router.replace('/(owner)');
+        return;
+      }
       const otp = await registerSeller({
         name: name.trim(),
         email: email.trim(),
@@ -182,7 +201,7 @@ export default function RegisterShopScreen() {
           <PhotoHeader
             image="stock"
             height={250}
-            eyebrow={`SHOP OWNER · STEP ${step + 1} OF 3`}
+            eyebrow={adding ? `OPEN A SHOP · STEP ${step} OF 2` : `SHOP OWNER · STEP ${step + 1} OF 3`}
             title={meta.title}
             subtitle={meta.subtitle}
             onBack={back}
@@ -190,7 +209,7 @@ export default function RegisterShopScreen() {
 
           <View style={[styles.sheet, { paddingBottom: SPACING.xl + insets.bottom }]}>
             <View style={styles.stepper}>
-              {STEPS.map((s, i) => (
+              {STEPS.map((s, i) => (i < first ? null :
                 <React.Fragment key={s.title}>
                   <View style={[styles.stepDot, i <= step && styles.stepDotOn]}>
                     {i < step ? (
@@ -253,7 +272,7 @@ export default function RegisterShopScreen() {
                   label={sellerType === 'business' ? 'Business name' : 'Shop name (optional)'}
                   value={shopName}
                   onChangeText={(v) => { setShopName(v); clear('shopName'); }}
-                  placeholder={sellerType === 'business' ? 'e.g. Mama Asha Supermarket Ltd' : `e.g. ${name.trim() || 'Asha'}'s Business`}
+                  placeholder={sellerType === 'business' ? 'e.g. Mama Asha Supermarket Ltd' : `e.g. ${(name.trim() || me?.name || 'Asha').split(' ')[0]}'s Business`}
                   error={errors.shopName}
                   icon={icon(sellerType === 'business' ? 'business' : 'storefront')}
                   style={styles.field}
@@ -336,12 +355,12 @@ export default function RegisterShopScreen() {
               style={{ marginTop: SPACING.lg }}
             />
 
-            <View style={styles.footerRow}>
+            {adding ? null : <View style={styles.footerRow}>
               <Text style={styles.footerText}>Already have an account? </Text>
               <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
                 <Text style={styles.footerLink}>Sign In</Text>
               </TouchableOpacity>
-            </View>
+            </View>}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

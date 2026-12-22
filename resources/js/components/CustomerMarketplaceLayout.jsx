@@ -8,9 +8,11 @@ import CustomerRightRail from './CustomerRightRail';
 import LanguageSwitcher from './LanguageSwitcher';
 import { useTranslation } from 'react-i18next';
 import { roleDashboardPath } from '../services/personalMode';
+import RoleSwitcherDialog from './auth/RoleSwitcherDialog';
 
 export default function CustomerMarketplaceLayout({ children, personal = false }) {
     const { user, logout } = useAuth();
+    const [rolesOpen, setRolesOpen] = useState(false);
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { pathname } = useLocation();
@@ -233,6 +235,9 @@ export default function CustomerMarketplaceLayout({ children, personal = false }
                                     <DropdownMenuItem onClick={() => navigate(`${base}/profile`)} className="cursor-pointer">
                                         {t('profile.profile')}
                                     </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => setRolesOpen(true)} className="cursor-pointer" data-testid="menu-roles">
+                                        Your roles
+                                    </DropdownMenuItem>
                                     {personal && (
                                         <DropdownMenuItem
                                             onClick={() => navigate(roleDashboardPath(user?.role))}
@@ -345,6 +350,7 @@ export default function CustomerMarketplaceLayout({ children, personal = false }
                     ))}
                 </div>
             </nav>
+            <RoleSwitcherDialog open={rolesOpen} onClose={() => setRolesOpen(false)} />
         </div>
     );
 }

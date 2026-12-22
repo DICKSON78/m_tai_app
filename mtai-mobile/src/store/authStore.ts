@@ -52,7 +52,13 @@ interface AuthState {
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Same account, new role (becomes the active one). Shop/vehicle details as the role needs. */
+  addRole: (role: RoleKey, payload?: Record<string, unknown>) => Promise<User>;
+  /** Use another role this account already holds. */
+  switchRole: (role: RoleKey) => Promise<User>;
 }
+
+export type RoleKey = 'customer' | 'business_owner' | 'transporter';
 
 async function storeSession(data: any, guestDevice: boolean, set: (s: Partial<AuthState>) => void) {
   const { token, user } = data;
@@ -190,6 +196,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       usePersonalModeStore.getState().exitPersonalMode();
       set({ isLoading: false });
     }
+  },
+
+  addRole: async (role, payload = {}) => {
+    const res = await api.post(`/account/roles/${role}`, payload);
+    const user = res.data.user as User;
+    await saveUser(user);
+    usePersonalModeStore.getState().exitPersonalMode();
+    set({ user });
+    return user;
+  },
+
+  switchRole: async (role) => {
+    const res = await api.post('/account/switch-role', { role });
+    const user = res.data.user as User;
+    await saveUser(user);
+    usePersonalModeStore.getState().exitPersonalMode();
+    set({ user });
+    return user;
   },
 
   refreshUser: async () => {

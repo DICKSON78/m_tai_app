@@ -114,6 +114,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthApiController::class, 'logout']);
     Route::get('/user', [AuthApiController::class, 'user']);
     Route::get('/account-context', [AuthApiController::class, 'accountContext']);
+    // One account, several roles: add one (become a seller / driver / customer) or switch.
+    Route::post('/account/roles/{role}', [AuthApiController::class, 'addRole'])
+        ->whereIn('role', ['customer', 'business_owner', 'transporter'])->middleware('throttle:20,1');
+    Route::post('/account/switch-role', [AuthApiController::class, 'switchRole'])->middleware('throttle:30,1');
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'show']);

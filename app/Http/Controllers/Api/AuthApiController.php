@@ -187,10 +187,6 @@ class AuthApiController extends Controller
         if (!$claims || empty($claims['email'])) {
             throw ValidationException::withMessages(['google_id_token' => [__('Google sign-in could not be verified.')]]);
         }
-        if (User::where('google_id', $claims['sub'])->exists()) {
-            throw ValidationException::withMessages(['email' => [__('This Google account already has an M-TAI account. Please sign in instead.')]]);
-        }
-
         $request->merge(['email' => $claims['email'], 'name' => $request->input('name') ?: ($claims['name'] ?? null)]);
 
         return $claims;
@@ -407,6 +403,9 @@ class AuthApiController extends Controller
     {
         $this->normalizePhoneInput($request);
         $google = $this->googleSignup($request);
+        if ($existing = $this->existingAccount($request, $google)) {
+            return $this->joinExistingAccount($request, $existing, $google, 'customer', [], null);
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -451,12 +450,37 @@ class AuthApiController extends Controller
     {
         $this->normalizePhoneInput($request);
         $google = $this->googleSignup($request);
+        if ($existing = $this->existingAccount($request, $google)) {
+            return $this->joinExistingAccount($request, $existing, $google, 'business_owner', $this->shopRules(), fn (User $u, array $v) => $this->createShopFor($u, $v));
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|unique:users,phone',
             'password' => [$google ? 'nullable' : 'required', 'confirmed', Password::min(6)],
+        ] + $this->shopRules());
+
+        $this->ensurePhoneIsUnique($request);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'password' => Hash::make($validated['password'] ?? \Illuminate\Support\Str::random(40)),
+            'role' => 'business_owner',
+            'user_code' => User::generateUserCode(),
+        ]);
+
+        $this->createShopFor($user, $validated);
+
+        return $this->afterRegistration($request, $user, $google);
+    }
+
+    /** Shop fields asked for when someone becomes a business owner. */
+    private function shopRules(): array
+    {
+        return [
             'business_name' => 'required|string|max:255',
             'business_type' => 'required|string|max:255',
             'business_category' => 'required|string|max:255',
@@ -472,19 +496,11 @@ class AuthApiController extends Controller
             'working_days.*' => 'string',
             'working_hours' => 'nullable|array',
             'working_hours.*' => 'string',
-        ]);
+        ];
+    }
 
-        $this->ensurePhoneIsUnique($request);
-
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'password' => Hash::make($validated['password'] ?? \Illuminate\Support\Str::random(40)),
-            'role' => 'business_owner',
-            'user_code' => User::generateUserCode(),
-        ]);
-
+    private function createShopFor(User $user, array $validated): void
+    {
         $businessCode = Business::generateBusinessCode($validated['district']);
 
         $user->businesses()->create([
@@ -504,24 +520,22 @@ class AuthApiController extends Controller
             'bank_account_number' => $validated['bank_account_number'] ?? '-',
             'status' => 'pending',
         ]);
-
-        return $this->afterRegistration($request, $user, $google);
     }
 
     public function registerLogistic(Request $request)
     {
         $this->normalizePhoneInput($request);
         $google = $this->googleSignup($request);
+        if ($existing = $this->existingAccount($request, $google)) {
+            return $this->joinExistingAccount($request, $existing, $google, 'transporter', $this->vehicleRules(), fn (User $u, array $v) => $this->createTransporterFor($u, $v));
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|unique:users,phone',
             'password' => [$google ? 'nullable' : 'required', 'confirmed', Password::min(6)],
-            'vehicle_type' => 'required|string|max:255',
-            'plate_number' => 'nullable|string|max:50',
-            'region' => 'nullable|string|max:255',
-        ]);
+        ] + $this->vehicleRules());
 
         $this->ensurePhoneIsUnique($request);
 
@@ -534,17 +548,150 @@ class AuthApiController extends Controller
             'user_code' => User::generateUserCode(),
         ]);
 
-        $user->transporter()->create([
-            'full_name' => $validated['name'],
-            'phone' => $validated['phone'],
+        $this->createTransporterFor($user, $validated);
+
+        return $this->afterRegistration($request, $user, $google);
+    }
+
+    private function vehicleRules(): array
+    {
+        return [
+            'vehicle_type' => 'required|string|max:255',
+            'plate_number' => 'nullable|string|max:50',
+            'region' => 'nullable|string|max:255',
+        ];
+    }
+
+    private function createTransporterFor(User $user, array $validated): void
+    {
+        $fields = [
             'vehicle_type' => $validated['vehicle_type'],
             'plate_number' => $validated['plate_number'] ?? null,
             'region' => $validated['region'] ?? null,
             'is_active' => true,
+        ];
+
+        if ($user->transporter) {
+            $user->transporter->update($fields);
+            return;
+        }
+
+        $user->transporter()->create($fields + [
+            'full_name' => $user->name,
+            'phone' => $user->phone,
             'is_online' => true,
         ]);
+    }
 
-        return $this->afterRegistration($request, $user, $google);
+    /**
+     * The account an email (or Google account) already belongs to, if any. Registering
+     * again with it adds the new role to that account instead of failing.
+     */
+    private function existingAccount(Request $request, ?array $google): ?User
+    {
+        $email = trim((string) $request->input('email'));
+        if ($email === '' && !$google) {
+            return null;
+        }
+
+        return User::query()
+            ->when($email !== '', fn ($q) => $q->where('email', $email))
+            ->when($google, fn ($q) => $q->orWhere('google_id', $google['sub']))
+            ->first();
+    }
+
+    /**
+     * Same person, new role: they prove the account is theirs (its password or its Google
+     * account), give the details the role needs, and the role is added to that account.
+     */
+    private function joinExistingAccount(Request $request, User $user, ?array $google, string $role, array $rules, ?callable $attach)
+    {
+        if (!in_array($user->role, User::JOINABLE_ROLES, true)) {
+            throw ValidationException::withMessages(['email' => [__('This email already has an M-TAI account. Please sign in instead.')]]);
+        }
+
+        $proved = $google
+            ? ($user->google_id === $google['sub'] || strcasecmp((string) $user->email, (string) $google['email']) === 0)
+            : ($request->filled('password') && Hash::check((string) $request->input('password'), $user->password));
+
+        if (!$proved) {
+            throw ValidationException::withMessages(['email' => [__('This email already has an M-TAI account. Use the same password as that account to add this role to it.')]]);
+        }
+
+        if (!$user->is_active) {
+            throw ValidationException::withMessages(['email' => [__('Your account has been suspended.')]]);
+        }
+
+        $validated = $rules ? $request->validate($rules) : [];
+        $this->addRoleTo($user, $role, $validated, $attach);
+
+        if ($google) {
+            $user->forceFill([
+                'google_id' => $user->google_id ?: $google['sub'],
+                'email_verified_at' => $user->email_verified_at ?: now(),
+            ])->save();
+            EmailOtp::trust($user, EmailOtp::deviceHash($request->input('device_id')), $request->input('device_name'));
+        } elseif ($challenge = $this->otpChallengeFor($request, $user)) {
+            return $challenge;
+        }
+
+        return response()->json([
+            'user' => $user->fresh(),
+            'token' => $this->issueToken($request, $user, false),
+            'role_added' => $role,
+        ]);
+    }
+
+    private function addRoleTo(User $user, string $role, array $validated, ?callable $attach): void
+    {
+        DB::transaction(function () use ($user, $role, $validated, $attach) {
+            $needsRecord = match ($role) {
+                'business_owner' => !$user->businesses()->exists(),
+                'transporter' => !$user->transporter()->exists(),
+                default => false,
+            };
+            if ($attach && ($needsRecord || !$user->holdsRole($role))) {
+                $attach($user, $validated);
+            }
+            $user->grantRole($role);
+        });
+    }
+
+    /** Signed in: become a business owner / driver / customer on the same account. */
+    public function addRole(Request $request, string $role)
+    {
+        $user = $request->user();
+        abort_unless(in_array($role, User::JOINABLE_ROLES, true), 404);
+
+        if (!in_array($user->role, User::JOINABLE_ROLES, true)) {
+            return response()->json(['message' => __('This account cannot add other roles.')], 403);
+        }
+
+        [$rules, $attach] = match ($role) {
+            'business_owner' => [$this->shopRules(), fn (User $u, array $v) => $this->createShopFor($u, $v)],
+            'transporter' => [$this->vehicleRules(), fn (User $u, array $v) => $this->createTransporterFor($u, $v)],
+            default => [[], null],
+        };
+
+        $this->addRoleTo($user, $role, $user->holdsRole($role) ? [] : $request->validate($rules), $user->holdsRole($role) ? null : $attach);
+
+        return response()->json(['user' => $user->fresh(), 'role_added' => $role]);
+    }
+
+    /** Switch which of the account's roles is in use. */
+    public function switchRole(Request $request)
+    {
+        $user = $request->user();
+        $request->validate(['role' => 'required|string']);
+        $role = (string) $request->input('role');
+
+        if (!$user->holdsRole($role)) {
+            return response()->json(['message' => __('This account does not have that role yet.')], 422);
+        }
+
+        $user->forceFill(['role' => $role])->save();
+
+        return response()->json(['user' => $user->fresh()]);
     }
 
     public function logout(Request $request)

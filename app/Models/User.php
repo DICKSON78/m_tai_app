@@ -20,7 +20,37 @@ class User extends Authenticatable
         'google_id', 'avatar', 'locale',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'roles'];
+
+    protected $appends = ['available_roles'];
+
+    /** Roles one person can hold together on a single account (switching between them). */
+    public const JOINABLE_ROLES = ['customer', 'business_owner', 'transporter'];
+
+    /** Every role this account holds; `role` is the one in use now. */
+    public function grantedRoles(): array
+    {
+        return array_values(array_unique(array_filter(array_merge($this->roles ?? [], [$this->role]))));
+    }
+
+    protected function availableRoles(): Attribute
+    {
+        return Attribute::make(get: fn () => $this->grantedRoles());
+    }
+
+    public function holdsRole(string $role): bool
+    {
+        return in_array($role, $this->grantedRoles(), true);
+    }
+
+    /** Add a role to the account and make it the active one. */
+    public function grantRole(string $role): void
+    {
+        $this->forceFill([
+            'roles' => array_values(array_unique(array_merge($this->grantedRoles(), [$role]))),
+            'role' => $role,
+        ])->save();
+    }
 
     /** Avatar as a full URL: Google profile pictures are already absolute, uploads are stored as paths. */
     protected function avatar(): Attribute
@@ -44,6 +74,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'is_verified' => 'boolean',
             'current_business_id' => 'integer',
+            'roles' => 'array',
         ];
     }
 
