@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Gradient from '../transport/Gradient';
 import { AUTH_IMAGES, type AuthImageKey } from '../../constants/authImages';
 import { COLORS, FONTS, SPACING } from '../../constants/theme';
+import { useLightStatusBar } from '../../hooks/useLightStatusBar';
 
 export function BrandMark({ size = 26, light = true }: { size?: number; light?: boolean }) {
   return (
@@ -41,6 +42,7 @@ export default function PhotoHeader({
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  useLightStatusBar();
   return (
     <View style={[{ height: height + insets.top }, styles.wrap, style]}>
       <Image source={AUTH_IMAGES[image]} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={blur ?? 2} />

@@ -37,6 +37,7 @@ import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/the
 import { useAuthStore } from '../../src/store/authStore';
 import { useCartStore } from '../../src/store/cartStore';
 import SegmentTabs from '../../src/components/SegmentTabs';
+import { STAR_COLOR } from '../../src/constants/reviewTags';
 import { FIELD_COMPACT } from '../../src/constants/inputStyle';
 
 type ShopMode = 'browse' | 'create_order';
@@ -463,6 +464,7 @@ export default function ShopDetailScreen() {
       <Header
         title={shop.business_name}
         subtitle={shopCode}
+        icon="storefront"
         onBack={() => router.back()}
         rightAction={
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -596,57 +598,83 @@ export default function ShopDetailScreen() {
                 subtitle="Try a different search or category."
               />
             ) : (
-              products.map((product) => {
-                const inStock = product.in_stock ?? Number(product.quantity) > 0;
-                const imageUri = productImageUri(product as any);
-                return (
-                  <Card key={product.id} style={styles.productCard}>
+              <View style={styles.grid}>
+                {products.map((product) => {
+                  const inStock = product.in_stock ?? Number(product.quantity) > 0;
+                  const imageUri = productImageUri(product as any);
+                  const price = priceOf(product);
+                  const compare = Number(product.compare_at_price ?? 0);
+                  const off = compare > price && price > 0 ? Math.round((1 - price / compare) * 100) : 0;
+                  const rating = Number(product.rating ?? 0);
+                  const ratingCount = Number(product.rating_count ?? 0);
+                  return (
                     <TouchableOpacity
-                      activeOpacity={0.85}
+                      key={product.id}
+                      activeOpacity={0.9}
+                      style={styles.pCard}
+                      testID={`shop-product-${product.id}`}
                       onPress={() =>
-                        router.push({
-                          pathname: '/product-detail',
-                          params: { id: String(product.id) },
-                        })
+                        router.push({ pathname: '/product-detail', params: { id: String(product.id) } })
                       }
-                      style={styles.productTop}
                     >
-                      <View style={styles.productImgBox}>
+                      <View style={styles.pImgBox}>
                         {imageUri ? (
-                          <Image source={{ uri: imageUri }} style={styles.productImg} />
+                          <Image source={{ uri: imageUri }} style={styles.pImg} resizeMode="cover" />
                         ) : (
-                          <Text style={styles.productInitial}>
-                            {product.name.charAt(0).toUpperCase()}
-                          </Text>
+                          <Text style={styles.pInitial}>{product.name.charAt(0).toUpperCase()}</Text>
                         )}
+                        {off > 0 ? (
+                          <View style={styles.pOff}>
+                            <Text style={styles.pOffText}>-{off}%</Text>
+                          </View>
+                        ) : null}
+                        {!inStock ? (
+                          <View style={styles.pSoldOut}>
+                            <Text style={styles.pSoldOutText}>Out of stock</Text>
+                          </View>
+                        ) : null}
                       </View>
-                      <View style={styles.productInfo}>
-                        <Text style={styles.productName} numberOfLines={2}>
+                      <View style={styles.pBody}>
+                        <Text style={styles.pName} numberOfLines={2}>
                           {product.name}
                         </Text>
-                        <PriceTag
-                          price={priceOf(product)}
-                          size="md"
-                          compareAt={product.compare_at_price}
-                        />
-                        <Badge
-                          label={inStock ? 'In Stock' : 'Out of Stock'}
-                          color={inStock ? COLORS.green[100] : COLORS.red[100]}
-                          textColor={inStock ? COLORS.primaryDark : COLORS.red[700]}
-                          size="sm"
-                        />
+                        <View style={styles.pRating}>
+                          <MaterialIcons name="star" size={13} color={ratingCount > 0 ? STAR_COLOR : COLORS.gray[300]} />
+                          {ratingCount > 0 ? (
+                            <Text style={styles.pRatingText}>
+                              {rating.toFixed(1)} <Text style={styles.pRatingCount}>({ratingCount})</Text>
+                            </Text>
+                          ) : (
+                            <Text style={styles.pRatingCount}>No ratings</Text>
+                          )}
+                        </View>
+                        <View style={styles.pFoot}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.pPrice} numberOfLines={1}>
+                              {formatTZS(price)}
+                            </Text>
+                            {off > 0 ? (
+                              <Text style={styles.pCompare} numberOfLines={1}>
+                                {formatTZS(compare)}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <TouchableOpacity
+                            onPress={() => handleAddToCart(product)}
+                            disabled={!inStock}
+                            style={[styles.pAdd, !inStock && styles.pAddOff]}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            accessibilityLabel={`Add ${product.name} to cart`}
+                            testID={`shop-add-${product.id}`}
+                          >
+                            <MaterialIcons name="add" size={20} color={inStock ? COLORS.white : COLORS.gray[400]} />
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     </TouchableOpacity>
-                    <Button
-                      title="Add to Cart"
-                      size="sm"
-                      disabled={!inStock}
-                      onPress={() => handleAddToCart(product)}
-                      style={styles.addBtn}
-                    />
-                  </Card>
-                );
-              })
+                  );
+                })}
+              </View>
             )}
           </View>
         ) : submittedOrder ? (
@@ -1166,10 +1194,72 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xl,
     alignItems: 'center',
   },
-  productCard: {
-    padding: SPACING.md,
-    gap: SPACING.sm,
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  pCard: {
+    width: '48.5%',
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.gray[100],
+    overflow: 'hidden',
+    ...SHADOWS.sm,
   },
+  pImgBox: {
+    aspectRatio: 1,
+    backgroundColor: COLORS.gray[50],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pImg: { width: '100%', height: '100%' },
+  pInitial: { fontSize: 34, fontFamily: FONTS.bold, color: COLORS.gray[300] },
+  pOff: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: COLORS.text,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  pOffText: { fontFamily: FONTS.semibold, fontSize: 10, color: COLORS.white },
+  pSoldOut: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pSoldOutText: {
+    fontFamily: FONTS.semibold,
+    fontSize: FONTS.size.xs,
+    color: COLORS.gray[700],
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+    overflow: 'hidden',
+  },
+  pBody: { padding: 10, gap: 4 },
+  pName: { fontFamily: FONTS.medium, fontSize: 13, lineHeight: 18, color: COLORS.text, minHeight: 36 },
+  pRating: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  pRatingText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.xs, color: COLORS.text },
+  pRatingCount: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textMuted },
+  pFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 2 },
+  pPrice: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  pCompare: {
+    fontFamily: FONTS.regular,
+    fontSize: 10,
+    color: COLORS.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  pAdd: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pAddOff: { backgroundColor: COLORS.gray[100] },
   productTop: {
     flexDirection: 'row',
     gap: SPACING.md,

@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../constants/theme';
+import { useLightStatusBarWhen } from '../../hooks/useLightStatusBar';
 
 interface Props {
   visible: boolean;
@@ -18,6 +19,7 @@ const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93',
 /** Full-screen barcode scanner (camera + torch), with typing the code as a fallback. */
 export default function BarcodeScanner({ visible, title = 'Scan barcode', hint, onClose, onScanned }: Props) {
   const insets = useSafeAreaInsets();
+  useLightStatusBarWhen(visible);
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [manual, setManual] = useState('');

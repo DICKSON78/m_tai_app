@@ -21,6 +21,9 @@ export interface Product {
   barcode?: string;
   quantity: number;
   in_stock?: boolean;
+  /** Average stars 1-5 and number of ratings (shop lists, product detail). */
+  rating?: number;
+  rating_count?: number;
   images?: { id: number; url: string }[];
   image_url?: string | null;
   category?: { id: number; name: string };

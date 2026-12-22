@@ -64,7 +64,7 @@ class ReviewTest extends TestCase
         ]);
     }
 
-    public function test_customer_cannot_review_twice(): void
+    public function test_reviewing_twice_updates_the_same_review(): void
     {
         Review::create([
             'product_id' => $this->product->id,
@@ -75,7 +75,10 @@ class ReviewTest extends TestCase
 
         $this->actingAs($this->customer)
             ->postJson("/api/products/{$this->product->id}/reviews", ['rating' => 3])
-            ->assertStatus(422);
+            ->assertOk()
+            ->assertJsonPath('review.rating', 3);
+
+        $this->assertSame(1, Review::where('product_id', $this->product->id)->where('user_id', $this->customer->id)->count());
     }
 
     public function test_validates_rating_range(): void

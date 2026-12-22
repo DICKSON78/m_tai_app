@@ -38,6 +38,15 @@ class PublicProductResource extends JsonResource
             // Create Order §2/§4: 1 unit → 2 columns, several → unit dropdown.
             'units' => $this->resource->sellingUnits(),
             'stock_status' => $this->stock_level,
+            // Average stars (1-5) and how many customers rated, when the query loaded them.
+            'rating' => $this->when(
+                array_key_exists('rating_count', $this->resource->getAttributes()),
+                fn () => round((float) ($this->resource->rating_avg ?? 0), 1)
+            ),
+            'rating_count' => $this->when(
+                array_key_exists('rating_count', $this->resource->getAttributes()),
+                fn () => (int) $this->resource->rating_count
+            ),
             'category' => $this->whenLoaded('category', function () {
                 return [
                     'id' => $this->category->id,

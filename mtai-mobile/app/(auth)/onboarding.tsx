@@ -9,6 +9,7 @@ import LanguageToggle from '../../src/components/LanguageToggle';
 import { BrandMark } from '../../src/components/auth/PhotoHeader';
 import { AUTH_IMAGES, type AuthImageKey } from '../../src/constants/authImages';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
+import { useLightStatusBar } from '../../src/hooks/useLightStatusBar';
 
 type Slide = { image: AuthImageKey; tag: string; icon: keyof typeof MaterialIcons.glyphMap; title: string; subtitle: string };
 
@@ -42,6 +43,7 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  useLightStatusBar();
   const [index, setIndex] = useState(0);
   const fades = useRef(SLIDES.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))).current;
   const textIn = useRef(new Animated.Value(1)).current;

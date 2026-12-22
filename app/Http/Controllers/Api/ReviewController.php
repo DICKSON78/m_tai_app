@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Review;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ReviewController extends Controller
 {
@@ -17,13 +18,36 @@ class ReviewController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
-        $avgRating = $product->reviews()->where('is_approved', true)->avg('rating');
-        $totalReviews = $product->reviews()->where('is_approved', true)->count();
+        $approved = $product->reviews()->where('is_approved', true);
+        $avgRating = (clone $approved)->avg('rating');
+        $totalReviews = (clone $approved)->count();
+
+        // How often each picked feedback appears, most common first.
+        $tagCounts = [];
+        foreach ((clone $approved)->whereNotNull('tags')->pluck('tags') as $tags) {
+            foreach ((array) $tags as $tag) {
+                $tagCounts[$tag] = ($tagCounts[$tag] ?? 0) + 1;
+            }
+        }
+        arsort($tagCounts);
+
+        $breakdown = [];
+        $byStar = (clone $approved)->selectRaw('rating, count(*) as total')->groupBy('rating')->pluck('total', 'rating');
+        foreach ([5, 4, 3, 2, 1] as $star) {
+            $breakdown[$star] = (int) ($byStar[$star] ?? 0);
+        }
+
+        $mine = $request->user()
+            ? $product->reviews()->where('user_id', $request->user()->id)->latest()->first()
+            : null;
 
         return response()->json([
             'reviews' => $reviews,
             'average_rating' => round($avgRating ?? 0, 1),
             'total_reviews' => $totalReviews,
+            'tag_counts' => $tagCounts,
+            'breakdown' => $breakdown,
+            'my_review' => $mine,
         ]);
     }
 
@@ -33,14 +57,28 @@ class ReviewController extends Controller
             'rating' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:1000',
             'order_id' => 'nullable|exists:orders,id',
+            'tags' => 'nullable|array|max:6',
+            'tags.*' => ['string', Rule::in(Review::FEEDBACK_TAGS)],
         ]);
 
+        $tags = array_values(array_unique($validated['tags'] ?? []));
+
+        // One rating per customer per product: rating again changes it.
         $existing = Review::where('product_id', $product->id)
             ->where('user_id', $request->user()->id)
             ->first();
 
         if ($existing) {
-            return response()->json(['message' => __('You have already reviewed this product.')], 422);
+            $existing->update([
+                'rating' => $validated['rating'],
+                'tags' => $tags ?: null,
+                'comment' => array_key_exists('comment', $validated) ? $validated['comment'] : $existing->comment,
+            ]);
+
+            return response()->json([
+                'message' => 'Maoni yamesasishwa.',
+                'review' => $existing->fresh()->load('user:id,name'),
+            ]);
         }
 
         $review = Review::create([
@@ -49,6 +87,7 @@ class ReviewController extends Controller
             'order_id' => $validated['order_id'] ?? null,
             'rating' => $validated['rating'],
             'comment' => $validated['comment'] ?? null,
+            'tags' => $tags ?: null,
             'is_approved' => true,
         ]);
 
@@ -67,6 +106,8 @@ class ReviewController extends Controller
         $validated = $request->validate([
             'rating' => 'sometimes|integer|min:1|max:5',
             'comment' => 'nullable|string|max:1000',
+            'tags' => 'nullable|array|max:6',
+            'tags.*' => ['string', Rule::in(Review::FEEDBACK_TAGS)],
         ]);
 
         $review->update($validated);

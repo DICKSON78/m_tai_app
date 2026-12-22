@@ -89,7 +89,9 @@ class ShopController extends Controller
                 // Create Order §8: 1–29 days at zero stay orderable; 30+ hide.
                 $q->visibleToCustomers();
             })
-            ->with(['category', 'images', 'units']);
+            ->with(['category', 'images', 'units'])
+            ->withAvg(['reviews as rating_avg' => fn ($q) => $q->where('is_approved', true)], 'rating')
+            ->withCount(['reviews as rating_count' => fn ($q) => $q->where('is_approved', true)]);
 
         if ($request->filled('search')) {
             $products->where(function ($q) use ($request) {
@@ -204,7 +206,9 @@ class ShopController extends Controller
             return response()->json(['message' => __('This product is not available.')], 404);
         }
 
-        $product->load(['category', 'business', 'images']);
+        $product->load(['category', 'business', 'images'])
+            ->loadAvg(['reviews as rating_avg' => fn ($q) => $q->where('is_approved', true)], 'rating')
+            ->loadCount(['reviews as rating_count' => fn ($q) => $q->where('is_approved', true)]);
 
         if (! $product->business || ! $this->isPubliclyAvailable($product->business)) {
             return response()->json(['message' => __('This product is not available.')], 404);

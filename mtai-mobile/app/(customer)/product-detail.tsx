@@ -23,8 +23,12 @@ import Gradient from '../../src/components/transport/Gradient';
 import Input from '../../src/components/Input';
 import LoadingScreen from '../../src/components/LoadingScreen';
 import PriceTag from '../../src/components/PriceTag';
+import ReviewSheet from '../../src/components/reviews/ReviewSheet';
+import { Stars } from '../../src/components/reviews/Stars';
+import { STAR_COLOR, tagLabel, REVIEW_TAGS } from '../../src/constants/reviewTags';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
 import { useCartStore } from '../../src/store/cartStore';
+import { useLightStatusBar } from '../../src/hooks/useLightStatusBar';
 
 const PLACEHOLDER_COLORS = ['#0FAE8C', '#2F80ED', '#F2994A', '#EB5757', '#9B51E0', '#27AE60'];
 
@@ -44,6 +48,7 @@ interface Review {
   id: number;
   rating: number;
   comment?: string;
+  tags?: string[];
   created_at?: string;
   user?: { id: number; name: string };
 }
@@ -60,6 +65,7 @@ function normalizeReview(raw: any): Review | null {
     id: Number(raw.id ?? 0),
     rating: Number(raw.rating ?? 0),
     comment: raw.comment ?? undefined,
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
     created_at: raw.created_at ?? undefined,
     user: raw.user
       ? { id: Number(raw.user?.id ?? 0), name: String(raw.user?.name ?? 'Customer') }
@@ -96,11 +102,13 @@ export default function ProductDetailScreen() {
   const [averageRating, setAverageRating] = useState<number>(0);
   const [totalReviews, setTotalReviews] = useState<number>(0);
   const [reviewsLoading, setReviewsLoading] = useState(true);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [myReview, setMyReview] = useState<{ rating: number; tags?: string[] | null } | null>(null);
+  const [tagCounts, setTagCounts] = useState<Record<string, number>>({});
+  const [breakdown, setBreakdown] = useState<Record<string, number>>({});
+
+  // The photo poster runs under the status bar: white icons once it shows.
+  useLightStatusBar(!!product);
 
   const fetchProduct = useCallback(async () => {
     if (!productId) {
@@ -169,6 +177,9 @@ export default function ProductDetailScreen() {
         reviews?: { data?: Array<Record<string, any>> } | Array<Record<string, any>>;
         average_rating?: number;
         total_reviews?: number;
+        tag_counts?: Record<string, number> | unknown[];
+        breakdown?: Record<string, number>;
+        my_review?: { rating: number; tags?: string[] | null } | null;
       } | null;
       const reviewsRaw: any = body?.reviews ?? [];
       const rawList: Array<Record<string, any>> = Array.isArray(reviewsRaw)
@@ -179,6 +190,9 @@ export default function ProductDetailScreen() {
       setReviews(rawList.map((r) => normalizeReview(r)).filter(Boolean) as Review[]);
       setAverageRating(Number(body?.average_rating ?? 0));
       setTotalReviews(Number(body?.total_reviews ?? rawList.length));
+      setTagCounts(body?.tag_counts && !Array.isArray(body.tag_counts) ? body.tag_counts : {});
+      setBreakdown(body?.breakdown ?? {});
+      setMyReview(body?.my_review ?? null);
     } catch {
       setReviews([]);
     } finally {
@@ -189,28 +203,6 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
-
-  const handleSubmitReview = useCallback(async () => {
-    if (!product?.id || reviewSubmitting) return;
-    setReviewSubmitting(true);
-    setReviewError(null);
-    try {
-      await api.post(`/products/${product.id}/reviews`, {
-        rating: reviewRating,
-        comment: reviewComment.trim() ? reviewComment.trim() : undefined,
-      });
-      setReviewOpen(false);
-      setReviewComment('');
-      setReviewsLoading(true);
-      await fetchReviews();
-    } catch (err: any) {
-      setReviewError(
-        err?.response?.data?.message || err?.message || 'Could not submit your review.'
-      );
-    } finally {
-      setReviewSubmitting(false);
-    }
-  }, [product?.id, reviewSubmitting, reviewRating, reviewComment, fetchReviews]);
 
   const handleToggleWishlist = useCallback(async () => {
     if (!product?.id || wishlistLoading) return;
@@ -422,76 +414,69 @@ export default function ProductDetailScreen() {
           ) : null}
 
           <Card style={styles.reviewsCard}>
-            <View style={styles.reviewsHeader}>
-              <Text style={styles.cardTitle}>Reviews</Text>
-              {totalReviews > 0 ? (
-                <View style={styles.ratingBadge}>
-                  <MaterialIcons name="star" size={16} color="#FBBF24" />
-                  <Text style={styles.ratingBadgeText}>{extractRating(averageRating)}</Text>
-                  <Text style={styles.ratingBadgeCount}>({totalReviews})</Text>
-                </View>
-              ) : null}
+            <Text style={styles.cardTitle}>Ratings & reviews</Text>
+
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryScore}>
+                <Text style={styles.summaryBig}>{totalReviews > 0 ? extractRating(averageRating) : '–'}</Text>
+                <Stars value={averageRating} size={16} />
+                <Text style={styles.summaryCount}>
+                  {totalReviews > 0 ? `${totalReviews} rating${totalReviews === 1 ? '' : 's'}` : 'No ratings yet'}
+                </Text>
+              </View>
+              <View style={styles.bars}>
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const n = Number(breakdown[String(star)] ?? 0);
+                  const pct = totalReviews > 0 ? n / totalReviews : 0;
+                  return (
+                    <View key={star} style={styles.barRow}>
+                      <Text style={styles.barLabel}>{star}</Text>
+                      <MaterialIcons name="star" size={11} color={STAR_COLOR} />
+                      <View style={styles.barTrack}>
+                        <View style={[styles.barFill, { width: `${Math.round(pct * 100)}%` }]} />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             </View>
 
-            {!reviewOpen ? (
-              <Button
-                title="Write a Review"
-                variant="outline"
-                size="sm"
-                onPress={() => setReviewOpen(true)}
-                style={styles.writeReviewButton}
-              />
-            ) : (
-              <View style={styles.reviewForm}>
-                <View style={styles.starRow}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <TouchableOpacity
-                      key={star}
-                      onPress={() => setReviewRating(star)}
-                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                      activeOpacity={0.7}
-                    >
-                      <MaterialIcons
-                        name={star <= reviewRating ? 'star' : 'star-border'}
-                        size={30}
-                        color={star <= reviewRating ? '#FBBF24' : COLORS.gray[300]}
-                      />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <Input
-                  label="Your review (optional)"
-                  value={reviewComment}
-                  onChangeText={setReviewComment}
-                  placeholder="Share your experience with this product…"
-                  multiline
-                />
-                {reviewError ? <Text style={styles.reviewError}>{reviewError}</Text> : null}
-                <View style={styles.reviewFormActions}>
-                  <Button
-                    title="Cancel"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      setReviewOpen(false);
-                      setReviewError(null);
-                    }}
-                  />
-                  <Button
-                    title="Submit Review"
-                    size="sm"
-                    loading={reviewSubmitting}
-                    onPress={handleSubmitReview}
-                  />
-                </View>
+            {Object.keys(tagCounts).length > 0 ? (
+              <View style={styles.tagCloud}>
+                {Object.entries(tagCounts)
+                  .slice(0, 6)
+                  .map(([key, n]) => {
+                    const good = REVIEW_TAGS.find((t) => t.key === key)?.good ?? true;
+                    return (
+                      <View key={key} style={[styles.tagPill, good ? styles.tagGood : styles.tagBad]}>
+                        <Text style={[styles.tagPillText, { color: good ? COLORS.primaryDark : COLORS.red[700] }]}>
+                          {tagLabel(key)} · {n}
+                        </Text>
+                      </View>
+                    );
+                  })}
               </View>
-            )}
+            ) : null}
+
+            <TouchableOpacity style={styles.rateBtn} activeOpacity={0.85} onPress={() => setReviewOpen(true)} testID="rate-product">
+              {myReview ? (
+                <>
+                  <Stars value={myReview.rating} size={16} />
+                  <Text style={styles.rateBtnText}>Your rating · Change</Text>
+                </>
+              ) : (
+                <>
+                  <MaterialIcons name="star-outline" size={18} color={COLORS.primaryDark} />
+                  <Text style={styles.rateBtnText}>Rate this product</Text>
+                </>
+              )}
+            </TouchableOpacity>
 
             {reviewsLoading ? (
               <Text style={styles.reviewsEmpty}>Loading reviews…</Text>
             ) : reviews.length === 0 ? (
               <Text style={styles.reviewsEmpty}>
-                No reviews yet. Be the first to review this product.
+                Be the first to rate this product.
               </Text>
             ) : (
               reviews.map((review) => (
@@ -508,17 +493,17 @@ export default function ProductDetailScreen() {
                         </Text>
                       </View>
                     </View>
-                    <View style={styles.reviewStarsSmall}>
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <MaterialIcons
-                          key={star}
-                          name="star"
-                          size={14}
-                          color={star <= review.rating ? '#FBBF24' : COLORS.gray[200]}
-                        />
+                    <Stars value={review.rating} size={14} empty={COLORS.gray[200]} />
+                  </View>
+                  {review.tags && review.tags.length > 0 ? (
+                    <View style={styles.reviewTags}>
+                      {review.tags.map((t) => (
+                        <View key={t} style={styles.reviewTag}>
+                          <Text style={styles.reviewTagText}>{tagLabel(t)}</Text>
+                        </View>
                       ))}
                     </View>
-                  </View>
+                  ) : null}
                   {review.comment ? (
                     <Text style={styles.reviewComment}>{review.comment}</Text>
                   ) : null}
@@ -562,6 +547,14 @@ export default function ProductDetailScreen() {
           />
         </View>
       </View>
+      <ReviewSheet
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        productId={product.id}
+        productName={product.name}
+        initial={myReview}
+        onSaved={fetchReviews}
+      />
     </View>
   );
 }
@@ -824,6 +817,37 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     marginTop: 2,
   },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg, marginTop: SPACING.sm },
+  summaryScore: { alignItems: 'center', minWidth: 92, gap: 2 },
+  summaryBig: { fontFamily: FONTS.bold, fontSize: 36, lineHeight: 42, color: COLORS.text },
+  summaryCount: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight, marginTop: 2 },
+  bars: { flex: 1, gap: 4 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  barLabel: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: COLORS.textLight, width: 8, textAlign: 'right' },
+  barTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.gray[100], overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: STAR_COLOR },
+  tagCloud: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.md },
+  tagPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.full },
+  tagGood: { backgroundColor: COLORS.teal[50] },
+  tagBad: { backgroundColor: COLORS.red[50] },
+  tagPillText: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs },
+  rateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.teal[100],
+    backgroundColor: COLORS.primarySurface,
+  },
+  rateBtnText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.primaryDark },
+  reviewTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.sm },
+  reviewTag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.full, backgroundColor: COLORS.gray[100] },
+  reviewTagText: { fontFamily: FONTS.medium, fontSize: 10, color: COLORS.gray[600] },
   reviewsCard: {
     marginTop: SPACING.md,
     gap: SPACING.sm + 2,
