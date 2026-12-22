@@ -1,7 +1,7 @@
 import { appAlert } from '../../src/utils/dialog';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Image,
+  ActivityIndicator,
   Linking,
   ScrollView,
   StyleSheet,
@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../src/api/client';
 import { Order } from '../../src/api/types';
@@ -18,14 +17,10 @@ import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
 import Button from '../../src/components/Button';
 import OrderClaimCard from '../../src/components/OrderClaimCard';
-import Card from '../../src/components/Card';
 import { MaterialIcons } from '@expo/vector-icons';
-import EmptyState from '../../src/components/EmptyState';
-import Header from '../../src/components/Header';
-import LoadingScreen from '../../src/components/LoadingScreen';
-import PriceTag from '../../src/components/PriceTag';
-import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
-import { saveReceiptPdf, PdfReceipt } from '../../src/utils/pdf';
+import BottomSheet from '../../src/components/BottomSheet';
+import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import { downloadApiPdf } from '../../src/utils/downloadPdf';
 import { FIELD_COMPACT } from '../../src/constants/inputStyle';
 
 interface OrderItem {
@@ -179,6 +174,7 @@ export default function OwnerOrderDetailScreen() {
   const [updating, setUpdating] = useState(false);
   const [stockRows, setStockRows] = useState<StockRow[]>([]);
   const [confirmingStock, setConfirmingStock] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     if (!orderId) {
@@ -214,7 +210,7 @@ export default function OwnerOrderDetailScreen() {
   const statusMeta = useMemo(() => getStatusMeta(order?.status || ''), [order?.status]);
   const stockMeta = STOCK_STATUS_META[order?.stock_status || 'pending'] || STOCK_STATUS_META.pending;
   const isPending = order?.status?.toLowerCase() === 'pending';
-  const isProcessing = order?.status?.toLowerCase() === 'processing';
+  const isProcessing = order?.status?.toLowerCase() === 'confirmed';
   const items = useMemo(() => order?.items ?? [], [order]);
   const canConfirmStock = Boolean(order)
     && !['completed', 'cancelled'].includes(order?.status?.toLowerCase() || '')
@@ -301,441 +297,298 @@ export default function OwnerOrderDetailScreen() {
     }
   }, [order, stockRows, confirmingStock]);
 
-  if (loading) return <LoadingScreen />;
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(owner)/(tabs)/orders' as never));
 
-  if (!order) {
+  const shareReceipt = async () => {
+    if (!order || receiptBusy) return;
+    setReceiptBusy(true);
+    try {
+      await downloadApiPdf(`/orders/${order.id}/receipt/pdf`, {}, `receipt-${order.order_number}.pdf`);
+    } catch {
+      appAlert('Receipt', 'Could not download the receipt PDF.');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  if (loading || !order) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header title="Order Detail" onBack={() => router.back()} />
-        <EmptyState
-          title="Could not load order"
-          subtitle={error ?? 'Please try again.'}
-          actionTitle="Retry"
-          onAction={fetchOrder}
-          style={styles.emptyContainer}
-        />
-      </SafeAreaView>
+      <BottomSheet mode="route" onClose={close} title="Order" testID="owner-order-sheet">
+        <View style={styles.center}>
+          {loading ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : (
+            <>
+              <MaterialIcons name="error-outline" size={28} color={COLORS.gray[400]} />
+              <Text style={styles.muted}>{error ?? 'Could not load this order.'}</Text>
+              <Button title="Retry" variant="outline" size="sm" onPress={fetchOrder} />
+            </>
+          )}
+        </View>
+      </BottomSheet>
     );
   }
 
   const customerName = order.customer?.name ?? 'Walk-in Customer';
-  const biz = (order as { business?: Record<string, any> }).business ?? {};
-  const shop = {
-    name: String(biz.business_name || biz.name || 'M-TAI shop'),
-    address: [biz.street, biz.ward, biz.district, biz.region].filter(Boolean).join(', '),
-    code: biz.business_code as string | undefined,
-  };
   const paymentStatus = String((order as { payment_status?: string }).payment_status || 'unpaid');
   const paymentLabel = paymentStatus.charAt(0).toUpperCase() + paymentStatus.slice(1).replace(/_/g, ' ');
-  const stockShort = ({ pending: 'Awaiting', available: 'Available', partially_available: 'Partial', out_of_stock: 'Out' } as Record<string, string>)[order.stock_status || 'pending'] ?? 'Awaiting';
+  const pieces = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <View style={styles.root}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <Header
-          title="Order Detail"
-          subtitle={`#${order.order_number}`}
-          onBack={() => router.back()}
-        />
-
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* The order laid out as an invoice sheet */}
-          <View style={styles.paper} testID="order-invoice">
-            <View style={[styles.paperBand, { backgroundColor: statusMeta.color }]} />
-            <View style={styles.invHead}>
-              <View style={styles.invBrand}>
-                <Image source={require('../../assets/mtai-logo.png')} style={styles.invLogo} resizeMode="contain" />
-                <Text style={styles.invShop} numberOfLines={1}>{shop.name}</Text>
-                {shop.address ? <Text style={styles.invShopMeta} numberOfLines={2}>{shop.address}</Text> : null}
-                {shop.code ? <Text style={styles.invShopMeta}>Shop code: {shop.code}</Text> : null}
-              </View>
-              <View style={styles.invTitleCol}>
-                <Text style={styles.invTitle}>INVOICE</Text>
-                <Text style={styles.invNo}>{order.order_number}</Text>
-                <View style={[styles.invBadge, { borderColor: statusMeta.color, backgroundColor: `${statusMeta.color}14` }]}>
-                  <Text style={[styles.invBadgeText, { color: statusMeta.color }]}>{statusMeta.label.toUpperCase()}</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.invMetaRow}>
-              {[
-                { k: 'Issue date', v: formatDate(order.created_at), c: '#3B82F6' },
-                { k: 'Payment', v: paymentLabel, c: paymentStatus === 'paid' ? '#00B894' : '#F59E0B' },
-                { k: 'Stock', v: stockShort, c: stockMeta.color },
-              ].map((m) => (
-                <View key={m.k} style={styles.invMeta}>
-                  <Text style={styles.invMetaK}>{m.k}</Text>
-                  <Text style={[styles.invMetaV, { color: m.c }]} numberOfLines={1}>{m.v}</Text>
-                </View>
-              ))}
-            </View>
-
-            <View style={styles.invRule} />
-
-            <View style={styles.billRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.lb}>BILL TO</Text>
-                <Text style={styles.billName} numberOfLines={1}>{customerName}</Text>
-                {order.customer?.email ? <Text style={styles.billMeta} numberOfLines={1}>{order.customer.email}</Text> : null}
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.lb}>CONTACT</Text>
-                {order.customer?.phone ? (
-                  <TouchableOpacity style={styles.phoneChip} onPress={() => Linking.openURL(`tel:${order.customer?.phone}`)}>
-                    <MaterialIcons name="call" size={13} color="#3B82F6" />
-                    <Text style={styles.phoneText}>{order.customer.phone}</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text style={styles.billMeta}>—</Text>
-                )}
-              </View>
-            </View>
-
-            <View style={styles.table}>
-              <View style={styles.thRow}>
-                <Text style={[styles.th, { flex: 1 }]}>DESCRIPTION</Text>
-                <Text style={[styles.th, styles.thQty]}>QTY</Text>
-                <Text style={[styles.th, styles.thAmt]}>TOTAL</Text>
-              </View>
-              {items.map((item, idx) => {
-                const itemStock = STOCK_STATUS_META[item.availability_status || 'pending'] || STOCK_STATUS_META.pending;
-                return (
-                  <View key={String(item.id)} style={[styles.tdRow, idx % 2 === 1 && styles.tdRowAlt]}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.tdName}>{getItemName(item)}</Text>
-                      <Text style={styles.tdSub}>TZS {Math.round(item.price).toLocaleString('en-US')} each</Text>
-                      <View style={styles.tdStock}>
-                        <View style={[styles.stockDot, { backgroundColor: itemStock.color }]} />
-                        <Text style={[styles.tdStockText, { color: itemStock.color }]}>
-                          {itemStock.label}
-                          {item.confirmed_quantity !== null && item.confirmed_quantity !== undefined
-                            ? ` · ${item.confirmed_quantity}/${item.quantity}`
-                            : ''}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={[styles.td, styles.thQty]}>{item.quantity}</Text>
-                    <Text style={[styles.td, styles.thAmt, styles.tdAmt]}>
-                      {Math.round(item.total ?? item.price * item.quantity).toLocaleString('en-US')}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-
-            <View style={styles.ledger}>
-              <View style={styles.ledRow}>
-                <Text style={styles.ledK}>Subtotal</Text>
-                <Text style={styles.ledV}>{Math.round(computedSubtotal).toLocaleString('en-US')}</Text>
-              </View>
-              {Number(order.discount) > 0 ? (
-                <View style={styles.ledRow}>
-                  <Text style={styles.ledK}>Discount</Text>
-                  <Text style={[styles.ledV, { color: '#EC4899' }]}>-{Math.round(Number(order.discount)).toLocaleString('en-US')}</Text>
-                </View>
-              ) : null}
-              {taxAmount > 0 ? (
-                <View style={styles.ledRow}>
-                  <Text style={styles.ledK}>Tax</Text>
-                  <Text style={styles.ledV}>{Math.round(taxAmount).toLocaleString('en-US')}</Text>
-                </View>
-              ) : null}
-              <View style={styles.ledTotRow}>
-                <Text style={styles.ledTotK}>TOTAL (TZS)</Text>
-                <View style={styles.ledTotBox}>
-                  <Text style={styles.ledTotV}>{Math.round(Number(order.total) || 0).toLocaleString('en-US')}</Text>
-                </View>
-              </View>
-            </View>
-
-            {order.notes ? (
-              <View style={styles.invNote}>
-                <MaterialIcons name="sticky-note-2" size={15} color="#D97706" />
-                <Text style={styles.invNoteText}>{order.notes}</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.invFoot}>
-              <Text style={styles.invFootText}>{shop.name} · Powered by M-TAI</Text>
-            </View>
-          </View>
-
-          <OrderClaimCard order={order as any} rolePrefix="owner" onChanged={fetchOrder} />
-
-          {canConfirmStock ? (
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Confirm Availability</Text>
-              <Text style={styles.stockHelpText}>
-                Select store feedback for every item. Partial quantities must be less than the requested amount.
-              </Text>
-              {stockRows.map((row, index) => {
-                const item = items[index];
-                return (
-                  <View key={String(row.order_item_id)} style={styles.stockRow}>
-                    <Text style={styles.stockItemName} numberOfLines={1}>
-                      {item ? getItemName(item) : `Item #${row.order_item_id}`}
-                    </Text>
-                    <View style={styles.availabilityOptions}>
-                      {AVAILABILITY_OPTIONS.map((option) => (
-                        <TouchableOpacity
-                          key={option.value}
-                          style={[
-                            styles.availabilityChip,
-                            row.availability === option.value && styles.availabilityChipActive,
-                          ]}
-                          onPress={() => updateStockRow(row.order_item_id, 'availability', option.value)}
-                        >
-                          <Text
-                            style={[
-                              styles.availabilityChipText,
-                              row.availability === option.value && styles.availabilityChipTextActive,
-                            ]}
-                          >
-                            {option.label}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                    <View style={styles.confirmedQtyRow}>
-                      <Text style={styles.confirmedQtyLabel}>Confirmed quantity</Text>
-                      <TextInput
-                        style={styles.confirmedQtyInput}
-                        keyboardType="numeric"
-                        value={row.confirmed_quantity}
-                        editable={row.availability === 'partially_available'}
-                        onChangeText={(value) => updateStockRow(row.order_item_id, 'confirmed_quantity', value)}
-                      />
-                    </View>
-                  </View>
-                );
-              })}
-              <Button
-                title="Save Availability"
-                size="md"
-                onPress={confirmStock}
-                loading={confirmingStock}
-                disabled={confirmingStock}
-              />
-            </Card>
-          ) : null}
-
-        </ScrollView>
-
-        <View style={styles.footer}>
-          {order ? (
-            <Button
-              title="Share Receipt PDF"
-              size="lg"
-              variant="outline"
-              onPress={async () => {
-                try {
-                  const rcRes = await api.get(`/orders/${order.id}/receipt`);
-                  const rcBody = rcRes.data as { receipt?: PdfReceipt } | null;
-                  if (rcBody?.receipt) {
-                    await saveReceiptPdf(rcBody.receipt);
-                  } else {
-                    appAlert('Receipt', 'Receipt data is unavailable for PDF generation.');
-                  }
-                } catch {
-                  appAlert('Receipt', 'Could not generate the receipt PDF.');
-                }
-              }}
-            />
-          ) : null}
-          {isPending ? (
-            <Button
-              title="Mark Processing"
-              size="lg"
-              onPress={() => updateStatus('processing')}
-              loading={updating}
-            />
-          ) : null}
+    <BottomSheet
+      mode="route"
+      onClose={close}
+      title={order.order_number}
+      subtitle={`${customerName} · ${formatDate(order.created_at)}`}
+      leading={<Avatar name={customerName} size={42} />}
+      testID="owner-order-sheet"
+      footer={
+        <View style={styles.actions}>
           {isPending || isProcessing ? (
-            <Button
-              title="Mark Completed"
-              size="lg"
-              variant={isPending ? 'secondary' : 'primary'}
-              onPress={() => updateStatus('completed')}
-              loading={updating}
-              disabled={updating}
-            />
+            <View style={styles.actionRow}>
+              {isPending ? (
+                <Button
+                  title="Confirm"
+                  size="md"
+                  variant="outline"
+                  onPress={() => updateStatus('confirmed')}
+                  loading={updating}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <Button
+                title="Complete"
+                size="md"
+                onPress={() => updateStatus('completed')}
+                loading={updating}
+                disabled={updating}
+                style={{ flex: 1 }}
+              />
+            </View>
+          ) : null}
+          <Button
+            title="Share Receipt PDF"
+            size="md"
+            variant={isPending || isProcessing ? 'ghost' : 'outline'}
+            loading={receiptBusy}
+            onPress={shareReceipt}
+            icon={<MaterialIcons name="receipt-long" size={18} color={COLORS.primaryDark} />}
+          />
+        </View>
+      }
+    >
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {/* Status, payment and stock at a glance */}
+        <View style={styles.card} testID="order-invoice">
+          <View style={styles.rowBetween}>
+            <View style={[styles.pill, { backgroundColor: `${statusMeta.color}1A` }]}>
+              <View style={[styles.dot, { backgroundColor: statusMeta.color }]} />
+              <Text style={[styles.pillText, { color: statusMeta.color }]}>{statusMeta.label}</Text>
+            </View>
+            <Text style={styles.bigTotal}>TZS {Math.round(Number(order.total) || 0).toLocaleString('en-US')}</Text>
+          </View>
+          <View style={styles.tiles}>
+            {[
+              { k: 'Payment', v: paymentLabel, icon: 'payments' as const },
+              { k: 'Stock', v: stockMeta.label.replace('Awaiting stock confirmation', 'Awaiting'), icon: 'inventory-2' as const },
+              { k: 'Items', v: String(pieces), icon: 'shopping-bag' as const },
+            ].map((m) => (
+              <View key={m.k} style={styles.tile}>
+                <MaterialIcons name={m.icon} size={16} color={COLORS.primaryDark} />
+                <Text style={styles.tileK}>{m.k}</Text>
+                <Text style={styles.tileV} numberOfLines={1}>{m.v}</Text>
+              </View>
+            ))}
+          </View>
+          {order.customer?.phone ? (
+            <TouchableOpacity style={styles.callRow} onPress={() => Linking.openURL(`tel:${order.customer?.phone}`)}>
+              <MaterialIcons name="call" size={16} color={COLORS.primaryDark} />
+              <Text style={styles.callText}>{order.customer.phone}</Text>
+              <Text style={styles.callHint}>Call customer</Text>
+            </TouchableOpacity>
           ) : null}
         </View>
-      </SafeAreaView>
-    </View>
+
+        {/* Items */}
+        <View style={styles.card}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardTitle}>Items</Text>
+            <Text style={styles.muted}>{pieces} item{pieces === 1 ? '' : 's'}</Text>
+          </View>
+          {items.map((item, idx) => {
+            const itemStock = STOCK_STATUS_META[item.availability_status || 'pending'] || STOCK_STATUS_META.pending;
+            return (
+              <View key={String(item.id)} style={[styles.item, idx > 0 && styles.itemBorder]}>
+                <View style={styles.qtyBox}>
+                  <Text style={styles.qtyText}>{item.quantity}×</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.itemName} numberOfLines={2}>{getItemName(item)}</Text>
+                  <Text style={styles.itemSub}>TZS {Math.round(item.price).toLocaleString('en-US')} each</Text>
+                  <Text style={[styles.itemFb, { color: itemStock.color }]}>
+                    {itemStock.label.replace('Awaiting stock confirmation', 'Awaiting confirmation')}
+                    {item.confirmed_quantity !== null && item.confirmed_quantity !== undefined
+                      ? ` · ${item.confirmed_quantity}/${item.quantity}`
+                      : ''}
+                  </Text>
+                </View>
+                <Text style={styles.itemTotal}>
+                  {Math.round(item.total ?? item.price * item.quantity).toLocaleString('en-US')}
+                </Text>
+              </View>
+            );
+          })}
+          <View style={styles.ledger}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.ledK}>Subtotal</Text>
+              <Text style={styles.ledV}>{Math.round(computedSubtotal).toLocaleString('en-US')}</Text>
+            </View>
+            {Number(order.discount) > 0 ? (
+              <View style={styles.rowBetween}>
+                <Text style={styles.ledK}>Discount</Text>
+                <Text style={styles.ledV}>-{Math.round(Number(order.discount)).toLocaleString('en-US')}</Text>
+              </View>
+            ) : null}
+            {taxAmount > 0 ? (
+              <View style={styles.rowBetween}>
+                <Text style={styles.ledK}>Tax</Text>
+                <Text style={styles.ledV}>{Math.round(taxAmount).toLocaleString('en-US')}</Text>
+              </View>
+            ) : null}
+            <View style={[styles.rowBetween, styles.grand]}>
+              <Text style={styles.grandK}>Total (TZS)</Text>
+              <Text style={styles.grandV}>{Math.round(Number(order.total) || 0).toLocaleString('en-US')}</Text>
+            </View>
+          </View>
+          {order.notes ? (
+            <View style={styles.note}>
+              <MaterialIcons name="sticky-note-2" size={15} color={COLORS.gray[600]} />
+              <Text style={styles.noteText}>{order.notes}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <OrderClaimCard order={order as any} rolePrefix="owner" onChanged={fetchOrder} />
+
+        {canConfirmStock ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Confirm Availability</Text>
+            <Text style={styles.stockHelpText}>
+              Select store feedback for every item. Partial quantities must be less than the requested amount.
+            </Text>
+            {stockRows.map((row, index) => {
+              const item = items[index];
+              return (
+                <View key={String(row.order_item_id)} style={styles.stockRow}>
+                  <Text style={styles.stockItemName} numberOfLines={1}>
+                    {item ? getItemName(item) : `Item #${row.order_item_id}`}
+                  </Text>
+                  <View style={styles.availabilityOptions}>
+                    {AVAILABILITY_OPTIONS.map((option) => (
+                      <TouchableOpacity
+                        key={option.value}
+                        style={[styles.availabilityChip, row.availability === option.value && styles.availabilityChipActive]}
+                        onPress={() => updateStockRow(row.order_item_id, 'availability', option.value)}
+                      >
+                        <Text
+                          style={[
+                            styles.availabilityChipText,
+                            row.availability === option.value && styles.availabilityChipTextActive,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <View style={styles.confirmedQtyRow}>
+                    <Text style={styles.confirmedQtyLabel}>Confirmed quantity</Text>
+                    <TextInput
+                      style={styles.confirmedQtyInput}
+                      keyboardType="numeric"
+                      value={row.confirmed_quantity}
+                      editable={row.availability === 'partially_available'}
+                      onChangeText={(value) => updateStockRow(row.order_item_id, 'confirmed_quantity', value)}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+            <Button
+              title="Save Availability"
+              size="md"
+              onPress={confirmStock}
+              loading={confirmingStock}
+              disabled={confirmingStock}
+            />
+          </View>
+        ) : null}
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  paper: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    overflow: 'hidden',
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.gray[200],
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  paperBand: { height: 6 },
-  invHead: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md, paddingHorizontal: SPACING.md + 2, paddingTop: SPACING.md + 2 },
-  invBrand: { flex: 1, minWidth: 0 },
-  invLogo: { width: 46, height: 56 },
-  invShop: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text, marginTop: 6 },
-  invShopMeta: { fontFamily: FONTS.regular, fontSize: 10.5, color: COLORS.gray[500], lineHeight: 15 },
-  invTitleCol: { alignItems: 'flex-end' },
-  invTitle: { fontFamily: FONTS.bold, fontSize: 24, letterSpacing: 1.5, color: COLORS.text },
-  invNo: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.gray[600], marginTop: 2 },
-  invBadge: { marginTop: 8, borderWidth: 1.2, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
-  invBadgeText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.6 },
-  invMetaRow: { flexDirection: 'row', gap: 8, paddingHorizontal: SPACING.md + 2, marginTop: SPACING.md },
-  invMeta: { flex: 1, minWidth: 0, backgroundColor: COLORS.gray[50], borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 },
-  invMetaK: { fontFamily: FONTS.medium, fontSize: 9.5, letterSpacing: 0.6, color: COLORS.gray[500], textTransform: 'uppercase' },
-  invMetaV: { fontFamily: FONTS.bold, fontSize: 12, marginTop: 1 },
-  invRule: { height: 1, backgroundColor: COLORS.gray[200], marginHorizontal: SPACING.md + 2, marginVertical: SPACING.md },
-  billRow: { flexDirection: 'row', gap: SPACING.md, paddingHorizontal: SPACING.md + 2 },
-  lb: { fontFamily: FONTS.semibold, fontSize: 9.5, letterSpacing: 1, color: COLORS.gray[500], marginBottom: 2 },
-  billName: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text },
-  billMeta: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500] },
-  phoneChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EFF6FF', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  phoneText: { fontFamily: FONTS.semibold, fontSize: 12, color: '#2563EB' },
-  table: { marginHorizontal: SPACING.md + 2, marginTop: SPACING.md, borderWidth: 1, borderColor: COLORS.gray[200], borderRadius: 12, overflow: 'hidden' },
-  thRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0F172A', paddingHorizontal: 12, paddingVertical: 9 },
-  th: { fontFamily: FONTS.semibold, fontSize: 9.5, letterSpacing: 0.8, color: '#FFFFFF' },
-  thQty: { width: 40, textAlign: 'center' },
-  thAmt: { width: 82, textAlign: 'right' },
-  tdRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: COLORS.gray[100] },
-  tdRowAlt: { backgroundColor: '#F8FAFC' },
-  tdName: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.text },
-  tdSub: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500] },
-  tdStock: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  tdStockText: { fontFamily: FONTS.medium, fontSize: 10 },
-  td: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.text },
-  tdAmt: { fontFamily: FONTS.bold },
-  ledger: { alignSelf: 'flex-end', width: '62%', marginRight: SPACING.md + 2, marginTop: SPACING.md },
-  ledRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: COLORS.gray[200], borderStyle: 'dotted' },
-  ledK: { fontFamily: FONTS.regular, fontSize: 12.5, color: COLORS.gray[600] },
-  ledV: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.text },
-  ledTotRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  ledTotK: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.text },
-  ledTotBox: { borderTopWidth: 1.5, borderBottomWidth: 4, borderColor: COLORS.text, borderStyle: 'solid', paddingVertical: 3 },
-  ledTotV: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.text },
-  invNote: { flexDirection: 'row', gap: 8, marginHorizontal: SPACING.md + 2, marginTop: SPACING.md, padding: 10, borderRadius: 12, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A' },
-  invNoteText: { flex: 1, fontFamily: FONTS.regular, fontSize: 12, color: '#92400E', lineHeight: 17 },
-  invFoot: { marginTop: SPACING.md, borderTopWidth: 1, borderTopColor: COLORS.gray[100], paddingVertical: 10, alignItems: 'center' },
-  invFootText: { fontFamily: FONTS.regular, fontSize: 10.5, color: COLORS.gray[400] },
-  hero: { borderRadius: 24, overflow: 'hidden', padding: SPACING.lg, marginBottom: SPACING.md },
-  heroRing: { position: 'absolute', width: 180, height: 180, borderRadius: 999, borderWidth: 22, borderColor: 'rgba(255,255,255,0.08)' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  heroCodeChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', flexShrink: 1 },
-  heroCode: { fontFamily: FONTS.semibold, fontSize: 12, color: '#FFFFFF' },
-  heroStatus: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: '#FFFFFF' },
-  heroDot: { width: 7, height: 7, borderRadius: 4 },
-  heroStatusText: { fontFamily: FONTS.bold, fontSize: 12 },
-  heroLabel: { fontFamily: FONTS.medium, fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: SPACING.lg },
-  heroTotal: { fontFamily: FONTS.bold, fontSize: 32, color: '#FFFFFF' },
-  heroDateRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  heroDate: { fontFamily: FONTS.regular, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
-  factsRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
-  fact: { flex: 1, minWidth: 0, backgroundColor: '#FFFFFF', borderRadius: 18, padding: SPACING.sm + 4, borderWidth: 1, borderColor: COLORS.gray[100] },
-  factIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  factValue: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text, marginTop: 8 },
-  factLabel: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500] },
-  block: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: SPACING.md, marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.gray[100] },
-  blockHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACING.sm + 2 },
-  blockIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  blockTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 16, color: COLORS.text },
-  countPill: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 8, backgroundColor: '#F5F3FF', alignItems: 'center', justifyContent: 'center' },
-  countPillText: { fontFamily: FONTS.bold, fontSize: 12, color: '#8B5CF6' },
-  custAvatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  custInitials: { fontFamily: FONTS.bold, fontSize: 15 },
-  callBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center' },
-  itemDivider: { borderTopWidth: 1, borderTopColor: COLORS.gray[100] },
-  itemMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  qtyPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: COLORS.gray[100] },
-  qtyPillText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.text },
-  itemUnit: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.gray[500] },
-  stockChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  stockDot: { width: 6, height: 6, borderRadius: 3 },
-  stockChipText: { fontFamily: FONTS.semibold, fontSize: 10 },
-  totalsBox: { marginTop: SPACING.sm, backgroundColor: COLORS.gray[50], borderRadius: 16, padding: SPACING.md, gap: 6 },
-  grandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: COLORS.gray[200], borderStyle: 'dashed', paddingTop: SPACING.sm, marginTop: 2 },
-  grandTotalValue: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text },
-  notesBlock: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-  root: { flex: 1, backgroundColor: COLORS.background },
-  safe: { flex: 1 },
-  scrollContent: { padding: SPACING.md, paddingBottom: SPACING.xxl * 3, gap: SPACING.md },
-  emptyContainer: { flex: 1, justifyContent: 'center' },
-  summaryCard: { gap: SPACING.sm },
-  summaryHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  orderNumber: { fontSize: FONTS.size.xl, fontFamily: FONTS.bold, color: COLORS.text },
-  orderDate: { fontSize: FONTS.size.sm, color: COLORS.textLight, marginTop: 2 },
-  stockSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  stockSummaryLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  card: { gap: SPACING.sm + 2 },
-  cardTitle: { fontSize: FONTS.size.lg, fontFamily: FONTS.bold, color: COLORS.text },
-  customerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2 },
-  customerInfo: { flex: 1 },
-  customerName: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
-  customerPhone: { fontSize: FONTS.size.sm, color: COLORS.textLight, marginTop: 2 },
-  customerEmail: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  itemsHeaderRow: {
+  center: { padding: SPACING.xl, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, minHeight: 220 },
+  body: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs, paddingBottom: SPACING.lg, gap: SPACING.md },
+  card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg + 4, padding: SPACING.md, gap: SPACING.sm + 2, ...SHADOWS.sm },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  cardTitle: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  muted: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[500], textAlign: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  pillText: { fontFamily: FONTS.semibold, fontSize: FONTS.size.xs },
+  bigTotal: { fontFamily: FONTS.bold, fontSize: FONTS.size.lg, color: COLORS.text },
+  tiles: { flexDirection: 'row', gap: SPACING.sm },
+  tile: { flex: 1, backgroundColor: COLORS.gray[50], borderRadius: 12, padding: 10, gap: 2 },
+  tileK: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.gray[500], marginTop: 2 },
+  tileV: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.text },
+  callRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: COLORS.primarySurface,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  itemsCount: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm + 2, paddingVertical: SPACING.sm + 2 },
-  itemThumb: {
-    width: 44, height: 44, borderRadius: 14,
-    backgroundColor: COLORS.teal[50], justifyContent: 'center', alignItems: 'center',
+  callText: { flex: 1, fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.text },
+  callHint: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, color: COLORS.primaryDark },
+  item: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2, paddingVertical: SPACING.sm },
+  itemBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.gray[200] },
+  qtyBox: {
+    minWidth: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
   },
-  itemThumbText: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.primaryDark },
-  itemInfo: { flex: 1, gap: 2 },
-  itemName: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
-  itemQty: { fontSize: FONTS.size.sm, color: COLORS.textLight },
-  itemTotal: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.text, marginTop: 2 },
-  itemFeedbackRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACING.xs, marginTop: 6 },
-  itemFeedbackText: { fontSize: FONTS.size.xs, color: COLORS.textLight },
-  stockHelpText: { fontSize: FONTS.size.sm, color: COLORS.textLight, lineHeight: 19 },
+  qtyText: { fontFamily: FONTS.bold, fontSize: FONTS.size.sm, color: COLORS.primaryDark },
+  itemName: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm + 1, color: COLORS.text },
+  itemSub: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs + 1, color: COLORS.gray[500], marginTop: 1 },
+  itemFb: { fontFamily: FONTS.medium, fontSize: FONTS.size.xs, marginTop: 2 },
+  itemTotal: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.text },
+  ledger: { borderTopWidth: 1, borderTopColor: COLORS.gray[200], borderStyle: 'dashed', paddingTop: SPACING.sm, gap: 6 },
+  ledK: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[500] },
+  ledV: { fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.text },
+  grand: { marginTop: 4, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.gray[200] },
+  grandK: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.text },
+  grandV: { fontFamily: FONTS.bold, fontSize: FONTS.size.lg, color: COLORS.primaryDark },
+  note: { flexDirection: 'row', gap: 8, backgroundColor: COLORS.gray[50], borderRadius: 12, padding: 10 },
+  noteText: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[700] },
+  actions: { flex: 1, gap: SPACING.sm },
+  actionRow: { flexDirection: 'row', gap: SPACING.sm },
+  stockHelpText: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight, lineHeight: 19 },
   stockRow: { gap: SPACING.xs + 2, paddingVertical: SPACING.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.gray[200] },
   stockItemName: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
   availabilityOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  availabilityChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: COLORS.gray[100],
-  },
+  availabilityChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: COLORS.gray[100] },
   availabilityChipActive: { backgroundColor: COLORS.primary },
-  availabilityChipText: { fontSize: FONTS.size.xs, color: COLORS.textLight },
+  availabilityChipText: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.textLight },
   availabilityChipTextActive: { color: COLORS.white, fontFamily: FONTS.semibold },
   confirmedQtyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  confirmedQtyLabel: { fontSize: FONTS.size.sm, color: COLORS.textLight },
+  confirmedQtyLabel: { fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.textLight },
   confirmedQtyInput: { ...FIELD_COMPACT, minWidth: 70 },
-  divider: {
-    height: StyleSheet.hairlineWidth, backgroundColor: COLORS.gray[200], marginTop: SPACING.xs,
-  },
-  totalRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: SPACING.xs,
-  },
-  totalLabel: { fontSize: FONTS.size.md, color: COLORS.textLight },
-  totalValue: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
-  grandTotalLabel: { fontSize: FONTS.size.md, fontFamily: FONTS.bold, color: COLORS.text },
-  notes: { fontSize: FONTS.size.md, color: COLORS.textLight, lineHeight: 22 },
-  footer: {
-    paddingHorizontal: SPACING.md, paddingBottom: SPACING.md, paddingTop: SPACING.sm,
-    backgroundColor: COLORS.white,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.gray[200],
-    gap: SPACING.sm,
-  },
 });

@@ -1,5 +1,6 @@
 import ProfileCover from '../../../src/components/ProfileCover';
 import { LanguageRow } from '../../../src/components/LanguageToggle';
+import ShopCodeCard from '../../../src/components/ShopCodeCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -161,6 +162,14 @@ export default function OwnerProfileScreen() {
     pickNumber(profileData ?? {}, ['id']) || extendedUser?.current_business_id || 0;
   const businessStatus = pickString(profileData ?? {}, ['status']) ?? 'active';
   const shopCode = pickString(profileData ?? {}, ['business_code', 'code']) ?? '';
+  const shopAddress = [
+    pickString(profileData ?? {}, ['street']),
+    pickString(profileData ?? {}, ['district']),
+    pickString(profileData ?? {}, ['region']),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const shopPhone = pickString(profileData ?? {}, ['phone']) ?? extendedUser?.phone ?? '';
   const isPublished = profileData ? Boolean(profileData.is_published ?? true) : true;
   const shareUrl = businessId > 0 ? `https://www.mtai.co.tz/marketplace/${businessId}` : '';
 
@@ -203,7 +212,6 @@ export default function OwnerProfileScreen() {
   ]);
 
   const statRows = [
-    ...(shopCode ? [{ icon: 'tag' as const, label: t('Shop Code'), value: shopCode, warn: false }] : []),
     { icon: 'inventory-2' as const, label: t('Products'), value: formatCount(productsCount) },
     { icon: 'receipt-long' as const, label: t('Orders'), value: formatCount(ordersCount) },
     { icon: 'payments' as const, label: t('Revenue'), value: formatMoneyCompact(revenueTotal) },
@@ -347,6 +355,12 @@ export default function OwnerProfileScreen() {
           icon="storefront"
           style={{ marginHorizontal: SPACING.lg, marginTop: SPACING.md }}
         />
+
+        {shopCode ? (
+          <ShopCodeCard
+            shop={{ name: businessName || 'M-TAI Shop', code: shopCode, address: shopAddress, phone: shopPhone }}
+          />
+        ) : null}
 
         <Text style={styles.sectionTitle}>Business Stats</Text>
         <View style={styles.group}>

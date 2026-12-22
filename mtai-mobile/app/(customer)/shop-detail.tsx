@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ShopCodeChip } from '../../src/components/ShopCodeCard';
 import { productImageUri } from '../../src/utils/image';
 import {
   ActivityIndicator,
@@ -511,7 +512,11 @@ export default function ShopDetailScreen() {
             </View>
             <View style={styles.shopHeaderBody}>
               <Text style={styles.shopTitle}>{shop.business_name}</Text>
-              {shopCode ? <Text style={styles.shopSubCode}>{shopCode}</Text> : null}
+              {shopCode ? (
+                <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                  <ShopCodeChip code={shopCode} shopName={shop.business_name} compact />
+                </View>
+              ) : null}
               <View style={styles.shopMetaRow}>
                 <Badge
                   label={shop.business_category || shop.business_type || 'Shop'}

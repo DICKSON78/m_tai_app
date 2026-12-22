@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import { useAuthStore } from '../../../src/store/authStore';
 import Gradient from '../../../src/components/transport/Gradient';
 import { THEME_GRADIENT } from '../../../src/components/Header';
 import SegmentTabs from '../../../src/components/SegmentTabs';
+import { downloadApiPdf } from '../../../src/utils/downloadPdf';
 import Svg, { Circle } from 'react-native-svg';
 
 type RangeKey = 'today' | 'week' | 'month' | 'custom';
@@ -449,13 +451,54 @@ export default function OwnerReportsScreen() {
     [topProducts]
   );
 
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const downloadReport = async () => {
+    if (!businessId || pdfBusy) return;
+    const params = buildParams();
+    if (!params.date_from) return;
+    setPdfError(null);
+    setPdfBusy(true);
+    try {
+      await downloadApiPdf(
+        `/owner/businesses/${businessId}/reports/pdf`,
+        params,
+        `report-${params.date_from}-to-${params.date_to}.pdf`
+      );
+    } catch {
+      setPdfError('Could not download the report PDF. Check your connection and try again.');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   if (initialLoading) {
     return <LoadingScreen />;
   }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <Header title="Reports" subtitle="Business performance" onBack={() => router.back()} />
+      <Header
+        title="Reports"
+        subtitle="Business performance"
+        onBack={() => router.back()}
+        rightAction={
+          <TouchableOpacity
+            onPress={downloadReport}
+            disabled={pdfBusy || !businessId}
+            style={styles.pdfBtn}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            testID="reports-download-pdf"
+            accessibilityLabel="Download report PDF"
+          >
+            {pdfBusy ? (
+              <ActivityIndicator size="small" color={COLORS.primaryDark} />
+            ) : (
+              <MaterialIcons name="picture-as-pdf" size={20} color={COLORS.primaryDark} />
+            )}
+          </TouchableOpacity>
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -468,6 +511,7 @@ export default function OwnerReportsScreen() {
           />
         }
       >
+        {pdfError ? <Text style={styles.globalError}>{pdfError}</Text> : null}
         {salesError && profitError ? (
           <Text style={styles.globalError}>
             {salesError || profitError || 'Could not load reports.'}
@@ -723,6 +767,14 @@ export default function OwnerReportsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pdfBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,

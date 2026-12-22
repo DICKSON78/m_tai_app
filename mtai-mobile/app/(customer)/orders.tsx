@@ -1,79 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Image,
   RefreshControl,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../../src/api/client';
 import { personalApiPath } from '../../src/api/personalMode';
 import { Order } from '../../src/api/types';
-import Badge from '../../src/components/Badge';
-import Card from '../../src/components/Card';
+import Avatar from '../../src/components/Avatar';
+import CustomerOrderSheet from '../../src/components/orders/CustomerOrderSheet';
+import { formatOrderDate, formatTZS, normalizeOrder, orderStatusMeta, stockMeta } from '../../src/components/orders/orderMeta';
 import EmptyState from '../../src/components/EmptyState';
 import Header from '../../src/components/Header';
 import LoadingScreen from '../../src/components/LoadingScreen';
-import PriceTag from '../../src/components/PriceTag';
-import { COLORS, FONTS, SPACING } from '../../src/constants/theme';
-
-const STATUS_COLORS: Record<string, string> = {
-  pending: COLORS.warning,
-  confirmed: '#5B8DEF',
-  accepted: '#5B8DEF',
-  processing: '#5B8DEF',
-  preparing: COLORS.warning,
-  packed: '#5B8DEF',
-  ready: '#5B8DEF',
-  shipped: '#8B5CF6',
-  out_for_delivery: '#8B5CF6',
-  en_route: '#8B5CF6',
-  delivering: '#8B5CF6',
-  delivered: COLORS.success,
-  completed: COLORS.success,
-  received: COLORS.success,
-  cancelled: COLORS.error,
-  canceled: COLORS.error,
-  rejected: COLORS.error,
-  failed: COLORS.error,
-};
-
-const STOCK_STATUS_META: Record<string, { label: string; color: string }> = {
-  available: { label: 'Available', color: COLORS.success },
-  partially_available: { label: 'Partial', color: '#8B5CF6' },
-  out_of_stock: { label: 'Out of stock', color: COLORS.error },
-};
-
-interface StatusMeta {
-  label: string;
-  color: string;
-}
-
-function getStatusMeta(status: string): StatusMeta {
-  const key = (status || '').toLowerCase();
-  const color = STATUS_COLORS[key] ?? COLORS.gray[500];
-  const label = key
-    .split(/[_\s]+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-  return { label: label || 'Unknown', color };
-}
-
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const month = date.toLocaleString('en-US', { month: 'short' });
-  const day = date.getDate();
-  const year = date.getFullYear();
-  let hours = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12 || 12;
-  return `${month} ${day}, ${year} · ${hours}:${minutes} ${ampm}`;
-}
+import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../src/constants/theme';
+import { productImageUri } from '../../src/utils/image';
 
 interface PageResult<T> {
   items: T[];
@@ -95,6 +43,16 @@ function normalizePaginated<T>(payload: unknown): PageResult<T> {
 
 export default function OrdersScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ open?: string }>();
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  // /order-detail and notifications land here with ?open=<id>: show its sheet.
+  useEffect(() => {
+    if (params.open) {
+      setOpenId(String(params.open));
+      router.setParams({ open: undefined });
+    }
+  }, [params.open, router]);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [page, setPage] = useState(1);
@@ -162,49 +120,71 @@ export default function OrdersScreen() {
     fetchOrders(1, 'replace');
   }, [fetchOrders]);
 
-  const openOrder = useCallback(
-    (order: Order) => {
-      router.push({ pathname: '/order-detail', params: { id: String(order.id) } });
-    },
-    [router]
-  );
+  const openOrder = useCallback((order: Order) => setOpenId(String(order.id)), []);
 
   const renderOrderCard = useCallback(
     ({ item }: { item: Order }) => {
-      const status = getStatusMeta(item.status);
-      const stockStatus = item.stock_status && item.stock_status !== 'pending'
-        ? STOCK_STATUS_META[item.stock_status]
-        : undefined;
-      const itemCount =
-        item.items_count ?? (Array.isArray((item as any).items) ? (item as any).items.length : undefined);
+      const o = normalizeOrder(item as unknown as Record<string, any>);
+      const status = orderStatusMeta(o.status);
+      const stock = o.stock_status && o.stock_status !== 'pending' ? stockMeta(o.stock_status) : null;
+      const shopName = o.business?.business_name || o.business?.name || 'Shop';
+      const pieces = o.items.reduce((sum, i) => sum + i.quantity, 0) || o.items_count;
+      const thumbs = o.items.slice(0, 3);
+      const extra = o.items.length - thumbs.length;
+      const names = o.items.slice(0, 2).map((i) => i.name).join(', ');
 
       return (
-        <Card style={styles.orderCard} onPress={() => openOrder(item)}>
-          <View style={styles.orderTopRow}>
-            <Text style={styles.orderNumber}>#{item.order_number}</Text>
-            <View style={styles.orderBadges}>
-              <Badge label={status.label} color={status.color} size="sm" />
-              {stockStatus ? <Badge label={stockStatus.label} color={stockStatus.color} size="sm" /> : null}
+        <TouchableOpacity activeOpacity={0.88} onPress={() => openOrder(item)} style={styles.card} testID="order-card">
+          <View style={styles.cardTop}>
+            <Avatar name={shopName} size={40} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.shop} numberOfLines={1}>{shopName}</Text>
+              <Text style={styles.date} numberOfLines={1}>{formatOrderDate(o.created_at)}</Text>
+            </View>
+            <View style={[styles.pill, { backgroundColor: `${status.color}1A` }]}>
+              <View style={[styles.dot, { backgroundColor: status.color }]} />
+              <Text style={[styles.pillText, { color: status.color }]}>{status.label}</Text>
             </View>
           </View>
 
-          <View style={styles.orderMetaRow}>
-            <View style={styles.orderMeta}>
-              <Text style={styles.metaLabel}>Placed</Text>
-              <Text style={styles.metaValue}>{formatDate(item.created_at)}</Text>
-            </View>
-            {typeof itemCount === 'number' ? (
-              <View style={styles.orderMeta}>
-                <Text style={styles.metaLabel}>Items</Text>
-                <Text style={styles.metaValue}>{itemCount}</Text>
+          {o.items.length > 0 ? (
+            <View style={styles.products}>
+              <View style={styles.thumbs}>
+                {thumbs.map((i, idx) => {
+                  const uri = productImageUri(i.product);
+                  return uri ? (
+                    <Image key={i.id} source={{ uri }} style={[styles.thumb, idx > 0 && styles.thumbStack]} />
+                  ) : (
+                    <View key={i.id} style={[styles.thumb, styles.thumbEmpty, idx > 0 && styles.thumbStack]}>
+                      <Text style={styles.thumbInitial}>{i.name.charAt(0).toUpperCase()}</Text>
+                    </View>
+                  );
+                })}
+                {extra > 0 ? (
+                  <View style={[styles.thumb, styles.thumbMore, styles.thumbStack]}>
+                    <Text style={styles.thumbMoreText}>+{extra}</Text>
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-            <View style={[styles.orderMeta, styles.orderTotal]}>
-              <Text style={styles.metaLabel}>Total</Text>
-              <PriceTag price={item.total} size="md" />
+              <Text style={styles.names} numberOfLines={2}>
+                {names}
+                {o.items.length > 2 ? ` +${o.items.length - 2} more` : ''}
+              </Text>
             </View>
+          ) : null}
+
+          <View style={styles.cardBottom}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.code} numberOfLines={1}>{o.order_number}</Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {pieces} item{pieces === 1 ? '' : 's'}
+                {stock ? ` · ${stock.label}` : ''}
+              </Text>
+            </View>
+            <Text style={styles.total}>{formatTZS(o.total)}</Text>
+            <MaterialIcons name="chevron-right" size={22} color={COLORS.gray[400]} />
           </View>
-        </Card>
+        </TouchableOpacity>
       );
     },
     [openOrder]
@@ -271,6 +251,12 @@ export default function OrdersScreen() {
           />
         }
       />
+
+      <CustomerOrderSheet
+        orderId={openId}
+        onClose={() => setOpenId(null)}
+        onChanged={handleRefresh}
+      />
     </SafeAreaView>
   );
 }
@@ -286,53 +272,46 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xl,
     flexGrow: 1,
   },
-  orderCard: {
+  card: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg + 4,
+    padding: SPACING.md,
+    gap: SPACING.sm + 4,
+    ...SHADOWS.sm,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm + 2 },
+  shop: { fontFamily: FONTS.semibold, fontSize: FONTS.size.md, color: COLORS.text },
+  date: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.gray[500], marginTop: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  pillText: { fontFamily: FONTS.semibold, fontSize: 11 },
+  products: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: SPACING.sm + 2,
+    backgroundColor: COLORS.gray[50],
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
   },
-  orderTopRow: {
+  thumbs: { flexDirection: 'row' },
+  thumb: { width: 38, height: 38, borderRadius: 10, borderWidth: 2, borderColor: COLORS.white, backgroundColor: COLORS.gray[100] },
+  thumbStack: { marginLeft: -12 },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.primarySurface },
+  thumbInitial: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.primaryDark },
+  thumbMore: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.gray[200] },
+  thumbMoreText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.gray[700] },
+  names: { flex: 1, fontFamily: FONTS.regular, fontSize: FONTS.size.sm, color: COLORS.gray[700] },
+  cardBottom: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
+    gap: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.gray[200],
+    paddingTop: SPACING.sm + 2,
   },
-  orderBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    flexWrap: 'wrap',
-    gap: SPACING.xs,
-  },
-  orderNumber: {
-    flexShrink: 1,
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.bold,
-    color: COLORS.text,
-  },
-  orderMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  orderMeta: {
-    marginRight: SPACING.lg,
-  },
-  orderTotal: {
-    flex: 1,
-    alignItems: 'flex-end',
-    marginRight: 0,
-  },
-  metaLabel: {
-    fontSize: FONTS.size.xs,
-    fontFamily: FONTS.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    color: COLORS.gray[400],
-    marginBottom: 2,
-  },
-  metaValue: {
-    fontSize: FONTS.size.md,
-    fontFamily: FONTS.semibold,
-    color: COLORS.text,
-  },
+  code: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.text, letterSpacing: 0.3 },
+  meta: { fontFamily: FONTS.regular, fontSize: FONTS.size.xs, color: COLORS.gray[500], marginTop: 1 },
+  total: { fontFamily: FONTS.bold, fontSize: FONTS.size.md, color: COLORS.primaryDark },
   footer: {
     paddingVertical: SPACING.lg,
     alignItems: 'center',

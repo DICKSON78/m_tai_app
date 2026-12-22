@@ -22,12 +22,12 @@ import PriceTag from '../../../src/components/PriceTag';
 import { COLORS, FONTS, RADIUS, SHADOWS, SPACING } from '../../../src/constants/theme';
 import SegmentTabs from '../../../src/components/SegmentTabs';
 
-type StatusFilter = 'all' | 'pending' | 'processing' | 'completed';
+type StatusFilter = 'all' | 'pending' | 'confirmed' | 'completed';
 
 const FILTERS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'pending', label: 'Pending' },
-  { key: 'processing', label: 'Processing' },
+  { key: 'confirmed', label: 'Confirmed' },
   { key: 'completed', label: 'Completed' },
 ];
 
@@ -109,9 +109,9 @@ const EMPTY_COPY: Record<StatusFilter, { title: string; subtitle: string }> = {
     title: 'No pending orders',
     subtitle: 'Newly placed orders waiting for action will show up here.',
   },
-  processing: {
-    title: 'No processing orders',
-    subtitle: 'Orders currently being prepared will appear here.',
+  confirmed: {
+    title: 'No confirmed orders',
+    subtitle: 'Orders you have confirmed and are preparing will appear here.',
   },
   completed: {
     title: 'No completed orders',
@@ -144,7 +144,7 @@ export default function OwnerOrdersScreen() {
         if (filter !== 'all') {
           params.status = filter;
         }
-        const res = await api.get('/orders', { params });
+        const res = await api.get('/owner/orders', { params });
         if (requestId !== requestSeqRef.current) return;
 
         const result = normalizePaginated<Order>(res.data);
@@ -218,7 +218,9 @@ export default function OwnerOrdersScreen() {
   const renderOrderCard = useCallback(
     ({ item }: { item: Order }) => {
       const meta = getStatusMeta(item.status);
-      const customerName = item.customer?.name ?? 'Walk-in Customer';
+      const raw = item as unknown as Record<string, any>;
+      const customerName = raw.customer?.full_name || raw.customer?.name || 'Walk-in Customer';
+      const orderNo = raw.transaction_code || raw.order_number || `#${item.id}`;
       const itemCount =
         item.items_count ??
         (Array.isArray((item as any).items) ? (item as any).items.length : undefined);
@@ -228,7 +230,7 @@ export default function OwnerOrdersScreen() {
           <View style={styles.orderTopRow}>
             <Avatar uri={item.customer?.avatar} name={customerName} size={40} />
             <View style={styles.orderInfo}>
-              <Text style={styles.orderNumber}>#{item.order_number}</Text>
+              <Text style={styles.orderNumber}>{orderNo}</Text>
               <Text style={styles.customerName} numberOfLines={1}>
                 {customerName}
               </Text>

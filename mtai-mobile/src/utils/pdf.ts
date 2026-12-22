@@ -1,5 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { API_URL } from '../api/client';
 
 export interface PdfReceipt {
@@ -97,9 +98,18 @@ ${positive(rc.tax) ? `<tr class="row"><td>Tax</td><td class="r">${esc(rc.tax)}</
 </body></html>`;
 }
 
-export async function sharePdf(html: string, filename: string): Promise<void> {
-  // 80mm wide (226pt); height grows with the content.
-  const { uri } = await Print.printToFileAsync({ html, width: 226 });
+export async function sharePdf(
+  html: string,
+  filename: string,
+  // Default: 80mm wide slip (226pt) whose height grows with the content.
+  page: { width: number; height?: number } = { width: 226 }
+): Promise<void> {
+  if (Platform.OS === 'web') {
+    // No PDF files on web: the browser's print dialog can print or save as PDF.
+    await Print.printAsync({ html });
+    return;
+  }
+  const { uri } = await Print.printToFileAsync({ html, ...page });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: filename, UTI: 'com.adobe.pdf' });
   } else {
