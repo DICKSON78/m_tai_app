@@ -122,14 +122,15 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
-      await register({
+      const otp = await register({
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
         password,
         password_confirmation: confirmPassword,
       });
-      router.replace('/');
+      if (otp) router.push('/(auth)/verify-otp');
+      else router.replace('/');
     } catch (err: any) {
       const message =
         err?.response?.data?.message ||

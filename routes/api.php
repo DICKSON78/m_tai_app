@@ -87,6 +87,8 @@ Route::post('/register/logistic', [AuthApiController::class, 'registerLogistic']
 Route::post('/register/transporter', [AuthApiController::class, 'registerLogistic'])->middleware('throttle:register');
 Route::post('/login', [AuthApiController::class, 'login'])->middleware('throttle:login');
 Route::post('/auth/google', [AuthApiController::class, 'googleLogin'])->middleware('throttle:login');
+Route::post('/auth/otp/verify', [AuthApiController::class, 'verifyOtp'])->middleware('throttle:otp');
+Route::post('/auth/otp/resend', [AuthApiController::class, 'resendOtp'])->middleware('throttle:otp');
 Route::post('/forgot-password', [AuthApiController::class, 'forgotPassword'])->middleware('throttle:login');
 Route::post('/reset-password', [AuthApiController::class, 'resetPassword'])->middleware('throttle:login');
 

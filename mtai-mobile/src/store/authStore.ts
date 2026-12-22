@@ -3,7 +3,17 @@ import api from '../api/client';
 import { User } from '../api/types';
 import { saveToken, saveUser, getToken, getUser, clearAuth, setGuestStorage } from '../utils/storage';
 import { useCartStore } from './cartStore';
+import { getDeviceId } from '../utils/deviceId';
 import { usePersonalModeStore } from './personalModeStore';
+
+/** Server asked for the 6-digit email code before giving a session. */
+export interface OtpChallenge {
+  challenge: string;
+  purpose: 'login' | 'verify';
+  email: string;
+  expires_in: number;
+  resend_in: number;
+}
 
 interface AuthState {
   user: User | null;
@@ -12,7 +22,12 @@ interface AuthState {
   isAuthenticated: boolean;
   /** Req §4: signed in on a shared/borrowed device (memory-only session, 10-min idle sign-out) */
   guestDevice: boolean;
-  login: (login: string, password: string, opts?: { guestDevice?: boolean }) => Promise<void>;
+  /** Pending email code (2-step login / new account) — see app/(auth)/verify-otp. */
+  pendingOtp: (OtpChallenge & { guestDevice: boolean; home?: string }) | null;
+  /** Resolves with a challenge when an email code is needed, otherwise null (signed in). */
+  login: (login: string, password: string, opts?: { guestDevice?: boolean }) => Promise<OtpChallenge | null>;
+  verifyOtp: (code: string) => Promise<void>;
+  resendOtp: () => Promise<number>;
   /** Firebase ID token from Google sign-in → M-TAI session (POST /auth/google) */
   loginWithGoogle: (idToken: string) => Promise<void>;
   register: (payload: {
@@ -21,24 +36,60 @@ interface AuthState {
     phone: string;
     password: string;
     password_confirmation: string;
-  }) => Promise<void>;
-  registerSeller: (payload: Record<string, unknown>) => Promise<void>;
+  }) => Promise<OtpChallenge | null>;
+  registerSeller: (payload: Record<string, unknown>) => Promise<OtpChallenge | null>;
   registerTransporter: (payload: {
     name: string;
     email: string;
     phone: string;
-    password: string;
-    password_confirmation: string;
+    password?: string;
+    password_confirmation?: string;
     vehicle_type: string;
     plate_number?: string;
     region?: string;
-  }) => Promise<void>;
+    google_id_token?: string;
+  }) => Promise<OtpChallenge | null>;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+async function storeSession(data: any, guestDevice: boolean, set: (s: Partial<AuthState>) => void) {
+  const { token, user } = data;
+  if (guestDevice) {
+    // Nothing about this person is left on the shared device.
+    await clearAuth();
+  }
+  setGuestStorage(guestDevice);
+  await saveToken(token);
+  await saveUser(user);
+  set({ user, token, isAuthenticated: true, guestDevice, pendingOtp: null });
+}
+
+/** Either keep the challenge for the code screen, or sign straight in. */
+async function sessionOrChallenge(data: any, guestDevice: boolean, set: (s: Partial<AuthState>) => void, home?: string) {
+  if (data?.otp_required) {
+    const challenge: OtpChallenge = {
+      challenge: data.challenge,
+      purpose: data.purpose,
+      email: data.email,
+      expires_in: data.expires_in,
+      resend_in: data.resend_in,
+    };
+    set({ pendingOtp: { ...challenge, guestDevice, home } });
+    return challenge;
+  }
+  await storeSession(data, guestDevice, set);
+  return null;
+}
+
+const device = async (guest = false) => ({
+  device_id: await getDeviceId(),
+  device_name: guest ? 'Shared device (M-TAI app)' : 'M-TAI app',
+});
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  pendingOtp: null,
   user: null,
   token: null,
   isLoading: true,
@@ -47,16 +98,22 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   login: async (login: string, password: string, opts?: { guestDevice?: boolean }) => {
     const guestDevice = !!opts?.guestDevice;
-    const res = await api.post('/login', { login, password, guest_device: guestDevice, device_name: guestDevice ? 'Shared device (M-TAI app)' : 'M-TAI app' });
-    const { token, user } = res.data;
-    if (guestDevice) {
-      // Nothing about this person is left on the shared device.
-      await clearAuth();
-    }
-    setGuestStorage(guestDevice);
-    await saveToken(token);
-    await saveUser(user);
-    set({ user, token, isAuthenticated: true, guestDevice });
+    const res = await api.post('/login', { login, password, guest_device: guestDevice, ...(await device(guestDevice)) });
+    return sessionOrChallenge(res.data, guestDevice, set);
+  },
+
+  verifyOtp: async (code: string) => {
+    const pending = get().pendingOtp;
+    if (!pending) throw new Error('Your code has expired. Please sign in again.');
+    const res = await api.post('/auth/otp/verify', { challenge: pending.challenge, code });
+    await storeSession(res.data, !!res.data.guest_device, set);
+  },
+
+  resendOtp: async () => {
+    const pending = get().pendingOtp;
+    if (!pending) throw new Error('Your code has expired. Please sign in again.');
+    const res = await api.post('/auth/otp/resend', { challenge: pending.challenge });
+    return Number(res.data?.resend_in ?? 60);
   },
 
   register: async ({ name, email, phone, password, password_confirmation }) => {
@@ -66,19 +123,14 @@ export const useAuthStore = create<AuthState>((set) => ({
       phone,
       password,
       password_confirmation,
+      ...(await device()),
     });
-    const { token, user } = res.data;
-    await saveToken(token);
-    await saveUser(user);
-    set({ user, token, isAuthenticated: true });
+    return sessionOrChallenge(res.data, false, set, '/');
   },
 
   registerSeller: async (payload) => {
-    const res = await api.post('/register/seller', payload);
-    const { token, user } = res.data;
-    await saveToken(token);
-    await saveUser(user);
-    set({ user, token, isAuthenticated: true });
+    const res = await api.post('/register/seller', { ...payload, ...(await device()) });
+    return sessionOrChallenge(res.data, false, set, '/');
   },
 
   registerTransporter: async ({
@@ -90,29 +142,26 @@ export const useAuthStore = create<AuthState>((set) => ({
     vehicle_type,
     plate_number,
     region,
+    google_id_token,
   }) => {
     const res = await api.post('/register/transporter', {
       name,
       email,
       phone,
-      password,
-      password_confirmation,
+      password: password || undefined,
+      password_confirmation: password_confirmation || undefined,
       vehicle_type,
       plate_number: plate_number || undefined,
       region: region || undefined,
+      google_id_token,
+      ...(await device()),
     });
-    const { token, user } = res.data;
-    await saveToken(token);
-    await saveUser(user);
-    set({ user, token, isAuthenticated: true });
+    return sessionOrChallenge(res.data, false, set, '/(transporter)');
   },
 
   loginWithGoogle: async (idToken: string) => {
-    const res = await api.post('/auth/google', { id_token: idToken });
-    const { token, user } = res.data;
-    await saveToken(token);
-    await saveUser(user);
-    set({ user, token, isAuthenticated: true });
+    const res = await api.post('/auth/google', { id_token: idToken, ...(await device()) });
+    await storeSession(res.data, false, set);
   },
 
   logout: async () => {
@@ -122,7 +171,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     usePersonalModeStore.getState().exitPersonalMode();
     // Clear cached personal data (cart etc.) so the next person starts clean.
     try { useCartStore.setState({ items: [], businessId: null }); } catch {}
-    set({ user: null, token: null, isAuthenticated: false, guestDevice: false });
+    set({ user: null, token: null, isAuthenticated: false, guestDevice: false, pendingOtp: null });
   },
 
   restoreSession: async () => {

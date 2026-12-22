@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -16,38 +16,65 @@ import Button from '../../src/components/Button';
 import { COLORS, SPACING, FONTS, RADIUS } from '../../src/constants/theme';
 import api from '../../src/api/client';
 import PhotoHeader from '../../src/components/auth/PhotoHeader';
+import OtpCodeInput from '../../src/components/auth/OtpCodeInput';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [masked, setMasked] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [wait, setWait] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [alert, setAlert] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [alert, setAlert] = useState<{ type: 'error' | 'success'; message: string; done?: boolean } | null>(null);
 
-  const handleSubmit = async () => {
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const sendCode = async () => {
     if (!email.trim()) {
       setAlert({ type: 'error', message: 'Please enter your email address' });
       return;
     }
     setSubmitting(true);
     try {
-      await api.post('/forgot-password', { email: email.trim() });
-      setAlert({
-        type: 'success',
-        message: 'Check your email for password reset instructions.',
-      });
-    } catch {
-      setAlert({
-        type: 'success',
-        message: 'If an account exists with that email, you will receive reset instructions.',
-      });
+      const res = await api.post('/forgot-password', { email: email.trim() });
+      setMasked(res.data?.email || email.trim());
+      setWait(Number(res.data?.resend_in ?? 60));
+      setStep('code');
+    } catch (e: any) {
+      setAlert({ type: 'error', message: e?.response?.data?.errors?.email?.[0] || e?.response?.data?.message || 'Could not send the code. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (step === 'email') return sendCode();
+    if (code.length !== 6) return setAlert({ type: 'error', message: 'Enter the 6-digit code from your email.' });
+    if (password.length < 6) return setAlert({ type: 'error', message: 'Your new password needs at least 6 characters.' });
+    if (password !== confirm) return setAlert({ type: 'error', message: 'The passwords do not match.' });
+    setSubmitting(true);
+    try {
+      await api.post('/reset-password', { email: email.trim(), code, password, password_confirmation: confirm });
+      setAlert({ type: 'success', message: 'Your password has been changed. You can now sign in.', done: true });
+    } catch (e: any) {
+      const errs = e?.response?.data?.errors;
+      setAlert({ type: 'error', message: errs?.code?.[0] || errs?.password?.[0] || e?.response?.data?.message || 'Could not reset your password.' });
     } finally {
       setSubmitting(false);
     }
   };
 
   const confirmSent = () => {
+    const done = alert?.done;
     setAlert(null);
-    router.back();
+    if (done) router.replace('/(auth)/login');
   };
 
   return (
@@ -62,21 +89,41 @@ export default function ForgotPasswordScreen() {
             height={260}
             eyebrow="ACCOUNT HELP"
             title="Reset Password"
-            subtitle="Enter your email address and we will send you instructions to reset your password."
+            subtitle="Enter your email address and we will send you a 6-digit code to reset your password."
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
           />
           <View style={styles.content}>
-            <Input
-              label="Email"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Enter your email"
-              keyboardType="email-address"
-              icon={<Text style={styles.inputIcon}>@</Text>}
-            />
+            {step === 'email' ? (
+              <Input
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Enter your email"
+                keyboardType="email-address"
+                icon={<Text style={styles.inputIcon}>@</Text>}
+              />
+            ) : (
+              <>
+                <Text style={styles.subtitle}>Enter the 6-digit code we sent to {masked}, then choose a new password.</Text>
+                <OtpCodeInput value={code} onChange={setCode} testID="reset-code" />
+                <View style={{ height: SPACING.md }} />
+                <Input label="New password" value={password} onChangeText={setPassword} placeholder="At least 6 characters" secureTextEntry />
+                <Input label="Confirm new password" value={confirm} onChangeText={setConfirm} placeholder="Type it again" secureTextEntry />
+                <View style={styles.resendRow}>
+                  {wait > 0 ? (
+                    <Text style={styles.subtitle}>Resend code in {wait}s</Text>
+                  ) : (
+                    <TouchableOpacity onPress={sendCode} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+                      <Text style={styles.backText}>Resend code</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </>
+            )}
 
             <Button
-              title="Send Reset Link"
+              testID="reset-submit"
+              title={step === 'email' ? 'Send Code' : 'Reset Password'}
               onPress={handleSubmit}
               loading={submitting}
               size="lg"
@@ -89,7 +136,7 @@ export default function ForgotPasswordScreen() {
       <AlertModal
         visible={alert !== null}
         type={alert?.type === 'success' ? 'success' : 'error'}
-        title={alert?.type === 'success' ? 'Email Sent' : 'Error'}
+        title={alert?.type === 'success' ? 'Password changed' : 'Error'}
         message={alert?.message ?? ''}
         confirmText="OK"
         onConfirm={confirmSent}
@@ -117,7 +164,10 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     color: COLORS.textLight,
     lineHeight: 20,
+    marginBottom: SPACING.md,
+    textAlign: 'center',
   },
   inputIcon: { fontSize: 16 },
+  resendRow: { alignItems: 'center', marginTop: SPACING.sm },
   submitButton: { marginTop: SPACING.lg },
 });

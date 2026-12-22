@@ -7,11 +7,12 @@ use App\Models\User;
 use App\Models\Business;
 use App\Models\Subscription;
 use App\Support\Phone;
+use App\Models\OtpCode;
+use App\Services\EmailOtp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
-use App\Mail\PasswordResetMail;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -26,6 +27,7 @@ class AuthApiController extends Controller
             'password' => 'required',
             'guest_device' => 'sometimes|boolean',
             'device_name' => 'nullable|string|max:120',
+            'device_id' => 'nullable|string|max:120',
         ]);
 
         $login = trim((string) $request->login);
@@ -48,6 +50,10 @@ class AuthApiController extends Controller
             ]);
         }
 
+        if ($challenge = $this->otpChallengeFor($request, $user)) {
+            return $challenge;
+        }
+
         $token = $this->issueToken($request, $user);
 
         return response()->json([
@@ -61,18 +67,160 @@ class AuthApiController extends Controller
     /** Req §4: Guest Device sessions expire after inactivity and within one working day at most. */
     public const GUEST_IDLE_MINUTES = 10;
 
-    private function issueToken(Request $request, User $user): string
+    private function issueToken(Request $request, User $user, ?bool $guest = null, ?string $deviceName = null): string
     {
-        $guest = $request->boolean('guest_device');
+        $guest ??= $request->boolean('guest_device');
         $new = $user->createToken($guest ? 'guest-device' : 'auth-token', ['*'], $guest ? now()->addHours(12) : null);
         $new->accessToken->forceFill([
             'is_guest_device' => $guest,
-            'device_label' => $request->input('device_name') ?: mb_substr((string) $request->userAgent(), 0, 120),
+            'device_label' => ($deviceName ?? $request->input('device_name')) ?: mb_substr((string) $request->userAgent(), 0, 120),
             'ip_address' => $request->ip(),
             'last_activity_at' => now(),
         ])->save();
 
         return $new->plainTextToken;
+    }
+
+    /**
+     * Email code needed before a session is issued: an email that was never confirmed
+     * (new account), a shared/guest device, or a device this user has not used before.
+     */
+    private function otpChallengeFor(Request $request, User $user)
+    {
+        if (!EmailOtp::appliesTo($user)) {
+            return null;
+        }
+
+        $deviceHash = EmailOtp::deviceHash($request->input('device_id'));
+        $guest = $request->boolean('guest_device');
+
+        if ($user->email_verified_at && !$guest && EmailOtp::isTrusted($user, $deviceHash)) {
+            EmailOtp::trust($user, $deviceHash, $request->input('device_name'));
+            return null;
+        }
+
+        $purpose = $user->email_verified_at ? 'login' : 'verify';
+        $otp = EmailOtp::issue($user, $purpose, [
+            'device_hash' => $deviceHash,
+            'guest_device' => $guest,
+            'device_name' => $request->input('device_name') ?: mb_substr((string) $request->userAgent(), 0, 120),
+        ]);
+
+        return $this->challengeResponse($otp, $user);
+    }
+
+    private function challengeResponse(OtpCode $otp, User $user, int $status = 200)
+    {
+        return response()->json([
+            'otp_required' => true,
+            'challenge' => $otp->id,
+            'purpose' => $otp->purpose,
+            'email' => EmailOtp::mask($user->email),
+            'expires_in' => EmailOtp::TTL_MINUTES * 60,
+            'resend_in' => EmailOtp::RESEND_SECONDS,
+        ], $status);
+    }
+
+    /** Finish a login/registration that asked for an email code: returns the session. */
+    public function verifyOtp(Request $request)
+    {
+        $data = $request->validate([
+            'challenge' => 'required|uuid',
+            'code' => 'required|string|max:12',
+        ]);
+
+        $otp = OtpCode::whereKey($data['challenge'])->whereIn('purpose', ['login', 'verify'])->first();
+        if (!$otp) {
+            throw ValidationException::withMessages(['code' => [__('This code has expired. Please sign in again.')]]);
+        }
+
+        EmailOtp::verify($otp, $data['code']);
+
+        $user = $otp->user;
+        if (!$user || !$user->is_active) {
+            throw ValidationException::withMessages(['code' => [__('Your account has been suspended.')]]);
+        }
+
+        if (!$user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+        if (!$otp->guest_device) {
+            EmailOtp::trust($user, $otp->device_hash, $otp->device_name);
+        }
+
+        $token = $this->issueToken($request, $user, $otp->guest_device, $otp->device_name);
+
+        return response()->json([
+            'user' => $user->fresh(),
+            'token' => $token,
+            'guest_device' => $otp->guest_device,
+            'idle_timeout_minutes' => $otp->guest_device ? self::GUEST_IDLE_MINUTES : null,
+        ]);
+    }
+
+    public function resendOtp(Request $request)
+    {
+        $data = $request->validate(['challenge' => 'required|uuid']);
+
+        $otp = OtpCode::whereKey($data['challenge'])->first();
+        if (!$otp) {
+            throw ValidationException::withMessages(['code' => [__('This code has expired. Please sign in again.')]]);
+        }
+
+        EmailOtp::resend($otp);
+
+        return response()->json([
+            'message' => __('A new code has been sent.'),
+            'resend_in' => EmailOtp::RESEND_SECONDS,
+            'expires_in' => EmailOtp::TTL_MINUTES * 60,
+        ]);
+    }
+
+    /** Sign-up with Google (seller/transporter/customer forms): the verified Google email replaces typing one + a password. */
+    private function googleSignup(Request $request): ?array
+    {
+        if (!$request->filled('google_id_token')) {
+            return null;
+        }
+
+        $claims = $this->verifyGoogleIdToken((string) $request->input('google_id_token'));
+        if (!$claims || empty($claims['email'])) {
+            throw ValidationException::withMessages(['google_id_token' => [__('Google sign-in could not be verified.')]]);
+        }
+        if (User::where('google_id', $claims['sub'])->exists()) {
+            throw ValidationException::withMessages(['email' => [__('This Google account already has an M-TAI account. Please sign in instead.')]]);
+        }
+
+        $request->merge(['email' => $claims['email'], 'name' => $request->input('name') ?: ($claims['name'] ?? null)]);
+
+        return $claims;
+    }
+
+    /** Session for a new account, or an email code first when the email still has to be confirmed. */
+    private function afterRegistration(Request $request, User $user, ?array $google)
+    {
+        if ($google) {
+            $user->forceFill([
+                'google_id' => $google['sub'],
+                'avatar' => $google['picture'] ?? null,
+                'email_verified_at' => now(),
+            ])->save();
+            EmailOtp::trust($user, EmailOtp::deviceHash($request->input('device_id')), $request->input('device_name'));
+        } elseif (EmailOtp::appliesTo($user)) {
+            $otp = EmailOtp::issue($user, 'verify', [
+                'device_hash' => EmailOtp::deviceHash($request->input('device_id')),
+                'device_name' => $request->input('device_name') ?: mb_substr((string) $request->userAgent(), 0, 120),
+            ]);
+
+            return $this->challengeResponse($otp, $user, 201);
+        }
+
+        $token = $this->issueToken($request, $user, false);
+
+        return response()->json([
+            'user' => $user->fresh(),
+            'token' => $token,
+        ], 201);
     }
 
     /**
@@ -147,6 +295,12 @@ class AuthApiController extends Controller
                 'id_token' => [__('Your account has been suspended.')],
             ]);
         }
+
+        // Google already confirmed this email.
+        if (!$user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+        EmailOtp::trust($user, EmailOtp::deviceHash($request->input('device_id')), $request->input('device_name'));
 
         $token = $user->createToken('auth-token')->plainTextToken;
 
@@ -252,12 +406,13 @@ class AuthApiController extends Controller
     public function registerCustomer(Request $request)
     {
         $this->normalizePhoneInput($request);
+        $google = $this->googleSignup($request);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|unique:users,phone',
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => [$google ? 'nullable' : 'required', 'confirmed', Password::min(6)],
             'location' => 'nullable|string|max:255',
             'region' => 'nullable|string|max:255',
             'district' => 'nullable|string|max:255',
@@ -275,7 +430,7 @@ class AuthApiController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($validated['password'] ?? \Illuminate\Support\Str::random(40)),
             'location' => $validated['location'] ?? $validated['region'] ?? null,
             'region' => $validated['region'] ?? null,
             'district' => $validated['district'] ?? null,
@@ -289,23 +444,19 @@ class AuthApiController extends Controller
             'user_code' => User::generateUserCode(),
         ]);
 
-        $token = $user->createToken('auth-token')->plainTextToken;
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-        ], 201);
+        return $this->afterRegistration($request, $user, $google);
     }
 
     public function registerSeller(Request $request)
     {
         $this->normalizePhoneInput($request);
+        $google = $this->googleSignup($request);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|unique:users,phone',
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => [$google ? 'nullable' : 'required', 'confirmed', Password::min(6)],
             'business_name' => 'required|string|max:255',
             'business_type' => 'required|string|max:255',
             'business_category' => 'required|string|max:255',
@@ -329,7 +480,7 @@ class AuthApiController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($validated['password'] ?? \Illuminate\Support\Str::random(40)),
             'role' => 'business_owner',
             'user_code' => User::generateUserCode(),
         ]);
@@ -354,23 +505,19 @@ class AuthApiController extends Controller
             'status' => 'pending',
         ]);
 
-        $token = $user->createToken('auth-token')->plainTextToken;
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-        ], 201);
+        return $this->afterRegistration($request, $user, $google);
     }
 
     public function registerLogistic(Request $request)
     {
         $this->normalizePhoneInput($request);
+        $google = $this->googleSignup($request);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|unique:users,phone',
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => [$google ? 'nullable' : 'required', 'confirmed', Password::min(6)],
             'vehicle_type' => 'required|string|max:255',
             'plate_number' => 'nullable|string|max:50',
             'region' => 'nullable|string|max:255',
@@ -382,7 +529,7 @@ class AuthApiController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($validated['password'] ?? \Illuminate\Support\Str::random(40)),
             'role' => 'transporter',
             'user_code' => User::generateUserCode(),
         ]);
@@ -397,12 +544,7 @@ class AuthApiController extends Controller
             'is_online' => true,
         ]);
 
-        $token = $user->createToken('auth-token')->plainTextToken;
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-        ], 201);
+        return $this->afterRegistration($request, $user, $google);
     }
 
     public function logout(Request $request)
@@ -509,63 +651,63 @@ class AuthApiController extends Controller
         }
     }
 
+    /** Emails a 6-digit reset code. Same answer whether or not the email exists. */
     public function forgotPassword(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-        ]);
+        $request->validate(['email' => 'required|email']);
 
         $user = User::where('email', $request->email)->first();
-        $token = strtoupper(bin2hex(random_bytes(16)));
-
-        DB::table('password_reset_tokens')->updateOrInsert(
-            ['email' => $user->email],
-            ['token' => Hash::make($token), 'created_at' => now()]
-        );
-
-        try {
-            Mail::to($user->email)->send(new PasswordResetMail($user->email, $token));
-        } catch (\Exception $e) {
-            \Log::error('Failed to send password reset email: ' . $e->getMessage());
+        if ($user && $user->is_active) {
+            try {
+                EmailOtp::issue($user, 'reset');
+            } catch (ValidationException $e) {
+                // Mail failure: still the same answer, so this can't be used to probe accounts.
+            }
         }
 
-        // Never return the token: it is only delivered by email.
+        // Never return the code: it is only delivered by email.
         return response()->json([
             'message' => __('If that email is registered, a reset code has been sent to it.'),
+            'email' => EmailOtp::mask($request->email),
+            'expires_in' => EmailOtp::TTL_MINUTES * 60,
+            'resend_in' => EmailOtp::RESEND_SECONDS,
         ]);
     }
 
     public function resetPassword(Request $request)
     {
+        // Older clients send the code as "token".
+        if (!$request->filled('code') && $request->filled('token')) {
+            $request->merge(['code' => $request->input('token')]);
+        }
+
         $request->validate([
-            'email' => 'required|email|exists:users,email',
-            'token' => 'required|string',
+            'email' => 'required|email',
+            'code' => 'required|string|max:12',
             'password' => ['required', 'confirmed', Password::min(6)],
         ], [
-            'email.exists' => 'Barua pepe hii haijpatikani.',
-            'token.required' => 'Tokeni inahitajika.',
-            'password.confirmed' => 'Nenosiri hazifanani.',
+            'code.required' => __('Enter the code we emailed you.'),
+            'password.confirmed' => __('The passwords do not match.'),
         ]);
 
-        $resetRecord = DB::table('password_reset_tokens')
-            ->where('email', $request->email)
-            ->first();
-
-        if (!$resetRecord || !Hash::check($request->token, $resetRecord->token)) {
-            return response()->json(['message' => __('This token is invalid or has expired.')], 422);
-        }
-
-        $tokenAge = now()->diffInMinutes($resetRecord->created_at);
-        if ($tokenAge > 60) {
-            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
-            return response()->json(['message' => __('This token has expired. Please request a new one.')], 422);
-        }
-
         $user = User::where('email', $request->email)->first();
-        $user->update(['password' => Hash::make($request->password)]);
+        $otp = $user
+            ? OtpCode::where('user_id', $user->id)->where('purpose', 'reset')->whereNull('consumed_at')->latest()->first()
+            : null;
 
-        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+        if (!$otp) {
+            throw ValidationException::withMessages(['code' => [__('This code is invalid or has expired.')]]);
+        }
 
-        return response()->json(['message' => 'Nenosari limefanikiwa kubadilishwa. Sasa unaweza kuingia.']);
+        EmailOtp::verify($otp, (string) $request->input('code'));
+
+        $user->forceFill([
+            'password' => Hash::make($request->password),
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
+        // Sign out everywhere: whoever had the old password loses access.
+        $user->tokens()->delete();
+
+        return response()->json(['message' => __('Your password has been changed. You can now sign in.')]);
     }
 }

@@ -107,7 +107,8 @@
     "send_reset_token": "Send Reset Token",
     "remember_password": "Remember your password?",
     "guest_device": "Shared or borrowed device",
-    "guest_device_hint": "Nothing is saved on this device, and you're signed out after 10 minutes of inactivity or when the tab closes."
+    "guest_device_hint": "Nothing is saved on this device, and you're signed out after 10 minutes of inactivity or when the tab closes.",
+    "login": "Login"
   },
   "personal": {
     "shop": "Personal Shop",

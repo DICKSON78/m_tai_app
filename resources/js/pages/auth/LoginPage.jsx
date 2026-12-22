@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { sanitizeInternalRedirect } from '../../services/shopShare';
+import OtpStep from '../../components/auth/OtpStep';
 
 export default function LoginPage() {
     const [searchParams] = useSearchParams();
@@ -15,6 +16,7 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [guestDevice, setGuestDevice] = useState(false);
+    const [otp, setOtp] = useState(null);
     const { login, loginWithGoogle } = useAuth();
     const { t } = useTranslation();
 
@@ -37,7 +39,8 @@ export default function LoginPage() {
 
         try {
             const userData = await login(credentials, password, { guestDevice });
-            redirectByRole(userData.role);
+            if (userData?.otpRequired) setOtp(userData);
+            else redirectByRole(userData.role);
         } catch (err) { console.error('Login failed:', err);
             const msg = err.response?.data?.message
                 || err.response?.data?.errors?.login?.[0]
@@ -87,6 +90,10 @@ export default function LoginPage() {
                     </div>
                 )}
 
+                {otp ? (
+                    <OtpStep pending={otp} onVerified={(u) => redirectByRole(u.role)} onBack={() => setOtp(null)} />
+                ) : (
+                <>
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
                         <label className="block text-sm font-semibold text-gray-600 mb-1.5">
@@ -184,6 +191,9 @@ export default function LoginPage() {
                     </svg>
                     {googleLoading ? t("common.loading") : t("auth.google_signin")}
                 </button>
+
+                </>
+                )}
 
                 <div className="mt-10 text-center">
                     <p className="text-gray-500 text-sm">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import OtpStep from '../../components/auth/OtpStep';
 import { useTranslation } from 'react-i18next';
 import LocationFields from '../../components/casfeta/LocationFields';
 import StreetField from '../../components/casfeta/StreetField';
@@ -38,6 +39,7 @@ export default function RegisterCustomerPage() {
         businessCategory: '',
     });
     const [error, setError] = useState('');
+    const [otp, setOtp] = useState(null);
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const { register } = useAuth();
@@ -86,6 +88,10 @@ export default function RegisterCustomerPage() {
                 street: formData.street || null,
             }, 'customer');
 
+            if (result && result.otpRequired) {
+                setOtp(result);
+                return;
+            }
             if (result && result.id) {
                 window.location.href = redirectTarget || '/';
             } else if (result && result.message) {
@@ -102,6 +108,20 @@ export default function RegisterCustomerPage() {
     };
 
     const inputClasses = "w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 outline-none transition-all duration-200 focus:ring-2 focus:ring-[#00D4AA] focus:border-[#00D4AA]";
+
+    if (otp) {
+        return (
+            <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">
+                <div className="w-full max-w-md">
+                    <div className="text-center mb-8">
+                        <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">CONFIRM YOUR EMAIL</p>
+                        <h1 className="text-3xl font-black text-gray-600">Enter your code</h1>
+                    </div>
+                    <OtpStep pending={otp} onVerified={() => { window.location.href = redirectTarget || '/'; }} onBack={() => setOtp(null)} />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">

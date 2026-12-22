@@ -5,6 +5,7 @@ import { Lock, ArrowLeft, CheckCircle, Eye, EyeOff } from 'lucide-react';
 
 export default function ResetPasswordPage() {
     const [searchParams] = useSearchParams();
+    const [email, setEmail] = useState(searchParams.get('email') || '');
     const [token, setToken] = useState(searchParams.get('token') || '');
     const [password, setPassword] = useState('');
     const [passwordConfirmation, setPasswordConfirmation] = useState('');
@@ -22,10 +23,11 @@ export default function ResetPasswordPage() {
         setLoading(true);
         setError('');
         try {
-            const res = await api.post('/reset-password', { token, password, password_confirmation: passwordConfirmation });
+            const res = await api.post('/reset-password', { email, code: token, password, password_confirmation: passwordConfirmation });
             setMessage(res.data.message || 'Password has been reset successfully.');
         } catch (err) { console.error('Password reset failed:', err);
-            setError(err.response?.data?.message || 'Failed to reset password. The token may be invalid or expired.');
+            const errs = err.response?.data?.errors;
+            setError(errs?.code?.[0] || errs?.password?.[0] || errs?.email?.[0] || err.response?.data?.message || 'Failed to reset password. The code may be invalid or expired.');
         } finally {
             setLoading(false);
         }
@@ -43,7 +45,7 @@ export default function ResetPasswordPage() {
                         <Lock className="w-8 h-8 text-primary" />
                     </div>
                     <h1 className="text-2xl font-bold text-gray-900">Reset Password</h1>
-                    <p className="text-gray-500 mt-2">Enter your new password below</p>
+                    <p className="text-gray-500 mt-2">Enter the 6-digit code we emailed you and choose a new password</p>
                 </div>
 
                 <div className="bg-white rounded-2xl shadow-xl p-8">
@@ -68,14 +70,29 @@ export default function ResetPasswordPage() {
                     {!message && (
                         <form onSubmit={handleSubmit} className="space-y-5">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Reset Token</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                <input
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="you@example.com"
+                                    required
+                                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Code from email</label>
                                 <input
                                     type="text"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
                                     value={token}
-                                    onChange={(e) => setToken(e.target.value)}
-                                    placeholder="Enter reset token"
+                                    onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                    placeholder="6-digit code"
                                     required
-                                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                    data-testid="reset-code"
+                                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-lg tracking-[8px] text-center font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
                             </div>
 
@@ -89,7 +106,7 @@ export default function ResetPasswordPage() {
                                         onChange={(e) => setPassword(e.target.value)}
                                         placeholder="Enter new password"
                                         required
-                                        minLength={8}
+                                        minLength={6}
                                         className="w-full pl-11 pr-11 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                     />
                                     <button type="button" onClick={() => setShowPassword(!showPassword)}
@@ -109,7 +126,7 @@ export default function ResetPasswordPage() {
                                         onChange={(e) => setPasswordConfirmation(e.target.value)}
                                         placeholder="Confirm new password"
                                         required
-                                        minLength={8}
+                                        minLength={6}
                                         className="w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                     />
                                 </div>

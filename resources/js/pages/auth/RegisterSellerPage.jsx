@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import OtpStep from '../../components/auth/OtpStep';
 import { useTranslation } from 'react-i18next';
 import LocationFields from '../../components/casfeta/LocationFields';
 import StreetField from '../../components/casfeta/StreetField';
@@ -56,9 +57,30 @@ export default function RegisterSellerPage() {
         street: '',
     });
     const [error, setError] = useState('');
+    const [otp, setOtp] = useState(null);
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const { register } = useAuth();
+    const { register, googleSignupToken } = useAuth();
+    // Signed up with Google: verified email, no password needed.
+    const [googleToken, setGoogleToken] = useState(null);
+
+    const signUpWithGoogle = async () => {
+        setError('');
+        try {
+            const g = await googleSignupToken();
+            const parts = (g.name || '').trim().split(/\s+/);
+            setFormData((f) => ({
+                ...f,
+                email: g.email || f.email,
+                firstName: f.firstName || parts[0] || '',
+                lastName: f.lastName || (parts.length > 1 ? parts[parts.length - 1] : ''),
+            }));
+            setGoogleToken(g.idToken);
+        } catch (err) {
+            if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') return;
+            setError('Google sign-up failed. Please try again.');
+        }
+    };
     const { t } = useTranslation();
 
     const handleChange = (e) => {
@@ -76,13 +98,13 @@ export default function RegisterSellerPage() {
         setLoading(true);
         setError('');
 
-        if (formData.password !== formData.confirmPassword) {
+        if (!googleToken && formData.password !== formData.confirmPassword) {
             setError('Passwords do not match');
             setLoading(false);
             return;
         }
 
-        if (formData.password.length < 6) {
+        if (!googleToken && formData.password.length < 6) {
             setError('Password must be at least 6 characters');
             setLoading(false);
             return;
@@ -101,8 +123,9 @@ export default function RegisterSellerPage() {
                 name: fullName,
                 email: formData.email,
                 phone: `${formData.countryCode}${formData.phone}`.replace(/\s/g, ''),
-                password: formData.password,
-                password_confirmation: formData.confirmPassword,
+                password: googleToken ? undefined : formData.password,
+                password_confirmation: googleToken ? undefined : formData.confirmPassword,
+                google_id_token: googleToken || undefined,
                 business_name: formData.businessName || fullName + "'s Business",
                 business_type: formData.businessType || 'sole_proprietor',
                 business_category: formData.industry || 'retail',
@@ -112,8 +135,12 @@ export default function RegisterSellerPage() {
                 street: formData.street || null,
             });
 
+            if (result && result.otpRequired) {
+                setOtp(result);
+                return;
+            }
             if (result && result.id) {
-                window.location.href = '/login';
+                window.location.href = '/owner/dashboard';
             } else if (result && result.message) {
                 setError(result.message);
             } else {
@@ -128,6 +155,20 @@ export default function RegisterSellerPage() {
     };
 
     const inputClasses = "w-full pl-11 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 outline-none transition-all duration-200 focus:ring-2 focus:ring-[#00D4AA] focus:border-[#00D4AA]";
+
+    if (otp) {
+        return (
+            <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">
+                <div className="w-full max-w-md">
+                    <div className="text-center mb-8">
+                        <p className="text-[10px] font-bold text-[#00D4AA] uppercase tracking-[3px] mb-3">CONFIRM YOUR EMAIL</p>
+                        <h1 className="text-3xl font-black text-gray-600">Enter your code</h1>
+                    </div>
+                    <OtpStep pending={otp} onVerified={() => { window.location.href = '/owner/dashboard'; }} onBack={() => setOtp(null)} />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-white flex items-center justify-center px-6 py-12 auth-page">
@@ -204,6 +245,23 @@ export default function RegisterSellerPage() {
 
                 {userType && step === 2 && (
                     <form key={`step2-${animKey}`} onSubmit={(e) => { e.preventDefault(); goStep(3, 'left'); }} className={`space-y-5 ${stepDir === 'left' ? 'step-enter-left' : 'step-enter-right'}`}>
+                        {googleToken ? (
+                            <div className="flex items-center gap-3 p-3 rounded-xl border border-[#00D4AA]/40 bg-[#00D4AA]/10 text-sm text-gray-600" data-testid="google-linked">
+                                <svg className="w-5 h-5 text-[#00A886] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span className="flex-1">Signing up with Google · <span className="font-semibold">{formData.email}</span></span>
+                                <button type="button" onClick={() => setGoogleToken(null)} className="text-[#00D4AA] hover:text-[#00B894] font-medium">Use password</button>
+                            </div>
+                        ) : (
+                            <button type="button" onClick={signUpWithGoogle} data-testid="google-signup" className="w-full flex items-center justify-center gap-3 py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all duration-200">
+                                <svg className="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
+                                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                                </svg>
+                                Sign up with Google
+                            </button>
+                        )}
                         <div className="grid md:grid-cols-2 gap-5">
                             <div>
                                 <label className="block text-sm font-semibold text-gray-600 mb-1.5">First Name</label>
@@ -248,7 +306,7 @@ export default function RegisterSellerPage() {
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                         </svg>
                                     </div>
-                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className={inputClasses} placeholder="email@example.com" required />
+                                    <input type="email" name="email" value={formData.email} onChange={handleChange} readOnly={!!googleToken} className={inputClasses} placeholder="email@example.com" required />
                                 </div>
                             </div>
                             <div>
@@ -263,6 +321,7 @@ export default function RegisterSellerPage() {
                                 </div>
                             </div>
                         </div>
+                        {!googleToken && (
                         <div className="grid md:grid-cols-2 gap-5">
                             <div>
                                 <label className="block text-sm font-semibold text-gray-600 mb-1.5">Password</label>
@@ -294,6 +353,7 @@ export default function RegisterSellerPage() {
                                 </div>
                             </div>
                         </div>
+                        )}
                         <button type="submit" className="w-full py-3 bg-[#00D4AA] hover:bg-[#00B894] text-[#0A140C] rounded-xl font-bold text-sm transition-all duration-200 shadow-md hover:shadow-lg">
                             Continue →
                         </button>

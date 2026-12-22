@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import api from '../services/api';
 import { getToken, saveSession, saveUser, clearSession } from '../services/tokenStore';
 import { auth, googleProvider, signInWithPopup, signOut as fbSignOut } from '../services/firebase';
+import { getDeviceId } from '../services/deviceId';
 
 const AuthContext = createContext(null);
 const IDLE_TIMEOUT = 5 * 60 * 1000; // 5 minutes in ms
@@ -84,40 +85,60 @@ export function AuthProvider({ children }) {
         return () => clearIdleTimer();
     }, [clearIdleTimer]);
 
-    const login = async (loginField, password, { guestDevice = false } = {}) => {
-        const response = await api.post('/login', {
-            login: loginField,
-            password,
-            guest_device: guestDevice,
-            device_name: `Web · ${navigator.userAgent.includes('Mobile') ? 'mobile browser' : 'browser'}`,
-        });
-        const { user: userData, token } = response.data;
+    const deviceName = () => `Web · ${navigator.userAgent.includes('Mobile') ? 'mobile browser' : 'browser'}`;
+
+    const startSession = (data, guestDevice = false) => {
+        const { user: userData, token } = data;
         saveSession(token, userData, { guest: guestDevice });
         setUser(userData);
         resetIdleTimer();
         return userData;
     };
 
+    /** Resolves with the user, or with { otpRequired, challenge, email, ... } when an email code is needed first. */
+    const login = async (loginField, password, { guestDevice = false } = {}) => {
+        const response = await api.post('/login', {
+            login: loginField,
+            password,
+            guest_device: guestDevice,
+            device_name: deviceName(),
+            device_id: getDeviceId(),
+        });
+        if (response.data?.otp_required) return { otpRequired: true, ...response.data };
+        return startSession(response.data, guestDevice);
+    };
+
+    const verifyOtp = async (challenge, code) => {
+        const response = await api.post('/auth/otp/verify', { challenge, code });
+        return startSession(response.data, !!response.data.guest_device);
+    };
+
+    const resendOtp = async (challenge) => {
+        const response = await api.post('/auth/otp/resend', { challenge });
+        return Number(response.data?.resend_in ?? 60);
+    };
+
     const loginWithGoogle = async () => {
         const result = await signInWithPopup(auth, googleProvider);
         const idToken = await result.user.getIdToken();
-        const response = await api.post('/auth/google', { id_token: idToken });
-        const { user: userData, token } = response.data;
-        saveSession(token, userData);
-        setUser(userData);
-        resetIdleTimer();
-        return userData;
+        const response = await api.post('/auth/google', { id_token: idToken, device_id: getDeviceId(), device_name: deviceName() });
+        return startSession(response.data);
+    };
+
+    /** Sign-up forms: Google identity to prefill the form; the server verifies the token. */
+    const googleSignupToken = async () => {
+        const result = await signInWithPopup(auth, googleProvider);
+        const idToken = await result.user.getIdToken();
+        try { await fbSignOut(auth); } catch (e) {}
+        return { idToken, name: result.user.displayName || '', email: result.user.email || '' };
     };
 
     const register = async (data, type) => {
         const endpoint = type === 'customer' ? '/register/customer' : '/register/seller';
         try {
-            const response = await api.post(endpoint, data);
-            const { user: userData, token } = response.data;
-            saveSession(token, userData);
-            setUser(userData);
-            resetIdleTimer();
-            return userData;
+            const response = await api.post(endpoint, { ...data, device_id: getDeviceId(), device_name: deviceName() });
+            if (response.data?.otp_required) return { otpRequired: true, ...response.data };
+            return startSession(response.data);
         } catch (err) {
             const serverMsg = err?.response?.data?.message;
             const serverErrors = err?.response?.data?.errors;
@@ -135,7 +156,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout, loginWithGoogle }}>
+        <AuthContext.Provider value={{ user, loading, login, register, logout, loginWithGoogle, googleSignupToken, verifyOtp, resendOtp }}>
             {children}
         </AuthContext.Provider>
     );

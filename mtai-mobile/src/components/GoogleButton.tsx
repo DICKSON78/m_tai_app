@@ -20,7 +20,31 @@ function GoogleLogo({ size = 18 }: { size?: number }) {
 }
 
 /** "Continue with Google" (Web: Firebase popup · Android: native account picker). */
-export default function GoogleButton({ label = 'Continue with Google' }: { label?: string }) {
+/** Name/email from a Google ID token, to prefill a sign-up form (the server verifies the token itself). */
+function profileFrom(idToken: string): { name?: string; email?: string } {
+  try {
+    const part = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '='))
+        .split('')
+        .map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))
+        .join(''),
+    );
+    const claims = JSON.parse(json);
+    return { name: claims.name, email: claims.email };
+  } catch {
+    return {};
+  }
+}
+
+export default function GoogleButton({
+  label = 'Continue with Google',
+  onToken,
+}: {
+  label?: string;
+  /** Sign-up forms: hand back the Google token + profile instead of signing in. */
+  onToken?: (idToken: string, profile: { name?: string; email?: string }) => void;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
@@ -30,6 +54,10 @@ export default function GoogleButton({ label = 'Continue with Google' }: { label
     setBusy(true);
     try {
       const idToken = await googleIdToken();
+      if (onToken) {
+        onToken(idToken, profileFrom(idToken));
+        return;
+      }
       await loginWithGoogle(idToken);
       router.replace('/');
     } catch (e: any) {

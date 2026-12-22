@@ -9,6 +9,7 @@ import Button from '../../src/components/Button';
 import Input from '../../src/components/Input';
 import PhotoHeader from '../../src/components/auth/PhotoHeader';
 import LocationSelect, { type Place } from '../../src/components/auth/LocationSelect';
+import GoogleButton from '../../src/components/GoogleButton';
 import { useAuthStore } from '../../src/store/authStore';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../src/constants/theme';
 
@@ -41,6 +42,8 @@ export default function RegisterTransporterScreen() {
   const [phone, setPhone] = useState('+255');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  // Signed up with Google: verified email, no password needed.
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
   const [vehicle, setVehicle] = useState<string | null>(null);
   const [plate, setPlate] = useState('');
   const [region, setRegion] = useState<Place | null>(null);
@@ -59,8 +62,8 @@ export default function RegisterTransporterScreen() {
       if (!name.trim()) e.name = 'Full name is required';
       if (!email.trim()) e.email = 'Email is required';
       if (!phone.trim() || phone.trim() === '+255') e.phone = 'Phone number is required';
-      if (password.length < 8) e.password = 'Password must be at least 8 characters';
-      if (password !== confirm) e.confirm = 'Passwords do not match';
+      if (!googleToken && password.length < 8) e.password = 'Password must be at least 8 characters';
+      if (!googleToken && password !== confirm) e.confirm = 'Passwords do not match';
     } else if (s === 1) {
       if (!vehicle) e.vehicle = 'Choose your vehicle';
     } else if (!region) {
@@ -85,17 +88,19 @@ export default function RegisterTransporterScreen() {
   const submit = async () => {
     setSubmitting(true);
     try {
-      await registerTransporter({
+      const otp = await registerTransporter({
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        password,
-        password_confirmation: confirm,
+        password: googleToken ? undefined : password,
+        password_confirmation: googleToken ? undefined : confirm,
+        google_id_token: googleToken ?? undefined,
         vehicle_type: vehicle ?? 'motorcycle',
         plate_number: plate.trim() || undefined,
         region: region?.name,
       });
-      router.replace('/(transporter)');
+      if (otp) router.push('/(auth)/verify-otp');
+      else router.replace('/(transporter)');
     } catch (err: any) {
       const data = err?.response?.data;
       const first = data?.errors ? (Object.values(data.errors)[0] as string[])?.[0] : null;
@@ -140,10 +145,33 @@ export default function RegisterTransporterScreen() {
             {step === 0 ? (
               <>
                 <Input label="Fullname" value={name} onChangeText={(v) => { setName(v); clear('name'); }} placeholder="Your full name" error={errors.name} icon={icon('person-outline')} style={styles.field} />
-                <Input label="Email" value={email} onChangeText={(v) => { setEmail(v); clear('email'); }} placeholder="you@example.com" keyboardType="email-address" error={errors.email} icon={icon('alternate-email')} style={styles.field} />
+                <Input label="Email" value={email} onChangeText={(v) => { setEmail(v); clear('email'); }} placeholder="you@example.com" keyboardType="email-address" error={errors.email} icon={icon('alternate-email')} editable={!googleToken} style={styles.field} />
                 <Input label="Phone" value={phone} onChangeText={(v) => { setPhone(v); clear('phone'); }} placeholder="+255 7XX XXX XXX" keyboardType="phone-pad" error={errors.phone} icon={icon('phone')} style={styles.field} />
-                <Input label="Password" value={password} onChangeText={(v) => { setPassword(v); clear('password'); }} placeholder="Minimum 8 characters" secureTextEntry error={errors.password} icon={icon('lock')} style={styles.field} />
-                <Input label="Confirm Password" value={confirm} onChangeText={(v) => { setConfirm(v); clear('confirm'); }} placeholder="Re-enter your password" secureTextEntry error={errors.confirm} icon={icon('verified-user')} style={styles.field} />
+                {googleToken ? (
+                  <View style={styles.googleLinked}>
+                    <MaterialIcons name="verified" size={18} color={COLORS.primaryDark} />
+                    <Text style={styles.googleLinkedText}>Signing up with Google · {email}</Text>
+                    <TouchableOpacity onPress={() => setGoogleToken(null)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+                      <Text style={styles.googleLinkedLink}>Use password</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <>
+                  <Input label="Password" value={password} onChangeText={(v) => { setPassword(v); clear('password'); }} placeholder="Minimum 8 characters" secureTextEntry error={errors.password} icon={icon('lock')} style={styles.field} />
+                  <Input label="Confirm Password" value={confirm} onChangeText={(v) => { setConfirm(v); clear('confirm'); }} placeholder="Re-enter your password" secureTextEntry error={errors.confirm} icon={icon('verified-user')} style={styles.field} />
+                    <GoogleButton
+                      label="Sign up with Google"
+                      onToken={(t, p) => {
+                        setGoogleToken(t);
+                        if (p.email) setEmail(p.email);
+                        if (p.name && !name.trim()) setName(p.name);
+                        clear('email');
+                        clear('password');
+                        clear('confirm');
+                      }}
+                    />
+                  </>
+                )}
               </>
             ) : null}
 
@@ -249,6 +277,9 @@ function SummaryRow({ icon, text }: { icon: keyof typeof MaterialIcons.glyphMap;
 }
 
 const styles = StyleSheet.create({
+  googleLinked: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.primary + '14', borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.md },
+  googleLinkedText: { flex: 1, fontFamily: FONTS.medium, fontSize: FONTS.size.sm, color: COLORS.text },
+  googleLinkedLink: { fontFamily: FONTS.semibold, fontSize: FONTS.size.sm, color: COLORS.primary },
   root: { flex: 1, backgroundColor: COLORS.background },
   sheet: {
     flex: 1,

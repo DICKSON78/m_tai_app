@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import { Mail, ArrowLeft, CheckCircle, KeyRound } from 'lucide-react';
@@ -9,8 +9,8 @@ export default function ForgotPasswordPage() {
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
-    const [token, setToken] = useState('');
     const { t } = useTranslation();
+    const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -20,9 +20,8 @@ export default function ForgotPasswordPage() {
         try {
             const res = await api.post('/forgot-password', { email });
             setMessage(res.data.message || t('auth.reset_sent'));
-            if (res.data.token) {
-                setToken(res.data.token);
-            }
+            // Next: type the emailed code and a new password.
+            navigate(`/reset-password?email=${encodeURIComponent(email)}`);
         } catch (err) { console.error('Forgot password failed:', err);
             setError(err.response?.data?.message || 'Failed to process request. Please try again.');
         } finally {
@@ -52,14 +51,8 @@ export default function ForgotPasswordPage() {
                                 <CheckCircle className="w-5 h-5" />
                                 {message}
                             </div>
-                            {token && (
-                                <div className="mt-3 p-3 bg-white rounded-lg border border-green-200">
-                                    <p className="text-xs text-gray-500 mb-1">{t("auth.reset_token_demo")}</p>
-                                    <code className="text-sm font-mono text-gray-900 break-all">{token}</code>
-                                </div>
-                            )}
-                            <Link to={token ? `/reset-password?token=${token}` : '/login'} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
-                                {token ? t('auth.reset_now') : t('auth.go_to_login')}
+                            <Link to={`/reset-password?email=${encodeURIComponent(email)}`} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+                                {t('auth.reset_now')}
                             </Link>
                         </div>
                     )}

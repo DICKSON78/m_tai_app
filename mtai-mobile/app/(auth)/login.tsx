@@ -47,8 +47,9 @@ export default function LoginScreen() {
 
     setSubmitting(true);
     try {
-      await login(loginId.trim(), password, { guestDevice: !rememberDevice });
-      router.replace('/');
+      const otp = await login(loginId.trim(), password, { guestDevice: !rememberDevice });
+      if (otp) router.push('/(auth)/verify-otp');
+      else router.replace('/');
     } catch (err: any) {
       const message =
         err?.response?.data?.message ||
