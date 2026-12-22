@@ -18,7 +18,7 @@ const sw: Record<string, string> = {
   'Manage all your orders': 'Simamia maagizo yako yote', Manufacturing: 'Uzalishaji', 'Personal Shop': 'Duka Binafsi',
   'Prepare an order for a customer': 'Andaa agizo kwa mteja', Products: 'Bidhaa', 'Products and stock levels': 'Bidhaa na viwango vya stoo',
   Revenue: 'Mapato', 'Revenue and payouts': 'Mapato na malipo', 'Sales and performance analytics': 'Uchambuzi wa mauzo na utendaji',
-  'Share My Shop': 'Shiriki Duka Langu', 'Copy or share your public shop link': 'Nakili au shiriki kiungo cha duka lako',
+  'Share My Shop': 'Shiriki Duka Langu', 'Shop Code': 'Namba ya Duka', 'Copy or share your public shop link': 'Nakili au shiriki kiungo cha duka lako',
   'Shop for yourself as an individual': 'Nunua kwa ajili yako binafsi', Warehouse: 'Ghala', 'Where you are signed in': 'Ulipoingia',
   'Production and recipes': 'Uzalishaji na mapishi', 'Approve orders a supplier prepares for you': 'Idhinisha maagizo anayokuandalia msambazaji',
   'Accident, breakdown, theft or other': 'Ajali, hitilafu, wizi au mengineyo', 'Active and completed deliveries': 'Safari zinazoendelea na zilizokamilika',

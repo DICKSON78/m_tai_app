@@ -21,7 +21,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import api from '../../src/api/client';
-import { Product } from '../../src/api/types';
+import { Product, Shop } from '../../src/api/types';
+import ShopCard from '../../src/components/ShopCard';
 import AlertModal from '../../src/components/AlertModal';
 import Avatar from '../../src/components/Avatar';
 import Badge from '../../src/components/Badge';
@@ -164,6 +165,11 @@ export default function CustomerHomeScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
 
+  // ShopLink is the default: customers reach a shop by name or Shop Code first.
+  const [searchMode, setSearchMode] = useState<SearchMode>('shops');
+  const [shopResults, setShopResults] = useState<Shop[]>([]);
+  const [shopSearching, setShopSearching] = useState(false);
+  const [shopSearchError, setShopSearchError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
@@ -243,6 +249,8 @@ export default function CustomerHomeScreen() {
     });
   }, []);
 
+  const productSearch = searchMode === 'products' ? searchQuery : '';
+
   const fetchProducts = useCallback(
     async (targetPage: number, mode: 'replace' | 'append') => {
       requestSeqRef.current += 1;
@@ -251,7 +259,7 @@ export default function CustomerHomeScreen() {
       try {
         const res = await api.get('/shop/products', {
           params: {
-            search: searchQuery || undefined,
+            search: productSearch || undefined,
             category_id: selectedCategoryId ?? undefined,
             page: targetPage,
           },
@@ -285,8 +293,56 @@ export default function CustomerHomeScreen() {
         }
       }
     },
-    [searchQuery, selectedCategoryId, mergeCategories]
+    [productSearch, selectedCategoryId, mergeCategories]
   );
+
+  const showShopResults = searchMode === 'shops' && searchQuery.length > 0;
+
+  const searchShops = useCallback(async (q: string) => {
+    const res = await api.get('/shops/search', { params: { q, page: 1 } });
+    return (Array.isArray(res.data?.data) ? res.data.data : []) as Shop[];
+  }, []);
+
+  useEffect(() => {
+    if (!showShopResults) {
+      setShopResults([]);
+      setShopSearchError(null);
+      return;
+    }
+    let cancelled = false;
+    setShopSearching(true);
+    setShopSearchError(null);
+    searchShops(searchQuery)
+      .then((list) => !cancelled && setShopResults(list))
+      .catch((err: any) => {
+        if (cancelled) return;
+        setShopResults([]);
+        setShopSearchError(err?.response?.data?.message || 'Could not search shops.');
+      })
+      .finally(() => !cancelled && setShopSearching(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [showShopResults, searchQuery, searchShops]);
+
+  const openShop = useCallback(
+    (id: number) => router.push({ pathname: '/shop-detail', params: { id: String(id) } }),
+    [router]
+  );
+
+  /** Submitting a valid Shop Code opens that shop straight away. */
+  const handleSearchSubmit = useCallback(async () => {
+    const q = searchText.trim();
+    if (searchMode !== 'shops' || !q) return;
+    try {
+      const list = await searchShops(q);
+      const exact = list.find((sh) => String(sh.code || sh.business_code || '').toLowerCase() === q.toLowerCase());
+      if (exact) openShop(exact.id);
+      else setSearchQuery(q);
+    } catch {
+      setSearchQuery(q);
+    }
+  }, [searchText, searchMode, searchShops, openShop]);
 
   useEffect(() => {
     setInitialLoading(true);
@@ -540,7 +596,7 @@ export default function CustomerHomeScreen() {
         withImages.push({
           url,
           title: p.name.length > 26 ? p.name.slice(0, 26) + '…' : p.name,
-          subtitle: p.business?.name ?? 'Fresh goods, delivered fast',
+          subtitle: p.business?.name ?? TAGLINE,
         });
       }
       if (withImages.length >= 5) break;
@@ -571,7 +627,7 @@ export default function CustomerHomeScreen() {
         <View style={styles.homeHeaderText}>
           <Text style={styles.greeting} numberOfLines={1}>{greeting}</Text>
           <Text style={styles.userName} numberOfLines={1}>{userName}</Text>
-          <Text style={styles.tagline}>Fresh goods, delivered fast</Text>
+          <Text style={styles.tagline} numberOfLines={1}>{TAGLINE}</Text>
         </View>
         <View style={styles.homeHeaderActions}>
           <TouchableOpacity
@@ -603,7 +659,8 @@ export default function CustomerHomeScreen() {
           <SearchBar
             value={searchText}
             onChangeText={setSearchText}
-            placeholder="Search products…"
+            onSubmitEditing={handleSearchSubmit}
+            placeholder={searchMode === 'shops' ? 'Search shop name or Shop Code…' : 'Search products…'}
             style={styles.searchBarInner}
           />
           <TouchableOpacity
@@ -617,12 +674,19 @@ export default function CustomerHomeScreen() {
         </View>
       </View>
 
-      <View style={styles.staticCategories}>
-        <ScrollCategories chips={categoryChips} />
-      </View>
+      {showShopResults ? null : (
+        <View style={styles.staticCategories}>
+          <ScrollCategories chips={categoryChips} />
+        </View>
+      )}
 
       <FilterSheetModal
         visible={filterOpen}
+        searchMode={searchMode}
+        onChangeMode={(m) => {
+          setSearchMode(m);
+          setFilteredProducts(null);
+        }}
         priceMin={priceMin}
         priceMax={priceMax}
         onChangeMin={setPriceMin}
@@ -632,7 +696,43 @@ export default function CustomerHomeScreen() {
         onClose={() => setFilterOpen(false)}
       />
 
+      {showShopResults ? (
+        <FlatList
+          key="shop-results"
+          data={shopResults}
+          keyExtractor={(item) => `shop-${item.id}`}
+          renderItem={({ item }) => <ShopCard item={item} onPress={() => openShop(item.id)} />}
+          contentContainerStyle={styles.shopResultsContent}
+          ListHeaderComponent={
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Shops</Text>
+              <TouchableOpacity activeOpacity={0.75} onPress={() => router.push('/shops')} style={styles.browseShopsPill}>
+                <MaterialIcons name="storefront" size={14} color={COLORS.primaryDark} />
+                <Text style={styles.browseShopsText}>Browse Shops</Text>
+              </TouchableOpacity>
+            </View>
+          }
+          ListEmptyComponent={
+            shopSearching ? (
+              <View style={styles.footer}>
+                <ActivityIndicator size="small" color={COLORS.primary} />
+              </View>
+            ) : (
+              <EmptyState
+                icon={<MaterialIcons name="storefront" size={32} color={COLORS.gray[400]} />}
+                title="No shop found"
+                subtitle={shopSearchError ?? `Nothing matches "${searchQuery}". Check the Shop Code, or search products instead.`}
+                actionTitle="Search products"
+                onAction={() => setSearchMode('products')}
+              />
+            )
+          }
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        />
+      ) : (
       <FlatList
+        key="product-feed"
         data={displayProducts}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderProductCard}
@@ -666,6 +766,7 @@ export default function CustomerHomeScreen() {
           />
         }
       />
+      )}
 
       <AlertModal
         visible={confirmLogout}
@@ -774,8 +875,17 @@ function BannerCarousel({ slides }: { slides: { url: string | null; title: strin
   );
 }
 
+type SearchMode = 'shops' | 'products';
+const TAGLINE = 'Buy · Sell · Connect · Manage · Grow';
+const SEARCH_MODES: { key: SearchMode; label: string; hint: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [
+  { key: 'shops', label: 'Shops', hint: 'Name or Shop Code', icon: 'storefront' },
+  { key: 'products', label: 'Products', hint: 'Across all shops', icon: 'shopping-bag' },
+];
+
 function FilterSheetModal({
   visible,
+  searchMode,
+  onChangeMode,
   priceMin,
   priceMax,
   onChangeMin,
@@ -785,6 +895,8 @@ function FilterSheetModal({
   onClose,
 }: {
   visible: boolean;
+  searchMode: SearchMode;
+  onChangeMode: (m: SearchMode) => void;
   priceMin: string;
   priceMax: string;
   onChangeMin: (v: string) => void;
@@ -809,13 +921,37 @@ function FilterSheetModal({
         <View style={styles.sheetCard}>
           <View style={styles.sheetHandle} />
           <View style={styles.filterSheetHeader}>
-            <Text style={styles.filterSheetTitle}>Filter Products</Text>
+            <Text style={styles.filterSheetTitle}>Search & Filter</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <MaterialIcons name="close" size={22} color={COLORS.gray[600]} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.filterLabel}>Price Range (TZS)</Text>
+          <Text style={styles.filterLabel}>Search in</Text>
+          <View style={styles.modeRow}>
+            {SEARCH_MODES.map((m) => {
+              const on = searchMode === m.key;
+              return (
+                <TouchableOpacity
+                  key={m.key}
+                  testID={`search-mode-${m.key}`}
+                  activeOpacity={0.85}
+                  onPress={() => onChangeMode(m.key)}
+                  style={[styles.modeCard, on && styles.modeCardOn]}
+                >
+                  <View style={[styles.modeIcon, on && styles.modeIconOn]}>
+                    <MaterialIcons name={m.icon} size={18} color={on ? COLORS.white : COLORS.primaryDark} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.modeLabel, on && { color: COLORS.primaryDark }]}>{m.label}</Text>
+                    <Text style={styles.modeHint} numberOfLines={2}>{m.hint}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.filterLabel}>Price Range (TZS) · products</Text>
           <View style={styles.priceRowInputs}>
             <View style={styles.priceInputWrap}>
               <Text style={styles.priceInputPrefix}>Min</Text>
@@ -991,6 +1127,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.md,
   },
+  modeRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
+  modeCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    padding: SPACING.sm + 2,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.gray[200],
+    backgroundColor: COLORS.white,
+  },
+  modeCardOn: { borderColor: COLORS.primary, backgroundColor: COLORS.teal[50] },
+  modeIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: COLORS.teal[50], alignItems: 'center', justifyContent: 'center' },
+  modeIconOn: { backgroundColor: COLORS.primary },
+  modeLabel: { fontSize: FONTS.size.md, fontFamily: FONTS.semibold, color: COLORS.text },
+  modeHint: { fontSize: FONTS.size.xs, fontFamily: FONTS.regular, color: COLORS.textLight },
+  shopResultsContent: { paddingHorizontal: LIST_PADDING, paddingBottom: 140, gap: SPACING.md },
   filterSheetTitle: {
     fontSize: FONTS.size.lg,
     fontFamily: FONTS.bold,

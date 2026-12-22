@@ -160,6 +160,7 @@ export default function OwnerProfileScreen() {
   const businessId =
     pickNumber(profileData ?? {}, ['id']) || extendedUser?.current_business_id || 0;
   const businessStatus = pickString(profileData ?? {}, ['status']) ?? 'active';
+  const shopCode = pickString(profileData ?? {}, ['business_code', 'code']) ?? '';
   const isPublished = profileData ? Boolean(profileData.is_published ?? true) : true;
   const shareUrl = businessId > 0 ? `https://www.mtai.co.tz/marketplace/${businessId}` : '';
 
@@ -180,10 +181,11 @@ export default function OwnerProfileScreen() {
     const message = note
       ? `${businessName || 'M-TAI Shop'} — ${note}\n${shareUrl}`
       : `Shop with ${businessName || 'us'} on M-TAI:\n${shareUrl}`;
+    const withCode = shopCode ? `${message}\nShop Code: ${shopCode}` : message;
     try {
       await Share.share({
         title: `${businessName || 'M-TAI Shop'} — M-TAI`,
-        message,
+        message: withCode,
         url: shareUrl,
       });
     } catch {
@@ -201,6 +203,7 @@ export default function OwnerProfileScreen() {
   ]);
 
   const statRows = [
+    ...(shopCode ? [{ icon: 'tag' as const, label: t('Shop Code'), value: shopCode, warn: false }] : []),
     { icon: 'inventory-2' as const, label: t('Products'), value: formatCount(productsCount) },
     { icon: 'receipt-long' as const, label: t('Orders'), value: formatCount(ordersCount) },
     { icon: 'payments' as const, label: t('Revenue'), value: formatMoneyCompact(revenueTotal) },
